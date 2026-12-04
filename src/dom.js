@@ -1,15 +1,17 @@
 // DOM and SVG elements: one composed transform, batched writes (one per element per frame), unit conversion.
 import { addFlusher, inTick } from './engine.js'
-import { parse } from './parse.js'
+import { parse, r4 } from './parse.js'
 
 const TF = { x: 'px', y: 'px', z: 'px', xPercent: '%', yPercent: '%', rotate: 'deg', rotateX: 'deg', rotateY: 'deg',
   scale: '', scaleX: '', scaleY: '', skewX: 'deg', skewY: 'deg' }
 const NEUTRAL = { x: 0, y: 0, z: 0, xPercent: 0, yPercent: 0, rotate: 0, rotateX: 0, rotateY: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 }
 const UNITLESS = /^(opacity|zIndex|fontWeight|lineHeight|flex|flexGrow|flexShrink|order|zoom|fillOpacity|strokeOpacity|scrollTop|scrollLeft|autoAlpha)$/
 const DEG = 180 / Math.PI
-const r4 = x => Math.round(x * 1e4) / 1e4
+const camel = k => k.replace(/-([a-z])/g, (_, x) => x.toUpperCase())
 const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())
 
+// a plain number written as text: '12', '-.5', '1e-05' (not '.' or '1.2.3')
+const NUM = /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/
 const caches = new WeakMap()
 const dirty = []
 
@@ -143,8 +145,8 @@ export const dom = {
     // styles wait in the element's queue too: a write between two tweens' first reads would make the browser restyle each time
     const cv = k.startsWith('--')
     if (cv || (k !== 'transformOrigin' && k in el.style && !attrMode(el, k))) {
-      const px = !cv && !UNITLESS.test(k)
-      return v => { c.styles[k] = typeof v === 'number' && px ? v + 'px' : String(v); queue(c) }
+      const px = !cv && !UNITLESS.test(k), z = k === 'zIndex' // zIndex steps through whole numbers, like the reference
+      return v => { c.styles[k] = z ? '' + Math.round(v) : typeof v === 'number' && px ? v + 'px' : String(v); queue(c) }
     }
     return null
   },
@@ -154,12 +156,14 @@ export const dom = {
     if (k in TF) return vals.map(v => parse(typeof v === 'number' ? v : parseFloat(v) || 0))
     const lengthy = k in el.style && !UNITLESS.test(k) && !k.startsWith('--') && !attrMode(el, k)
     // a unitless number read back as text ('1' for opacity) animates as a number: same text written, no string mixing
-    if (UNITLESS.test(k)) vals = vals.map(v => /^-?[\d.]+$/.test(v) ? +v : v)
+    if (UNITLESS.test(k)) vals = vals.map(v => NUM.test(v) ? +v : k === 'zIndex' ? 0 : v) // zIndex 'auto' counts as 0
+    // transformOrigin is not animated: the end value from the first frame, like the reference
     const end = vals[vals.length - 1]
+    if (k === 'transformOrigin') vals = vals.map(() => end)
     const endUnit = unitOf(end) || (lengthy && typeof end === 'number' ? 'px' : null)
     return vals.map(v => {
       if (lengthy && endUnit) {
-        const u = unitOf(v) || (typeof v === 'number' || /^-?[\d.]+$/.test(String(v).trim()) ? 'px' : null)
+        const u = unitOf(v) || (NUM.test(v) ? 'px' : null)
         if (u && u !== endUnit) {
           const f = pxPer(el, k, u) / pxPer(el, k, endUnit)
           const n = parseFloat(v) * (isFinite(f) && f > 0 ? f : 1)
@@ -185,7 +189,7 @@ export const dom = {
     const c = caches.get(el)
     if (!c) return
     if (snap.k in TF) { c.tf = null; c.tfDirty = false }
-    for (const [n] of snap.props) c.styles[n.replace(/-([a-z])/g, (_, x) => x.toUpperCase())] = null
+    for (const [n] of snap.props) c.styles[camel(n)] = null
     c.styles[snap.k] = null
   },
 
@@ -196,9 +200,10 @@ export const dom = {
       return
     }
     let tf = false
-    for (const k of String(props).split(',').map(s => s.trim())) {
+    for (let k of String(props).split(',').map(s => s.trim())) {
       if (k in TF) { tf = true; if (c.tf) { if (k === 'scale') c.tf.scaleX = c.tf.scaleY = 1; else c.tf[k] = NEUTRAL[k] } }
-      else { c.styles[k] = null; el.style.removeProperty(kebab(k === 'autoAlpha' ? 'opacity' : k)); if (k === 'autoAlpha') el.style.removeProperty('visibility') }
+      // 'background-color' or backgroundColor; autoAlpha is not a style, so it clears nothing (like the reference)
+      else { k = camel(k); c.styles[k] = null; el.style.removeProperty(kebab(k)) }
     }
     if (tf) {
       const all = c.tf && Object.keys(NEUTRAL).every(k => c.tf[k] === NEUTRAL[k])

@@ -37,7 +37,8 @@ class Snap {
     this.at = engine.time
     // one wait per pause, not per frame: when it ends, it waits again for what is left since the last move
     const check = () => { const left = this.delay - (engine.time - this.at); left > 1e-6 ? this.timer = wait(left, check) : this.go() }
-    this.timer ||= wait(this.delay, check)
+    // a wait killed from outside (a scope reverted around a frame) is no longer in the loop: arm a new one
+    if (!(this.timer && this.timer._root)) this.timer = wait(this.delay, check)
   }
 
   go() {

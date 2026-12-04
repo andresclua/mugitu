@@ -1,6 +1,7 @@
 import { test, ok, eq, near, html, run } from './assert.js'
 import { tweenTo, set, read, scope, setter, follow, engine } from '/src/index.js'
 import { loadRef } from './ref.js'
+import { dom } from '/src/dom.js'
 
 const lin = { duration: 1, easing: 'linear' }
 const matrix = el => new DOMMatrix(getComputedStyle(el).transform)
@@ -181,4 +182,60 @@ test('follow writes 3D while it moves and 2D once it arrives, like the reference
   ok(el.style.transform.startsWith('translate3d('), el.style.transform)
   for (let i = 0; i < 30; i++) engine.tick(1 / 60)
   eq(el.style.transform, 'translate(40px, 0px)')
+})
+
+test('setter decides its writer once, not on every call', stage => {
+  const el = html(stage, '<i></i>')
+  const real = dom.writer
+  let made = 0
+  dom.writer = (...a) => { made++; return real.apply(dom, a) }
+  try {
+    const sx = setter(el, 'x', 'px'), so = setter(el, 'opacity')
+    for (let i = 0; i < 100; i++) { sx(i); so(i / 100) }
+  } finally { dom.writer = real }
+  ok(made <= 2, `${made} writers made`)
+  engine.tick(1 / 60)
+  eq(el.style.transform, 'translate(99px, 0px)')
+  eq(el.style.opacity, '0.99')
+})
+
+test('a unitless value read with an exponent (1e-05) animates as a number, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const [a, b] = html(stage, '<i style="opacity:0.00001"></i><i style="opacity:0.00001"></i>').parentNode.children
+  eq(getComputedStyle(a).opacity, '1e-05')
+  tweenTo(a, { opacity: 1, ...lin })
+  const g = gsap.to(b, { opacity: 1, duration: 1, ease: 'none', paused: true })
+  for (let f = 1; f <= 60; f++) {
+    engine.tick(1 / 60); g.progress(f / 60)
+    ok(Math.abs(a.style.opacity - b.style.opacity) < 1e-4, `frame ${f}: ${a.style.opacity} vs ${b.style.opacity}`)
+  }
+})
+
+// one property, the same tween in both libraries, frame by frame: the inline style must match
+async function sameStyle(stage, markup, vars, frames, prop) {
+  const { gsap } = await loadRef()
+  const [a, b] = html(stage, markup + markup).parentNode.children
+  tweenTo(a, { ...vars, ...lin })
+  const g = gsap.to(b, { ...vars, duration: 1, ease: 'none', paused: true })
+  let t = 0
+  for (const f of frames) {
+    engine.tick(f - t); t = f; g.progress(Math.min(f, 1))
+    eq(a.style[prop], b.style[prop], `${prop} at ${f}`)
+  }
+}
+
+test('zIndex steps through whole numbers from auto or a number, like the reference', async stage => {
+  await sameStyle(stage, '<i style="position:relative"></i>', { zIndex: 5 }, [0.3, 0.6, 1.01], 'zIndex')
+  await sameStyle(stage, '<i style="position:relative;z-index:1"></i>', { zIndex: 5 }, [0.3, 0.6, 1.01], 'zIndex')
+})
+
+test('transformOrigin is set at the start, not animated, like the reference', async stage => {
+  const box = '<div style="width:100px;height:50px"></div>'
+  await sameStyle(stage, box, { transformOrigin: '0% 0%' }, [0.25, 0.5, 1.01], 'transformOrigin')
+  await sameStyle(stage, box, { transformOrigin: '10px 20px' }, [0.25, 0.5, 1.01], 'transformOrigin')
+})
+
+test('clearProps in kebab-case clears, and clearProps autoAlpha leaves opacity, like the reference', async stage => {
+  await sameStyle(stage, '<i style="color:red"></i>', { backgroundColor: 'rgb(255,0,0)', clearProps: 'background-color' }, [0.5, 1.01], 'backgroundColor')
+  await sameStyle(stage, '<i style="opacity:.5"></i>', { autoAlpha: 0, clearProps: 'autoAlpha' }, [0.5, 1.01], 'opacity')
 })

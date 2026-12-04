@@ -30,9 +30,11 @@ export function read(target, prop, unit) {
 
 export function setter(target, prop, unit) {
   const els = toArray(target), ads = els.map(adapterFor)
+  // each element's writer decided once (like a track's), not on every call
+  const ws = els.map((t, i) => ads[i].writer ? ads[i].writer(t, prop) : null)
   return v => {
     const val = unit && typeof v === 'number' ? v + unit : v
-    for (let i = 0; i < els.length; i++) ads[i].set(els[i], prop, val)
+    for (let i = 0; i < els.length; i++) ws[i] ? ws[i](val) : ads[i].set(els[i], prop, val)
   }
 }
 

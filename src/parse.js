@@ -1,7 +1,7 @@
 // Values as a template of numbers: "10px 4px rgba(0, 0, 0, 0.5)" → nums + text parts.
 const NUM = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi
 const COLOR = /#[\da-f]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\btransparent\b/gi
-const r4 = x => Math.round(x * 1e4) / 1e4
+export const r4 = x => Math.round(x * 1e4) / 1e4
 
 function hsl(h, s, l) {
   s /= 100; l /= 100

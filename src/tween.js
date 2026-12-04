@@ -1,7 +1,7 @@
 import { Animation } from './animation.js'
 import { getEasing } from './easing.js'
 import { lagFn } from './lag.js'
-import { parse, mix, relative } from './parse.js'
+import { parse, mix, relative, r4 } from './parse.js'
 import { toArray } from './targets.js'
 import { adapterFor, objectAdapter } from './adapters.js'
 import { optionHandler, propHandler, requireModule } from './plugins.js'
@@ -19,7 +19,6 @@ export const REG = new WeakMap()
 const reg = (t, tw) => { if (t && typeof t === 'object') { const a = REG.get(t); a ? a.push(tw) : REG.set(t, [tw]) } }
 const unreg = (t, tw) => { const a = t && typeof t === 'object' && REG.get(t), i = a ? a.indexOf(tw) : -1; if (i >= 0) a.splice(i, 1) }
 
-const r4 = x => Math.round(x * 1e4) / 1e4
 const pct = k => parseFloat(k) / 100
 
 function rounder(round, k) {
