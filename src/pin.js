@@ -15,7 +15,8 @@ class Pin {
     const el = this.el = vars.pin === true ? zone.el : toArray(vars.pin)[0]
     this.z = zone
     this.vars = vars
-    this.css = el.getAttribute('style')
+    this.bare = !el.hasAttribute('style')
+    this.m = ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].map(k => [k, el.style[k]])
     const cs = getComputedStyle(el), sp = this.sp = document.createElement('div')
     sp.className = 'pin-spacer'
     for (const k of COPY) sp.style.setProperty(k, cs.getPropertyValue(k))
@@ -89,7 +90,10 @@ class Pin {
     const el = this.el
     this.home()
     this.sp.replaceWith(el)
-    this.css == null ? el.removeAttribute('style') : el.setAttribute('style', this.css)
+    // only what the pin wrote goes back: style set after the pin was made (a tween, the page) stays, as on the reference
+    Object.assign(el.style, this.o)
+    for (const [k, v] of this.m) el.style[k] = v
+    if (this.bare && !el.style.cssText) el.removeAttribute('style')
     pins.delete(el)
   }
 }

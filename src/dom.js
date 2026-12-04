@@ -48,6 +48,8 @@ function compose(t) {
   if (t.rotateX) s += `rotateX(${t.rotateX}deg) `
   if (t.skewX || t.skewY) s += `skew(${t.skewX}deg, ${t.skewY}deg) `
   if (t.scaleX !== 1 || t.scaleY !== 1) s += `scale(${t.scaleX}, ${t.scaleY}) `
+  // all zero: like the reference, a transform that does nothing but is still a transform. It keeps the
+  // layer, and so the element still makes a stacking context and a containing block for fixed children
   return s.trim() || 'translate(0px, 0px)'
 }
 

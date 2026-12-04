@@ -2,6 +2,7 @@
 import { registerOption } from './plugins.js'
 import { tweenTo } from './tween.js'
 import { wait } from './control.js'
+import { engine } from './engine.js'
 import { jump } from './scroll.js'
 
 // the nearest point to progress p (ties go to the higher one, like the reference)
@@ -31,8 +32,12 @@ class Snap {
   // every scroll movement read in the zone: restart the wait, unless it is the snap's own scrolling
   moved(pos) {
     if (this.tw && Math.abs(pos - this.last) <= 1) return
-    this.stop()
-    this.timer = wait(this.delay, () => this.go())
+    this.tw && this.tw.kill()
+    this.tw = null
+    this.at = engine.time
+    // one wait per pause, not per frame: when it ends, it waits again for what is left since the last move
+    const check = () => { const left = this.delay - (engine.time - this.at); left > 1e-6 ? this.timer = wait(left, check) : this.go() }
+    this.timer ||= wait(this.delay, check)
   }
 
   go() {
