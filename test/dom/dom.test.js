@@ -1,5 +1,5 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { tweenTo, set, read, scope, setter, engine } from '/src/index.js'
+import { tweenTo, set, read, scope, setter, follow, engine } from '/src/index.js'
 import { loadRef } from './ref.js'
 
 const lin = { duration: 1, easing: 'linear' }
@@ -168,4 +168,17 @@ test('a transform goes back to 2D when its tween ends, even if the last frames d
   for (let i = 0; i < 70; i++) engine.tick(1 / 60)
   eq(a.style.transform, 'translate(100px, 0px)')
   eq(b.style.transform, 'translate(0px, 0px)')
+})
+
+test('follow writes 3D while it moves and 2D once it arrives, like the reference', stage => {
+  const el = html(stage, '<i></i>')
+  const go = follow(el, 'x')
+  go(100)
+  for (let i = 0; i < 6; i++) engine.tick(1 / 60)
+  ok(el.style.transform.startsWith('translate3d('), el.style.transform)
+  go(40) // mid-way: starts again from here
+  engine.tick(1 / 60)
+  ok(el.style.transform.startsWith('translate3d('), el.style.transform)
+  for (let i = 0; i < 30; i++) engine.tick(1 / 60)
+  eq(el.style.transform, 'translate(40px, 0px)')
 })

@@ -30,3 +30,22 @@ for (const c of cases) {
     }
   })
 }
+
+// follow ↔ quickTo: calls mid-way start again from the current value. The reference's tween is moved by hand, restarted on each call.
+test('follow: calls mid-way, after arriving, and after a kill', () => {
+  _reset(); api.engine.manual = true
+  const mo = { x: 0 }, go = { x: 0 }
+  const m = api.follow(mo, 'x', { duration: 0.3 }), g = gsap.quickTo(go, 'x', { duration: 0.3 })
+  const calls = { 0: 100, 6: 50, 10: -20, 40: 30, 44: 80 }
+  let since = 0
+  for (let f = 0; f <= 70; f++) {
+    if (f === 42) api.kill(mo) // killing the target stops the follower; the next call starts it again
+    if (f in calls) { m(calls[f]); g(calls[f]); since = 0 }
+    if (f === 42) { g.tween.pause(); var frozen = true }
+    if (f === 44) frozen = false
+    api.engine.tick(1 / FPS)
+    if (!frozen) { since += 1 / FPS; g.tween.totalTime(since) }
+    if (!(Math.abs(mo.x - go.x) <= TOL)) assert.fail(`frame ${f}: mugitu ${mo.x} vs reference ${go.x}`)
+  }
+  assert.equal(mo.x, 80)
+})
