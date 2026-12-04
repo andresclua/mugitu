@@ -79,6 +79,8 @@ export class Animation {
     // float sums of dt land a hair short of the ends
     if (total - t < 1e-8) t = total
     else if (t < 1e-8) t = 0
+    const stop = this._limit(this._tTime, t)
+    if (stop != null) { t = stop; this._clock = this._delay + t; this._paused = true }
     this._setTotal(t, false)
     if (dir > 0 ? t >= total : t <= 0 && this._clock - this._delay < 1e-8) this._root = false
   }
@@ -119,6 +121,9 @@ export class Animation {
     this._resolve && this._resolve()
     this._done = true
   }
+
+  // subclasses: a time to stop at between two times (sequence pauses), or null
+  _limit() { return null }
 
   // subclasses: draw the state for local time (inside the iteration) / total time
   _render() {}
