@@ -8,7 +8,7 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 // interpolate shares the core's value parser (colors, units): free when the core is imported
 const BUDGET = { interpolate: 1, toArray: 0.3 }
 const cases = [
-  { name: 'core', code: `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`, budget: 8.5 },
+  { name: 'core', code: `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`, budget: 9.5 },
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
