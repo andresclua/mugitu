@@ -41,10 +41,9 @@ export class Animation {
     this._fT = null // fast path: targets, keys and [from, to] pairs in one flat array
     this._fK = null
     this._fAB = null
-    this._slow = null
+    this._fOne = false // fast path: one target
     this._ease = null
     this._each = null
-    this._segEase = false
     this._parent = null
     this._seq = false // sequences stop at their pauses (_limit)
     this._x = null // rarely used, made on first use: { _cleanups, _promise, _resolve, _done, _dropped }

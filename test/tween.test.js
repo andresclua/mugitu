@@ -164,3 +164,36 @@ test('with lag, repeat replays the whole group (first target waits for the last)
   run(0.2); assert.equal(os[0].x, 100); assert.equal(reps, 0)
   run(0.2); assert.equal(reps, 1); near(os[2].x, 80)
 })
+
+// ---- fast path in flat arrays (tween ligero) ----
+const lin = { duration: 1, easing: 'linear' }
+test('partial overwrite of a fast tween keeps the rest and revert restores all', () => {
+  const o = { x: 0, y: 0, r: 0 }, a = tweenTo(o, { x: 100, y: 50, r: 360, ...lin })
+  engine.tick(0.5)
+  tweenTo(o, { x: -10, ...lin })
+  engine.tick(0.1)
+  near(o.y, 30); near(o.r, 216)
+  a.revert()
+  assert.deepEqual([o.x, o.y, o.r], [0, 0, 0])
+})
+test('tweens sharing keys: overwriting one leaves the other’s keys alone', () => {
+  const p = { x: 0, y: 0 }, q = { x: 0, y: 0 }
+  tweenTo(p, { x: 100, y: 100, ...lin }); tweenTo(q, { x: 100, y: 100, ...lin })
+  engine.tick(0.1)
+  tweenTo(p, { x: 0, ...lin })
+  engine.tick(0.4)
+  near(q.x, 50); near(q.y, 50); near(p.y, 50)
+})
+test('several targets with fast props write all of them', () => {
+  const a = { x: 0 }, b = { x: 0 }
+  tweenTo([a, b], { x: 10, ...lin }); engine.tick(0.5)
+  near(a.x, 5); near(b.x, 5)
+})
+test('invalidate reads the start values again', () => {
+  const o = { x: 0 }, tw = tweenTo(o, { x: 10, ...lin })
+  engine.tick(1)
+  o.x = 20
+  tw.invalidate().restart()
+  engine.tick(0.5)
+  near(o.x, 15)
+})

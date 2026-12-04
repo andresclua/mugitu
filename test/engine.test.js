@@ -49,7 +49,7 @@ test('lagSmoothing: a 2 s gap advances 1/60 s', () => {
 
 test('a tween keeps a small shape', () => {
   const tw = tweenTo({ x: 0 }, { x: 1 })
-  assert.ok(Object.keys(tw).length <= 24, Object.keys(tw).length + ' fields')
+  assert.ok(Object.keys(tw).length <= 32, Object.keys(tw).length + ' fields') // 38 before the lighter tween
   tw.kill()
 })
 

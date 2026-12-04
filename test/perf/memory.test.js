@@ -14,5 +14,6 @@ test('a simple tween (3 numbers, one object) uses ≤ 1000 bytes', () => {
   globalThis.gc()
   const perTween = Math.round((process.memoryUsage().heapUsed - h0) / N)
   tws.forEach(t => t.kill()); engine.tick(1 / 60)
+  console.log(`# ${perTween} B per tween`)
   assert.ok(perTween <= 1000, `${perTween} B per tween`)
 })
