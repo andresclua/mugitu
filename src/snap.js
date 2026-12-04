@@ -1,0 +1,57 @@
+// mugitu/snap: when the scroll stops inside a zone, glide to the nearest snap point.
+import { registerOption } from './plugins.js'
+import { tweenTo } from './tween.js'
+import { wait } from './control.js'
+import { jump } from './scroll.js'
+
+// the nearest point to progress p (ties go to the higher one, like the reference)
+export function snapTarget(spec, p, anim, zone) {
+  if (typeof spec === 'function') return spec(p, zone)
+  if (typeof spec === 'number') return Math.round(Math.round(p / spec) * spec * 1e6) / 1e6
+  const pts = spec === 'labels' ? (anim && anim.labels ? Object.values(anim.labels).map(t => t / anim.totalDuration) : []) : spec
+  let best = p, bd = Infinity
+  for (const v of pts) { const d = Math.abs(v - p); if (d < bd || (d === bd && v > best)) { best = v; bd = d } }
+  return best
+}
+
+class Snap {
+  constructor(zone, v) {
+    const o = v && typeof v === 'object' && !Array.isArray(v) ? v : { to: v }, d = o.duration
+    this.z = zone
+    this.to = o.to
+    this.delay = o.delay ?? 0.1
+    // at rest (the usual case: it starts once the scroll stops) the snap takes the max duration
+    this.min = typeof d === 'number' ? d : d && d.min != null ? d.min : 0.1
+    this.max = typeof d === 'number' ? d : d && d.max != null ? d.max : 2
+    this.easing = o.easing || 'out3'
+    this.timer = this.tw = null
+    this.last = null
+  }
+
+  // every scroll movement read in the zone: restart the wait, unless it is the snap's own scrolling
+  moved(pos) {
+    if (this.tw && Math.abs(pos - this.last) <= 1) return
+    this.stop()
+    this.timer = wait(this.delay, () => this.go())
+  }
+
+  go() {
+    const z = this.z, s = z._s, x = z._x
+    this.timer = null
+    if (!z.isActive) return
+    const from = z._cur(), goal = z.start + snapTarget(this.to, z.progress, z.animation, z) * (z.end - z.start)
+    if (Math.abs(goal - from) < 0.5) return
+    const v = Math.abs(z.velocity), o = { v: from }
+    const duration = Math.min(this.max, Math.max(this.min, v ? Math.abs(goal - from) / v : Infinity))
+    this.tw = tweenTo(o, { v: goal, duration, easing: this.easing, overwrite: false,
+      onUpdate: () => {
+        const y = this.last = Math.round(o.v)
+        x ? jump(s.sc, y, s.win ? scrollY : s.sc.scrollTop) : jump(s.sc, s.win ? scrollX : s.sc.scrollLeft, y)
+      },
+      onComplete: () => { this.tw = null } })
+  }
+
+  stop() { this.timer && this.timer.kill(); this.tw && this.tw.kill(); this.timer = this.tw = null }
+}
+
+registerOption('snap', (zone, v) => new Snap(zone, v))

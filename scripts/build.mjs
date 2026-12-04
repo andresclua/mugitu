@@ -1,17 +1,28 @@
-import { build } from 'esbuild'
-import { readFile, writeFile } from 'node:fs/promises'
+import { build, transform } from 'esbuild'
+import { readFile, writeFile, readdir, rm } from 'node:fs/promises'
 
 // private "_x" properties get short names; the cache keeps them stable between builds and entries
 const cacheFile = new URL('./mangle-cache.json', import.meta.url)
 const mangleCache = JSON.parse(await readFile(cacheFile, 'utf8').catch(() => '{}'))
 const common = { bundle: true, minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
-const entries = ['index', 'utils']
+const entries = ['index', 'utils', 'scroll', 'pin', 'snap']
 
-// ESM: shared chunks, so every entry uses one engine and one scope
+await rm('dist', { recursive: true, force: true }) // old chunk hashes would pile up
+
+// ESM: shared chunks, so every entry uses one engine, one scope and one plugin registry
 const esm = await build({ ...common, entryPoints: entries.map(n => `src/${n}.js`), format: 'esm', splitting: true,
   outdir: 'dist', outExtension: { '.js': '.mjs' }, chunkNames: 'chunks/[hash]' })
-await Promise.all(entries.map(n =>
-  build({ ...common, entryPoints: [`src/${n}.js`], format: 'cjs', outfile: `dist/${n}.cjs` })))
+
+// CJS: each ESM file (entries and chunks) turned into CommonJS, so require() shares the same chunks too
+const chunks = (await readdir('dist/chunks')).filter(f => f.endsWith('.mjs')).map(f => `chunks/${f}`)
+for (const f of [...entries.map(n => `${n}.mjs`), ...chunks]) {
+  const { code } = await transform(await readFile(`dist/${f}`, 'utf8'), { format: 'cjs', target: 'es2020', minify: true })
+  await writeFile(`dist/${f.replace(/\.mjs$/, '.cjs')}`, code.replace(/(require\("[^"]+)\.mjs"\)/g, '$1.cjs")'))
+}
+
+// IIFE (a <script> without a bundler): global `mugitu`; the scroll file carries the core, scroll, pin and snap
 const iife = await build({ ...common, entryPoints: ['src/index.js'], format: 'iife', globalName: 'mugitu', outfile: 'dist/mugitu.iife.js' })
-await writeFile(cacheFile, JSON.stringify({ ...esm.mangleCache, ...iife.mangleCache }, null, 1))
+const iifeScroll = await build({ ...common, format: 'iife', globalName: 'mugitu', outfile: 'dist/mugitu-scroll.iife.js',
+  stdin: { contents: "export * from './index.js'; export { scrollZone, scrollTo } from './scroll.js'; import './pin.js'; import './snap.js'", resolveDir: 'src' } })
+await writeFile(cacheFile, JSON.stringify({ ...esm.mangleCache, ...iife.mangleCache, ...iifeScroll.mangleCache }, null, 1))
 console.log('built', entries.join(', '), '+ iife')

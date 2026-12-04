@@ -45,7 +45,7 @@ export interface TweenOptions extends Callbacks<Tween> {
   id?: string
   data?: unknown
   /** needs `import 'mugitu/scroll'` */
-  scroll?: Record<string, unknown>
+  scroll?: import('./scroll.js').ScrollVars
 }
 
 export type TweenVars = TweenOptions & {
@@ -68,6 +68,8 @@ export interface Animation extends PromiseLike<void> {
   invalidate(): this
   isActive(): boolean
   addCleanup(fn: () => void): void
+  /** the scroll zone, when created with `scroll` (needs `import 'mugitu/scroll'`) */
+  readonly zone?: import('./scroll.js').Zone
   progress: number
   time: number
   timeScale: number
@@ -89,7 +91,8 @@ export interface SequenceOptions extends Callbacks<Sequence> {
   yoyo?: boolean
   paused?: boolean
   delay?: number
-  scroll?: Record<string, unknown>
+  /** needs `import 'mugitu/scroll'` */
+  scroll?: import('./scroll.js').ScrollVars
 }
 export interface Sequence extends Animation {
   tweenTo(targets: Targets, vars: TweenVars, position?: Position): this

@@ -126,3 +126,9 @@ test('writes from the render phase are flushed', stage => {
   engine.tick(1 / 60); off()
   eq(el.style.opacity, '0.3')
 })
+
+test('an all-zero transform is written as translate(0px, 0px), like the reference', stage => {
+  const el = html(stage, '<div></div>')
+  set(el, { x: 0, rotate: 0 })
+  eq(el.style.transform, 'translate(0px, 0px)')
+})

@@ -167,7 +167,7 @@ export class Animation {
 
   play() { this._paused = false; this._reversed = false; this._activate(); return this }
   pause() { this._paused = true; this._root = false; return this }
-  resume() { return this.play() }
+  resume() { this._paused = false; this._activate(); return this } // keeps the direction
   reverse() {
     this._paused = false
     this._reversed = true

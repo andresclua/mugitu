@@ -4,7 +4,14 @@
   "description": "Small, tree-shakeable animation library: tweens, sequences, scroll and more.",
   "type": "module",
   "license": "MIT",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/scroll.*",
+    "./dist/pin.*",
+    "./dist/snap.*",
+    "./src/scroll.js",
+    "./src/pin.js",
+    "./src/snap.js"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./types/index.d.ts",
@@ -19,6 +26,21 @@
       "types": "./types/utils.d.ts",
       "import": "./dist/utils.mjs",
       "require": "./dist/utils.cjs"
+    },
+    "./scroll": {
+      "types": "./types/scroll.d.ts",
+      "import": "./dist/scroll.mjs",
+      "require": "./dist/scroll.cjs"
+    },
+    "./pin": {
+      "types": "./types/pin.d.ts",
+      "import": "./dist/pin.mjs",
+      "require": "./dist/pin.cjs"
+    },
+    "./snap": {
+      "types": "./types/snap.d.ts",
+      "import": "./dist/snap.mjs",
+      "require": "./dist/snap.cjs"
     },
     "./package.json": "./package.json"
   },
