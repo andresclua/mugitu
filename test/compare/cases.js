@@ -1,6 +1,6 @@
 // The same animation written for mugitu (m) and for the reference library (g), on plain objects.
 // Each case: { name, init(): objects, m(api, objs), g(gsap, objs), duration, diff? }
-// diff names a known, by-design difference explained in DIFERENCIAS.md (the case runs as todo).
+// diff names a known difference explained in DIFERENCIAS.md (the case runs as todo). The owner wants none.
 const one = (v = {}) => () => [{ x: 0, y: 0, r: 0, ...v }]
 const many = n => () => Array.from({ length: n }, () => ({ x: 0, y: 0 }))
 
@@ -11,7 +11,7 @@ const EASINGS = [['linear', 'none'],
 
 export const cases = [
   ...EASINGS.map(([me, ge]) => ({
-    name: `tweenTo ${me}`, init: one(), duration: 1.2, diff: /Expo/.test(me) ? 'expo' : undefined,
+    name: `tweenTo ${me}`, init: one(), duration: 1.2,
     m: (api, [o]) => api.tweenTo(o, { x: 100, duration: 1, easing: me }),
     g: (gsap, [o]) => gsap.to(o, { x: 100, duration: 1, ease: ge })
   })),
@@ -51,7 +51,7 @@ export const cases = [
     g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: 0.1, ease: 'power2.out' })
   },
   {
-    name: 'lag from center', init: many(5), duration: 1.6, diff: 'lag-each',
+    name: 'lag from center', init: many(5), duration: 1.6,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: { each: 0.1, from: 'center' } }),
     g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, from: 'center' }, ease: 'power2.out' })
   },
@@ -61,9 +61,26 @@ export const cases = [
     g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { amount: 0.5 }, ease: 'power2.out' })
   },
   {
-    name: 'lag grid from center', init: many(9), duration: 1.6, diff: 'lag-each',
+    name: 'lag grid from center', init: many(9), duration: 1.6,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: { each: 0.1, grid: [3, 3], from: 'center' } }),
     g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, grid: [3, 3], from: 'center' }, ease: 'power2.out' })
+  },
+  ...[
+    ['lag from end', { each: 0.1, from: 'end' }, { each: 0.1, from: 'end' }, 5],
+    ['lag from index 1', { each: 0.1, from: 1 }, { each: 0.1, from: 1 }, 6],
+    ['lag total from center', { total: 0.6, from: 'center' }, { amount: 0.6, from: 'center' }, 5],
+    ['lag grid 3x3 from start', { each: 0.1, grid: [3, 3] }, { each: 0.1, grid: [3, 3] }, 9],
+    ['lag grid 4x2 from end', { each: 0.1, grid: [4, 2], from: 'end' }, { each: 0.1, grid: [4, 2], from: 'end' }, 8],
+    ['lag grid 5x3 center axis y', { each: 0.1, grid: [5, 3], from: 'center', axis: 'y' }, { each: 0.1, grid: [5, 3], from: 'center', axis: 'y' }, 15]
+  ].map(([name, lag, stagger, n]) => ({
+    name, init: many(n), duration: 2,
+    m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag }),
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger, ease: 'power2.out' })
+  })),
+  {
+    name: 'sequence with repeat: callbacks per loop', init: one(), duration: 3.2,
+    m: (api, [o]) => api.sequence({ repeat: 2 }).tweenTo(o, { x: 100, duration: 1 }).call(() => { o.y++ }, 0.5).call(() => { o.r++ }, 1),
+    g: (gsap, [o]) => gsap.timeline({ repeat: 2 }).to(o, { x: 100, duration: 1, ease: 'power2.out' }).call(() => { o.y++ }, null, 0.5).call(() => { o.r++ }, null, 1)
   },
   {
     name: 'lag with repeat + yoyo', init: many(3), duration: 2.5,

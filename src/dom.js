@@ -160,6 +160,24 @@ export const dom = {
     })
   },
 
+  // what revert() puts back: the inline value (not the computed one), or null for attributes/properties
+  snapshot(el, k) {
+    const names = k in TF ? ['transform'] : k === 'autoAlpha' ? ['opacity', 'visibility']
+      : k === 'transformOrigin' || k === 'svgOrigin' ? ['transform-origin', 'transform-box']
+      : k.startsWith('--') || (k in el.style && !attrMode(el, k)) ? [kebab(k)] : null
+    return names && { k, props: names.map(n => [n, el.style.getPropertyValue(n)]) }
+  },
+
+  restore(el, snap) {
+    for (const [n, v] of snap.props) v ? el.style.setProperty(n, v) : el.style.removeProperty(n)
+    if (!el.getAttribute('style')) el.removeAttribute('style')
+    const c = caches.get(el)
+    if (!c) return
+    if (snap.k in TF) { c.tf = null; c.tfDirty = false }
+    for (const [n] of snap.props) c.styles.delete(n.replace(/-([a-z])/g, (_, x) => x.toUpperCase()))
+    c.styles.delete(snap.k)
+  },
+
   clear(el, props) {
     const c = cache(el)
     if (props === 'all' || props === true) {

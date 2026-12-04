@@ -9,7 +9,7 @@ const bounceOut = t => {
 // "in" shapes; out and inOut are derived
 const SHAPES = {
   Sine: t => 1 - Math.cos(t * PI / 2),
-  Expo: t => t ? 2 ** (10 * t - 10) : 0,
+  Expo: t => { const t3 = t * t * t; return 2 ** (10 * (t - 1)) * t + t3 * t3 * (1 - t) },
   Circ: t => 1 - Math.sqrt(1 - t * t),
   Back: t => 2.70158 * t ** 3 - 1.70158 * t * t,
   Elastic: t => t === 0 || t === 1 ? t : -(2 ** (10 * t - 10)) * Math.sin((t * 10 - 10.75) * 2 * PI / 3),

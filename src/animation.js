@@ -6,12 +6,17 @@ export function cycle(t, dur, repeat, repeatDelay, yoyo) {
   if (t >= total) return [yoyo && repeat % 2 ? 0 : dur, repeat]
   const len = dur + repeatDelay
   let iter = len > 0 ? Math.floor(t / len) : 0, local = t - iter * len
+  // exactly on a boundary (or a float hair past it) the loop that just ended shows its end
+  if (iter > 0 && local < 1e-8) { iter--; local = dur }
   if (local > dur) local = dur
   if (yoyo && iter % 2) local = dur - local
   return [local, iter]
 }
 
-const call = (a, name) => { const f = a.vars[name]; f && f(a) }
+// while silent (seek, jumps between loops) no callbacks fire
+let silent = 0
+export const isSilent = () => silent > 0
+const call = (a, name) => { if (silent) return; const f = a.vars[name]; f && f(a) }
 
 export class Animation {
   constructor(vars = {}) {
@@ -44,6 +49,8 @@ export class Animation {
     this._killed = false
     this._promise = null
     this._resolve = null
+    this._dropped = null
+    this._snaps = null
     track(this)
   }
 
@@ -72,7 +79,8 @@ export class Animation {
 
   _seekTotal(t) {
     this._clock = this._delay + t
-    this._setTotal(t, true)
+    silent++
+    try { this._setTotal(t, true) } finally { silent-- }
     if (!this._paused) this._activate()
   }
 
@@ -88,12 +96,15 @@ export class Animation {
     const dir = this._reversed ? -1 : 1
     this._clock += dt * this._ts * dir
     const total = this.totalDuration
-    let t = Math.min(Math.max(this._clock - this._delay, 0), total)
+    let t = this._clock - this._delay
     // float sums of dt land a hair short of the ends
-    if (total - t < 1e-8) t = total
-    else if (t < 1e-8) t = 0
-    const stop = this._limit(this._tTime, t)
-    if (stop != null) { t = stop; this._clock = this._delay + t; this._paused = true }
+    if (total) {
+      t = Math.min(Math.max(t, 0), total)
+      if (total - t < 1e-8) t = total
+      else if (t < 1e-8) t = 0
+    } else if (Math.abs(t) < 1e-8) t = 0 // zero length: negative means still in its delay
+    const stop = total ? this._limit(this._tTime, t) : null
+    if (stop != null) { t = stop; this._clock = this._delay + t; this._paused = true; this._root = false }
     this._setTotal(t, false)
     if (dir > 0 ? t >= total : t <= 0 && this._clock - this._delay < 1e-8) this._root = false
   }
@@ -111,8 +122,16 @@ export class Animation {
     this._tTime = t
     this._iter = iter
     if (prev === 0 && t > 0) call(this, 'onStart')
+    if (iter !== prevIter) {
+      // crossing into another loop: finish the one we leave, then jump silently to where the new one begins
+      const d = this._dur, yo = this._yoyo, end = i => yo && i % 2 ? 0 : d, start = i => yo && i % 2 ? d : 0
+      const fwd = iter > prevIter
+      this._render(fwd ? end(prevIter) : start(prevIter), t, force, prev)
+      silent++
+      try { this._render(fwd ? start(iter) : end(iter), t, force, prev) } finally { silent-- }
+    }
     this._render(local, t, force, prev)
-    this._onUpdate && this._onUpdate(this)
+    this._onUpdate && !silent && this._onUpdate(this)
     if (iter !== prevIter && t < total && t > 0) call(this, 'onRepeat')
     if (t >= total && prev < total) this._complete()
     else if (t === 0 && prev > 0) call(this, 'onReverseComplete')
@@ -143,7 +162,7 @@ export class Animation {
   _render() {}
 
   play() { this._paused = false; this._reversed = false; this._activate(); return this }
-  pause() { this._paused = true; return this }
+  pause() { this._paused = true; this._root = false; return this }
   resume() { return this.play() }
   reverse() {
     this._paused = false

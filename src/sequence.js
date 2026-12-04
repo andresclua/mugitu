@@ -1,15 +1,15 @@
-import { Animation } from './animation.js'
+import { Animation, isSilent } from './animation.js'
 import { createTween } from './tween.js'
 import { optionHandler, requireModule } from './plugins.js'
 
 // zero-length child that runs a function when the playhead crosses it, both ways
 class Call extends Animation {
   constructor(fn) { super({}); this._fn = fn }
-  _render(s, _t, _f, prev) { if (s !== prev) this._fn() }
+  _render(s, _t, _f, prev) { if (s !== prev && !isSilent()) this._fn() }
 }
 
 const R = x => Math.round(x * 1e8) / 1e8
-const POS = /^(?:([<>])|([^<>+\-=]+?))?(?:(\+=|-=)?(-?\d*\.?\d+))?$/
+const NUM = /^-?\d*\.?\d+$/
 
 export class Sequence extends Animation {
   constructor(vars = {}) {
@@ -33,22 +33,28 @@ export class Sequence extends Animation {
   }
 
   _time(pos) {
-    const end = this._end(), last = this._last
+    const end = this._end(), last = this._last, labels = this.labels
     if (pos == null) return end
     if (typeof pos === 'number') return pos
-    const m = POS.exec(String(pos).trim())
-    if (!m) throw new Error(`Bad position: ${pos}`)
-    const [, rel, label, op, num] = m
-    const n = num ? +num : 0
-    if (rel) {
-      const base = !last ? end : rel === '<' ? last._start : last._start + last.totalDuration
-      return base + n
+    const s = String(pos).trim()
+    if (s in labels) return labels[s]
+    if (NUM.test(s)) return +s
+    const off = x => {
+      if (!x) return 0
+      const m = /^(\+=|-=)?(-?\d*\.?\d+)$/.exec(x)
+      if (!m) throw new Error(`Bad position: ${pos}`)
+      return m[1] === '-=' ? -m[2] : +m[2]
     }
-    if (label) {
-      if (!(label in this.labels)) this.labels[label] = end
-      return this.labels[label] + (op === '-=' ? -n : n)
+    if (s[0] === '<' || s[0] === '>') {
+      const base = !last ? end : s[0] === '<' ? last._start : last._start + last.totalDuration
+      return base + off(s.slice(1))
     }
-    return op === '-=' ? end - n : op === '+=' ? end + n : n
+    if (s.startsWith('+=') || s.startsWith('-=')) return end + off(s)
+    // "label+=1" / "label-=1"; a label that does not exist is created at the end
+    const m = /^(.*?)(\+=|-=)(\d*\.?\d+)$/.exec(s)
+    const name = m ? m[1] : s
+    if (!(name in labels)) labels[name] = end
+    return labels[name] + (m ? off(m[2] + m[3]) : 0)
   }
 
   add(child, pos) {
@@ -56,8 +62,7 @@ export class Sequence extends Animation {
     child._start = R(this._time(pos) + (child._delay || 0))
     child._parent = this
     child._root = false
-    this.children.push(child)
-    this.children.sort((a, b) => a._start - b._start)
+    this.children = this.children.concat(child).sort((a, b) => a._start - b._start)
     this._last = child
     this._dur = this._end()
     return this
@@ -76,7 +81,8 @@ export class Sequence extends Animation {
   remove(child) {
     if (typeof child === 'string') return this.removeLabel(child)
     const i = this.children.indexOf(child)
-    if (i >= 0) { this.children.splice(i, 1); child._parent = null }
+    // copy on write: a render loop going over the old array is not disturbed
+    if (i >= 0) { this.children = this.children.filter(c => c !== child); child._parent = null }
     if (this._last === child) this._last = null
     this._dur = this._end()
     return this
@@ -109,14 +115,22 @@ export class Sequence extends Animation {
     return l && l[0]
   }
 
+  // pauses and playTo targets are in local time: they stop the playhead on every loop
   _limit(from, to) {
     const stops = this._stopAt != null ? [...this._pauses, this._stopAt] : this._pauses
-    let hit = null
-    for (const p of stops) {
-      const crossed = to > from ? p > from && p <= to : p < from && p >= to
-      if (crossed && (hit == null || Math.abs(p - from) < Math.abs(hit - from))) hit = p
-    }
-    if (hit != null && hit === this._stopAt) this._stopAt = null
+    if (!stops.length) return null
+    const d = this._dur, len = d + this._repeatDelay, yo = this._yoyo
+    const lo = Math.min(from, to), hi = Math.max(from, to)
+    const i0 = this._repeat && len ? Math.floor(lo / len) : 0
+    const i1 = this._repeat && len ? Math.min(Math.floor(hi / len), this._repeat < 0 ? Infinity : this._repeat) : 0
+    let hit = null, hitStop = false
+    for (let it = i0; it <= i1; it++)
+      for (const p of stops) {
+        const pt = it * len + (yo && it % 2 ? d - p : p)
+        const crossed = to > from ? pt > from && pt <= to : pt < from && pt >= to
+        if (crossed && (hit == null || Math.abs(pt - from) < Math.abs(hit - from))) { hit = pt; hitStop = p === this._stopAt }
+      }
+    if (hitStop) this._stopAt = null
     return hit
   }
 
@@ -125,7 +139,9 @@ export class Sequence extends Animation {
     this._lastLocal = local
     for (let n = 0; n < kids.length; n++) {
       const c = kids[fwd ? n : kids.length - 1 - n]
-      const ct = local - c._start
+      if (c._parent !== this) continue // removed while this frame was rendering
+      let ct = local - c._start
+      if (ct < 0 && ct > -1e-8) ct = 0 // summed frame times land a hair short of a child's start
       // a child not reached yet and never started stays untouched (its start is read when it begins)
       if (ct < 0 && !c._tTime && !c._zs) continue
       c._setTotal(ct, force)

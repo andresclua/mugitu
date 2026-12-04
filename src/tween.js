@@ -83,7 +83,7 @@ export class Tween extends Animation {
         // fast path: two plain numbers written straight onto an object
         // fast path (kf null): two plain numbers, no per-step easing
         const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._segEase
-        tracks.push({ render: null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
+        tracks.push({ render: null, snap: ad.snapshot ? ad.snapshot(t, k) : null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
           mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
           t, k, last: undefined, ad, i, orig: start })
       }
@@ -113,11 +113,13 @@ export class Tween extends Animation {
   _overwrite() {
     for (const t of this._targets) {
       const keys = new Set(this._tracks.filter(x => x.t === t).map(x => x.k))
-      for (const other of REG.get(t) || []) {
+      for (const other of (REG.get(t) || []).slice()) {
         if (other === this || other._parent || !other._root || !other._tracks) continue
-        const before = other._tracks.length
-        other._tracks = other._tracks.filter(x => x.t !== t || !keys.has(x.k))
-        if (other._tracks.length < before) {
+        const gone = other._tracks.filter(x => x.t === t && keys.has(x.k))
+        if (gone.length) {
+          // kept only so revert() can still put back what that tween started from
+          other._dropped = (other._dropped || []).concat(gone)
+          other._tracks = other._tracks.filter(x => !gone.includes(x))
           other.vars.onInterrupt && other.vars.onInterrupt(other)
           if (!other._tracks.length) other.kill()
         }
@@ -165,7 +167,14 @@ export class Tween extends Animation {
   }
 
   revert() {
-    if (this._tracks) for (const tr of this._tracks) tr.revert ? tr.revert() : tr.ad.set(tr.t, tr.k, tr.orig)
+    const all = (this._tracks || []).concat(this._dropped || [])
+    // newest first, so the oldest snapshot of a property is the one that sticks
+    for (let i = all.length; i--;) {
+      const tr = all[i]
+      if (tr.revert) tr.revert()
+      else if (tr.snap) tr.ad.restore(tr.t, tr.snap)
+      else tr.ad.set(tr.t, tr.k, tr.orig)
+    }
     return this.kill()
   }
 

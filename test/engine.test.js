@@ -13,7 +13,7 @@ test('phases run in order', () => {
   addRoot({ _root: true, _advance() { log.push('root'); this._root = false } })
   engine.tick(1 / 60)
   off()
-  assert.deepEqual(log, ['read', 'root', 'update', 'flush', 'render'])
+  assert.deepEqual(log, ['read', 'root', 'update', 'flush', 'render', 'flush'])
 })
 
 test('job returning false is removed', () => {

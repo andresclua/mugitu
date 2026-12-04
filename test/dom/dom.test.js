@@ -1,5 +1,5 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { tweenTo, set, read, scope, engine } from '/src/index.js'
+import { tweenTo, set, read, scope, setter, engine } from '/src/index.js'
 
 const lin = { duration: 1, easing: 'linear' }
 const matrix = el => new DOMMatrix(getComputedStyle(el).transform)
@@ -105,4 +105,24 @@ test('display:none never writes NaN', stage => {
   const box = html(stage, '<div style="display:none"><div style="width:100px"></div></div>').firstElementChild
   tweenTo(box, { width: '50%', ...lin }); engine.tick(0.5)
   ok(!box.style.width.includes('NaN'), box.style.width)
+})
+
+test('revert restores inline styles, not computed values', stage => {
+  if (!document.getElementById('rv-css')) document.head.insertAdjacentHTML('beforeend', '<style id="rv-css">.rv{opacity:.5;width:50%;transform:translateX(7px)}</style>')
+  const box = html(stage, '<div style="width:400px"><div class="rv"></div></div>').firstElementChild
+  const s = scope(() => { tweenTo(box, { opacity: 1, width: '10px', x: 50, ...lin }) })
+  engine.tick(0.5)
+  s.revert()
+  eq(box.getAttribute('style') || '', '')
+  const s2 = scope(() => set(box, { x: 3 }))
+  s2.revert()
+  eq(box.getAttribute('style') || '', '')
+  near(new DOMMatrix(getComputedStyle(box).transform).e, 7)
+})
+
+test('writes from the render phase are flushed', stage => {
+  const el = html(stage, '<div></div>')
+  const off = engine.add(() => { setter(el, 'opacity')(0.3); return false }, 'render')
+  engine.tick(1 / 60); off()
+  eq(el.style.opacity, '0.3')
 })

@@ -62,6 +62,7 @@ function step(dt) {
   run(jobs.update, dt)
   engine.flush()
   run(jobs.render, dt)
+  engine.flush() // writes queued by render jobs (canvas, setter…) land this frame
 }
 
 function schedule() {
@@ -95,3 +96,4 @@ export function _reset() {
   roots.length = 0
   last = -1; acc = 0
 }
+export const _stats = () => ({ roots: roots.length })
