@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { engine, addRoot, addFlusher, _reset } from '../src/engine.js'
+import { tweenTo } from '../src/index.js'
 
 beforeEach(() => { _reset(); engine.manual = true; engine.timeScale = 1 })
 
@@ -44,4 +45,22 @@ test('lagSmoothing: a 2 s gap advances 1/60 s', () => {
   engine._frame(1000)
   engine._frame(3000)
   assert.ok(Math.abs(got - 1 / 60) < 1e-9)
+})
+
+test('a tween keeps a small shape', () => {
+  const tw = tweenTo({ x: 0 }, { x: 1 })
+  assert.ok(Object.keys(tw).length <= 24, Object.keys(tw).length + ' fields')
+  tw.kill()
+})
+
+test('then() after completion still resolves; cleanups run once on kill', async () => {
+  engine.manual = true
+  const tw = tweenTo({ x: 0 }, { x: 1, duration: 0.1 })
+  for (let i = 0; i < 10; i++) engine.tick(1 / 60)
+  await tw
+  let n = 0
+  const b = tweenTo({ x: 0 }, { x: 1 })
+  b.addCleanup(() => n++)
+  b.kill(); b.kill()
+  assert.equal(n, 1)
 })

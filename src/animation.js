@@ -16,6 +16,7 @@ export function cycle(t, dur, repeat, repeatDelay, yoyo) {
 // while silent (seek, jumps between loops) no callbacks fire
 let silent = 0
 export const isSilent = () => silent > 0
+const DONE = {}
 const call = (a, name) => { if (silent) return; const f = a.vars[name]; f && f(a) }
 
 export class Animation {
@@ -45,16 +46,11 @@ export class Animation {
     this._each = null
     this._segEase = false
     this._parent = null
+    this._seq = false // sequences stop at their pauses (_limit)
+    this._x = null // rarely used, made on first use: { _cleanups, _promise, _resolve, _done, _dropped }
     this.vars = vars
     this._start = 0
-    this._cleanups = null
     this._listed = false
-    this._done = false
-    this._killed = false
-    this._promise = null
-    this._resolve = null
-    this._dropped = null
-    this._snaps = null
     track(this)
   }
 
@@ -99,7 +95,7 @@ export class Animation {
     if (this._paused) return
     const dir = this._reversed ? -1 : 1
     this._clock += dt * this._ts * dir
-    const total = this.totalDuration
+    const total = this._repeat ? this.totalDuration : this._dur
     let t = this._clock - this._delay
     // float sums of dt land a hair short of the ends
     if (total) {
@@ -107,7 +103,7 @@ export class Animation {
       if (total - t < 1e-8) t = total
       else if (t < 1e-8) t = 0
     } else if (Math.abs(t) < 1e-8) t = 0 // zero length: negative means still in its delay
-    const stop = total ? this._limit(this._tTime, t) : null
+    const stop = total && this._seq ? this._limit(this._tTime, t) : null
     if (stop != null) { t = stop; this._clock = this._delay + t; this._paused = true; this._root = false }
     this._setTotal(t, false)
     if (dir > 0 ? t >= total : t <= 0 && this._clock - this._delay < 1e-8) this._root = false
@@ -115,7 +111,7 @@ export class Animation {
 
   // move to total time t, render, fire callbacks
   _setTotal(t, force) {
-    const total = this.totalDuration
+    const total = this._repeat ? this.totalDuration : this._dur
     if (!total) return this._setZero(t >= 0 ? 1 : 0, force)
     t = Math.min(Math.max(t, 0), total)
     const prev = this._tTime
@@ -155,8 +151,10 @@ export class Animation {
 
   _complete() {
     call(this, 'onComplete')
-    this._resolve && this._resolve()
-    this._done = true
+    // done without anyone waiting: a shared mark, no object per finished tween
+    const x = this._x
+    if (!x) this._x = DONE
+    else { x._done = true; x._resolve && x._resolve() }
   }
 
   // subclasses: a time to stop at between two times (sequence pauses), or null
@@ -184,13 +182,13 @@ export class Animation {
   seek(t) { this._seekTotal(t); return this }
   isActive() { return this._root && !this._paused }
 
-  addCleanup(fn) { (this._cleanups ||= []).push(fn) }
+  _more() { const x = this._x; return x && x !== DONE ? x : (this._x = { _done: x === DONE }) }
+  addCleanup(fn) { (this._more()._cleanups ||= []).push(fn) }
   kill() {
     this._root = false
     this._paused = true
-    this._killed = true
-    const c = this._cleanups
-    this._cleanups = null
+    const x = this._x, c = x && x._cleanups
+    if (c) x._cleanups = null
     if (c) for (const f of c) f()
     this._parent && this._parent.remove(this)
     return this
@@ -199,11 +197,12 @@ export class Animation {
   invalidate() { return this }
 
   then(res, rej) {
-    if (!this._promise) {
-      this._promise = new Promise(r => { this._resolve = r })
-      if (this._done) this._resolve()
+    const x = this._more()
+    if (!x._promise) {
+      x._promise = new Promise(r => { x._resolve = r })
+      if (x._done) x._resolve()
     }
     // ponytail: resolve with undefined, not the thenable itself, or await would loop forever
-    return this._promise.then(() => res && res(), rej)
+    return x._promise.then(() => res && res(), rej)
   }
 }

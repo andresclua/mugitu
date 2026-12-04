@@ -130,7 +130,8 @@ export class Tween extends Animation {
         const gone = other._tracks.filter(x => x.t === t && keys.has(x.k))
         if (gone.length) {
           // kept only so revert() can still put back what that tween started from
-          other._dropped = (other._dropped || []).concat(gone)
+          const ox = other._more()
+          ox._dropped = (ox._dropped || []).concat(gone)
           other._tracks = other._tracks.filter(x => !gone.includes(x))
           other._split()
           other.vars.onInterrupt && other.vars.onInterrupt(other)
@@ -182,7 +183,7 @@ export class Tween extends Animation {
   }
 
   revert() {
-    const all = (this._tracks || []).concat(this._dropped || [])
+    const all = (this._tracks || []).concat(this._x && this._x._dropped || [])
     // newest first, so the oldest snapshot of a property is the one that sticks
     for (let i = all.length; i--;) {
       const tr = all[i]

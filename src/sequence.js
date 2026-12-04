@@ -14,6 +14,7 @@ const NUM = /^-?\d*\.?\d+$/
 export class Sequence extends Animation {
   constructor(vars = {}) {
     super(vars)
+    this._seq = true
     this.children = []
     this.labels = {}
     this._pauses = []
