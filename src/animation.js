@@ -15,22 +15,35 @@ const call = (a, name) => { const f = a.vars[name]; f && f(a) }
 
 export class Animation {
   constructor(vars = {}) {
-    this.vars = vars
-    this._dur = 0
-    this._delay = vars.delay || 0
-    this._repeat = vars.repeat || 0
-    this._repeatDelay = vars.repeatDelay || 0
-    this._yoyo = !!vars.yoyo
-    this._ts = 1
-    this._tTime = 0
-    this._clock = 0
-    this._iter = 0
-    this._start = 0
-    this._parent = null
+    // every field is declared here, in one order, so instances keep one shape;
+    // the ones read every frame come first and sit together in memory
     this._root = false
     this._paused = !!vars.paused
     this._reversed = false
-    this._cleanups = []
+    this._ts = 1
+    this._clock = 0
+    this._delay = vars.delay || 0
+    this._dur = 0
+    this._repeat = vars.repeat || 0
+    this._repeatDelay = vars.repeatDelay || 0
+    this._yoyo = !!vars.yoyo
+    this._tTime = 0
+    this._iter = 0
+    this._zs = 0
+    this._onUpdate = vars.onUpdate || null
+    this._tracks = null // tween state, declared here to stay in the hot block
+    this._ease = null
+    this._each = null
+    this._segEase = false
+    this._parent = null
+    this.vars = vars
+    this._start = 0
+    this._cleanups = null
+    this._listed = false
+    this._done = false
+    this._killed = false
+    this._promise = null
+    this._resolve = null
     track(this)
   }
 
@@ -92,13 +105,14 @@ export class Animation {
     t = Math.min(Math.max(t, 0), total)
     const prev = this._tTime
     if (t === prev && !force) return
-    const [local, iter] = cycle(t, this._dur, this._repeat, this._repeatDelay, this._yoyo)
+    let local = t, iter = 0
+    if (this._repeat) [local, iter] = cycle(t, this._dur, this._repeat, this._repeatDelay, this._yoyo)
     const prevIter = this._iter
     this._tTime = t
     this._iter = iter
     if (prev === 0 && t > 0) call(this, 'onStart')
     this._render(local, t, force, prev)
-    call(this, 'onUpdate')
+    this._onUpdate && this._onUpdate(this)
     if (iter !== prevIter && t < total && t > 0) call(this, 'onRepeat')
     if (t >= total && prev < total) this._complete()
     else if (t === 0 && prev > 0) call(this, 'onReverseComplete')
@@ -147,12 +161,14 @@ export class Animation {
   seek(t) { this._seekTotal(t); return this }
   isActive() { return this._root && !this._paused }
 
-  addCleanup(fn) { this._cleanups.push(fn) }
+  addCleanup(fn) { (this._cleanups ||= []).push(fn) }
   kill() {
     this._root = false
     this._paused = true
     this._killed = true
-    for (const f of this._cleanups.splice(0)) f()
+    const c = this._cleanups
+    this._cleanups = null
+    if (c) for (const f of c) f()
     this._parent && this._parent.remove(this)
     return this
   }

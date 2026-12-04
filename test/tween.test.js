@@ -155,3 +155,12 @@ test('set writes at once', () => {
 test('a module key used without its import throws', () => {
   assert.throws(() => tweenTo({}, { trace: 1 }), { message: "Use of 'trace' needs: import 'mugitu/svg'" })
 })
+
+test('with lag, repeat replays the whole group (first target waits for the last)', () => {
+  const os = [{ x: 0 }, { x: 0 }, { x: 0 }]; let reps = 0
+  const t = tweenTo(os, { x: 100, duration: 1, lag: 0.2, repeat: 1, yoyo: true, easing: 'linear', onRepeat: () => reps++ })
+  near(t.totalDuration, 2.8, 1e-9)
+  run(1.2); assert.equal(os[0].x, 100); near(os[2].x, 80)
+  run(0.2); assert.equal(os[0].x, 100); assert.equal(reps, 0)
+  run(0.2); assert.equal(reps, 1); near(os[2].x, 80)
+})

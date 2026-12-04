@@ -19,6 +19,7 @@ export class Sequence extends Animation {
     this._pauses = []
     this._stopAt = null
     this._last = null
+    this._lastLocal = 0
     this._defaults = vars.defaults
     this._ctx = { defaults: vars.defaults, inSequence: true }
     if (vars.scroll) { const h = optionHandler('scroll'); h ? h(this, vars.scroll) : requireModule('scroll') }
@@ -120,7 +121,7 @@ export class Sequence extends Animation {
   }
 
   _render(local, _t, force) {
-    const kids = this.children, fwd = local >= (this._lastLocal ?? 0)
+    const kids = this.children, fwd = local >= this._lastLocal
     this._lastLocal = local
     for (let n = 0; n < kids.length; n++) {
       const c = kids[fwd ? n : kids.length - 1 - n]

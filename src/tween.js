@@ -1,9 +1,9 @@
-import { Animation, cycle } from './animation.js'
+import { Animation } from './animation.js'
 import { getEasing } from './easing.js'
 import { lagFn } from './lag.js'
 import { parse, mix, relative } from './parse.js'
 import { toArray } from './targets.js'
-import { adapterFor } from './adapters.js'
+import { adapterFor, objectAdapter } from './adapters.js'
 import { optionHandler, propHandler, requireModule } from './plugins.js'
 
 export const GLOBAL = { duration: 0.5, easing: 'out2' }
@@ -15,8 +15,9 @@ const RESERVED = new Set(['duration', 'delay', 'easing', 'easingEach', 'lag', 'r
 
 // target → Set of tweens touching it (kill, isAnimating, overwrite)
 export const REG = new WeakMap()
-const reg = (t, tw) => { if (t && typeof t === 'object') { let s = REG.get(t); s || REG.set(t, s = new Set()); s.add(tw) } }
-const unreg = (t, tw) => { const s = t && typeof t === 'object' && REG.get(t); s && s.delete(tw) }
+// arrays, not Sets: a Set per target costs more memory than the tween itself
+const reg = (t, tw) => { if (t && typeof t === 'object') { const a = REG.get(t); a ? a.push(tw) : REG.set(t, [tw]) } }
+const unreg = (t, tw) => { const a = t && typeof t === 'object' && REG.get(t), i = a ? a.indexOf(tw) : -1; if (i >= 0) a.splice(i, 1) }
 
 const r4 = x => Math.round(x * 1e4) / 1e4
 const pct = k => parseFloat(k) / 100
@@ -44,16 +45,18 @@ export class Tween extends Animation {
     this._props = props
     this._mode = mode
     this._ease = ease
-    this._easeEach = getEasing(o.easingEach || 'linear')
+    this._easeEach = o.easingEach ? getEasing(o.easingEach) : null
     this._tracks = null
+    this._offsets = null
+    this._each = null
+    this._segEase = !!o.easingEach
     const d = o.duration
     if (o.lag) {
       const f = lagFn(o.lag), n = this._targets
+      // repeat/yoyo apply to the whole group, like a sequence of staggered children
       this._offsets = n.map((t, i) => f(i, t, n))
-      this._each = { d, repeat: this._repeat, rd: this._repeatDelay, yoyo: this._yoyo }
-      const per = this._repeat < 0 ? Infinity : d * (this._repeat + 1) + this._repeatDelay * this._repeat
-      this._dur = Math.max(0, ...this._offsets) + per
-      this._repeat = 0; this._repeatDelay = 0; this._yoyo = false
+      this._each = d
+      this._dur = Math.max(0, ...this._offsets) + d
     } else this._dur = d
     for (const t of this._targets) reg(t, this)
     for (const k in o) { const h = optionHandler(k); h && h(this, o[k], ctx) }
@@ -76,8 +79,13 @@ export class Tween extends Animation {
           return [at, v]
         })
         const parsed = ad.prep ? ad.prep(t, k, vals.map(x => x[1])) : vals.map(x => parse(x[1]))
-        tracks.push({ t, k, ad, i, orig: start, kf: vals.map((x, j) => [x[0], parsed[j]]),
-          mod: mod[k], rnd: rounder(this.vars.round, k), last: undefined })
+        const kfs = vals.map((x, j) => [x[0], parsed[j]])
+        // fast path: two plain numbers written straight onto an object
+        // fast path (kf null): two plain numbers, no per-step easing
+        const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._segEase
+        tracks.push({ render: null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
+          mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
+          t, k, last: undefined, ad, i, orig: start })
       }
       for (const k in this._props) {
         const h = propHandler(k)
@@ -119,22 +127,28 @@ export class Tween extends Animation {
 
   _render(local) {
     if (!this._tracks) this._init()
-    const each = this._each
-    for (let n = 0; n < this._tracks.length; n++) {
-      const tr = this._tracks[n]
-      let p
-      if (each) p = each.d ? cycle(Math.max(local - this._offsets[tr.i], 0), each.d, each.repeat, each.rd, each.yoyo)[0] / each.d : 1
-      else p = this._dur ? local / this._dur : local
-      if (tr.render) { tr.render(this._ease(p), p); continue }
-      const e = this._ease(p), kf = tr.kf
-      let j = 1
-      while (j < kf.length - 1 && e > kf[j][0]) j++
-      const [a0, av] = kf[j - 1], [b0, bv] = kf[j]
-      const seg = b0 > a0 ? (e - a0) / (b0 - a0) : 1
-      let v = mix(av, bv, kf.length > 2 || this.vars.easingEach ? this._easeEach(seg) : seg)
+    const each = this._each, tracks = this._tracks, ease = this._ease, segEase = this._segEase
+    // without lag every track shares one progress: ease it once
+    const p0 = this._dur ? local / this._dur : local, e0 = each == null ? ease(p0) : 0
+    for (let n = 0; n < tracks.length; n++) {
+      const tr = tracks[n]
+      let p = p0, e = e0
+      if (each != null) { p = each ? Math.min(Math.max((local - this._offsets[tr.i]) / each, 0), 1) : 1; e = ease(p) }
+      if (tr.render) { tr.render(e, p); continue }
+      let v
+      if (!tr.kf) v = Math.round((tr.a + (tr.b - tr.a) * e) * 1e4) / 1e4
+      else {
+        const kf = tr.kf
+        let j = 1
+        while (j < kf.length - 1 && e > kf[j][0]) j++
+        const a0 = kf[j - 1][0], b0 = kf[j][0]
+        const seg = b0 > a0 ? (e - a0) / (b0 - a0) : 1
+        v = mix(kf[j - 1][1], kf[j][1], segEase ? this._easeEach(seg) : seg)
+      }
       if (tr.mod) v = tr.mod(v, tr.t)
       if (tr.rnd) v = tr.rnd(v)
-      if (v !== tr.last) { tr.last = v; tr.ad.set(tr.t, tr.k, v) }
+      if (tr.direct) tr.t[tr.k] = v
+      else if (v !== tr.last) { tr.last = v; tr.ad.set(tr.t, tr.k, v) }
     }
   }
 

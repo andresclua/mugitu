@@ -33,3 +33,10 @@ test('factories', () => {
   near(elastic(1, 0.3)(1), 1)
   near(elastic(1, 0.3)(0), 0)
 })
+
+test('inOutElastic uses the standard 0.45 period', () => {
+  const f = getEasing('inOutElastic')
+  near(f(0.5), 0.5, 1e-9)
+  near(f(0.25), 0.0120, 1e-3)
+  near(f(0.4), -0.1175, 1e-3)
+})

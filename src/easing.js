@@ -15,7 +15,10 @@ const SHAPES = {
   Elastic: t => t === 0 || t === 1 ? t : -(2 ** (10 * t - 10)) * Math.sin((t * 10 - 10.75) * 2 * PI / 3),
   Bounce: t => 1 - bounceOut(1 - t)
 }
+// powers as plain multiplications: much faster than ** in the hot loop
+const POW = { 1: t => t * t, 2: t => t * t * t, 3: t => t * t * t * t, 4: t => t * t * t * t * t, 5: t => t * t * t * t * t * t }
 const cache = new Map()
+const LINEAR = t => t
 
 export function bezier(x1, y1, x2, y2) {
   const c = (t, a, b) => ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t
@@ -39,13 +42,17 @@ export function bezier(x1, y1, x2, y2) {
 export function getEasing(e) {
   if (typeof e === 'function') return e
   if (Array.isArray(e)) return bezier(...e)
-  if (e === 'linear') return t => t
+  if (e === 'linear') return LINEAR
   let f = cache.get(e)
   if (f) return f
   const m = /^(inOut|in|out)([1-5]|[A-Z][a-z]+)$/.exec(e)
-  const shape = m && (/\d/.test(m[2]) ? t => t ** (+m[2] + 1) : SHAPES[m[2]])
+  const shape = m && (/\d/.test(m[2]) ? POW[m[2]] : SHAPES[m[2]])
   if (!shape) throw new Error(`Unknown easing: ${e}`)
-  f = m[1] === 'in' ? shape
+  if (e === 'inOutElastic') f = t => t === 0 || t === 1 ? t
+    : t < 0.5 ? -(2 ** (20 * t - 10) * Math.sin((20 * t - 11.125) * 2 * PI / 4.5)) / 2
+    : 2 ** (-20 * t + 10) * Math.sin((20 * t - 11.125) * 2 * PI / 4.5) / 2 + 1
+  else if (POW[m[2]] && m[1] === 'out') { const n = +m[2] + 1; f = t => { const u = 1 - t; let r = u; for (let i = 1; i < n; i++) r *= u; return 1 - r } }
+  else f = m[1] === 'in' ? shape
     : m[1] === 'out' ? t => 1 - shape(1 - t)
     : t => t < 0.5 ? shape(2 * t) / 2 : 1 - shape(2 - 2 * t) / 2
   cache.set(e, f)

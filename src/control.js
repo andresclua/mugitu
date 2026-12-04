@@ -4,7 +4,7 @@ import { toArray } from './targets.js'
 import { adapterFor } from './adapters.js'
 import { REG } from './tween.js'
 
-const tweensOf = t => [...(REG.get(t) || [])]
+const tweensOf = t => (REG.get(t) || []).slice()
 
 export function kill(targets, { complete } = {}) {
   for (const t of toArray(targets))
