@@ -2,7 +2,7 @@
 const jobs = { read: [], update: [], render: [] }
 const roots = []
 const flushers = []
-let raf = 0, last = -1, acc = 0, collector = null
+let raf = 0, last = -1, acc = 0, collector = null, ticking = false
 
 const hasRaf = () => typeof requestAnimationFrame === 'function'
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
@@ -45,7 +45,14 @@ export const engine = {
   }
 }
 
+export const inTick = () => ticking
+
 function tick(dt) {
+  ticking = true
+  try { step(dt) } finally { ticking = false }
+}
+
+function step(dt) {
   dt *= engine.timeScale
   engine.time += dt
   run(jobs.read, dt)
