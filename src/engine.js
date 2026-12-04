@@ -2,7 +2,7 @@
 const jobs = { read: [], update: [], render: [] }
 const roots = []
 const flushers = []
-let raf = 0, last = -1, acc = 0, track = null
+let raf = 0, last = -1, acc = 0, collector = null
 
 const hasRaf = () => typeof requestAnimationFrame === 'function'
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
@@ -24,7 +24,7 @@ export const engine = {
     list.push(fn)
     wake()
     const off = () => remove(list, fn)
-    track && track({ revert: off })
+    track({ revert: off })
     return off
   },
   tick,
@@ -78,8 +78,9 @@ export function addFlusher(fn) {
   return () => remove(flushers, fn)
 }
 
-// scope hook: scope.js sets the collector for engine jobs
-export const setTrack = fn => { track = fn }
+// scope hook: scope.js sets the collector; anything with revert() created now is collected
+export const setCollector = fn => { const prev = collector; collector = fn; return prev }
+export const track = x => { collector && collector(x) }
 
 // tests only
 export function _reset() {
