@@ -4,6 +4,7 @@ import { engine, track } from './engine.js'
 import { registerOption } from './plugins.js'
 import { toArray } from './targets.js'
 import { getEasing } from './easing.js'
+import { wait } from './control.js'
 
 const scrollers = new Map()
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x
@@ -32,8 +33,45 @@ function scrollerState(sc) {
   s.onScroll = () => { if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
   sc.addEventListener('scroll', s.onScroll, { passive: true })
   scrollers.set(sc, s)
+  watch(s.win ? document.documentElement : sc)
   return s
 }
+
+// ---- refresh: on resize (not height-only on touch screens), on size changes of the page or a scroller, or by hand ----
+const refreshFns = []
+let ro = null, size = null, refreshQueued = false
+const sizes = new WeakMap()
+const box = el => { const r = el.getBoundingClientRect(); return r.width + ',' + r.height }
+function watch(el) {
+  if (!ro) {
+    size = [innerWidth, innerHeight]
+    ro = typeof ResizeObserver === 'function' && new ResizeObserver(es => {
+      // compared with the last size seen: the first report of an element is not a change
+      let changed = false
+      for (const { target } of es) { const b = box(target); if (b !== sizes.get(target)) { sizes.set(target, b); changed = true } }
+      changed && queueRefresh()
+    })
+    addEventListener('resize', () => {
+      const [w, h] = size
+      size = [innerWidth, innerHeight]
+      if (w === innerWidth && h !== innerHeight && matchMedia('(pointer: coarse)').matches) return // the URL bar
+      queueRefresh()
+    })
+  }
+  sizes.set(el, box(el))
+  ro && ro.observe(el)
+}
+function queueRefresh() {
+  if (refreshQueued) return
+  refreshQueued = true
+  engine.add(() => { refresh(); return false }, 'read')
+}
+function refresh() {
+  refreshQueued = false
+  for (const s of scrollers.values()) { readPos(s); for (const z of s.zones) z.refresh() }
+  for (const f of refreshFns.slice()) f()
+}
+
 function readPos(s) { if (s.win) { s.x = scrollX; s.y = scrollY } else { s.x = s.sc.scrollLeft; s.y = s.sc.scrollTop } }
 const now = () => performance.now()
 
@@ -119,7 +157,9 @@ export class Zone {
   _begin() {
     this._s.zones = [...this._s.zones, this]
     this.progress = 0; this._state = 0; this.isActive = false
+    this._ready = false
     this.refresh()
+    this._ready = true
     this._pos = this._cur()
     this._update(this._pos, true)
   }
@@ -141,6 +181,33 @@ export class Zone {
     this.start = at(this._from, this.el, true)
     const to = this._to
     this.end = to.distance != null ? this.start + to.distance : at(to, this._toEl || this.el, false)
+    if (this.vars.markers) this._markers(view)
+    if (this._ready) {
+      const a = this.animation
+      // remeasure: read the start values again from the start state, then draw where the animation was
+      if (a && this.vars.remeasure) { const t = a._tTime; drive(a, 0, true); a.invalidate(); drive(a, t, true) }
+      call(this._on.refresh, this)
+      this._update(this._cur(), true)
+    }
+  }
+
+  // four marks: where the zone starts and ends in the content, and the two screen lines they meet
+  _markers(view) {
+    const s = this._s, x = this._x, from = this._from, to = this._to
+    const m = this._m ||= ['start', 'end', 'screen-start', 'screen-end'].map((k, i) => {
+      const e = document.createElement('div')
+      e.dataset.mugituMarker = k
+      e.textContent = k
+      e.style.cssText = `position:${i > 1 && s.win ? 'fixed' : 'absolute'};z-index:9999;font:12px sans-serif;padding:0 4px;color:${i % 2 ? 'red' : 'green'};border-${x ? 'left' : 'top'}:1px solid;${x ? 'top' : 'right'}:0;pointer-events:none`
+      ;(s.win ? document.body : s.sc).append(e)
+      return e
+    })
+    const scr = sp => typeof sp === 'object' && sp.screen != null ? edge(sp.screen, view) : 0
+    const side = x ? 'left' : 'top'
+    m[0].style[side] = this.start + scr(from) + 'px'
+    m[1].style[side] = this.end + scr(to) + 'px'
+    m[2].style[side] = scr(from) + 'px'
+    m[3].style[side] = scr(to) + 'px'
   }
 
   _update(pos, force) {
@@ -200,11 +267,16 @@ export class Zone {
   _leave() {
     const s = this._s
     s.zones = s.zones.filter(z => z !== this)
-    if (!s.zones.length && !this._off) { s.sc.removeEventListener('scroll', s.onScroll); scrollers.delete(s.sc) }
+    if (!s.zones.length && !this._off) {
+      s.sc.removeEventListener('scroll', s.onScroll)
+      scrollers.delete(s.sc)
+      ro && ro.unobserve(s.win ? document.documentElement : s.sc)
+    }
   }
   kill() { this._off = false; this._leave(); this._off = true; this._stop() }
   revert() {
     this.kill()
+    if (this._m) { this._m.forEach(e => e.remove()); this._m = null }
     const tc = this._tc
     if (tc) for (const t of tc.targets) t.classList.remove(tc.className)
   }
@@ -213,5 +285,22 @@ const call = (f, z) => { typeof f === 'function' && f(z) }
 const drive = (a, t, force) => { a._clock = a._delay + t; a._setTotal(t, force) }
 
 export const scrollZone = vars => new Zone(vars)
+scrollZone.refresh = refresh
+scrollZone.onRefresh = fn => { refreshFns.push(fn); return () => { const i = refreshFns.indexOf(fn); i >= 0 && refreshFns.splice(i, 1) } }
+
+// one zone per element; what enters (or leaves) within `interval` seconds is handed over together, at most `max` at a time
+scrollZone.batch = (targets, { interval = 0.1, max = 0, on = {}, ...vars } = {}) => {
+  const groups = {}
+  const handler = (m, fn) => z => {
+    const g = groups[m] ||= { els: [], zones: [], timer: null }
+    g.els.push(z.el); g.zones.push(z)
+    const flush = () => { g.timer && g.timer.kill(); g.timer = null; const els = g.els.splice(0), zs = g.zones.splice(0); els.length && fn(els, zs) }
+    if (max && g.els.length >= max) flush()
+    else if (!g.timer) g.timer = wait(interval, flush)
+  }
+  const cbs = {}
+  for (const m in on) cbs[m] = typeof on[m] === 'function' && m !== 'update' && m !== 'refresh' ? handler(m, on[m]) : on[m]
+  return toArray(targets).map(el => new Zone({ ...vars, el, on: cbs }))
+}
 
 registerOption('scroll', (anim, vars) => { anim._zone = new Zone(vars, anim) })

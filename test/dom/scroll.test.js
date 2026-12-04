@@ -246,3 +246,82 @@ for (const friction of [0, 0.5, 1]) test(`scroll: attached${friction ? ` with fr
   const ref = await follow('ref', friction), mu = await follow('mu', friction)
   ref.forEach((v, i) => { if (Math.abs(v - mu[i]) > 0.001) throw new Error(`frame ${i}: ref ${v} · mugitu ${mu[i]}`) })
 })
+
+// ---- refresh, remeasure, markers, batch ----
+test('scroll: a height change above the zone refreshes it, to where the reference measures', async stage => {
+  html(stage, '<div class="top" style="height:1500px"></div>' + TALL)
+  const { ScrollTrigger } = await loadRef()
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  let calls = 0, refs = 0
+  const off = scrollZone.onRefresh(() => calls++)
+  const z = scrollZone({ el: '.a', on: { refresh: () => refs++ } })
+  document.querySelector('.top').style.height = '1700px'
+  await frame(); await frame(); engine.tick(1 / 60)
+  const st = ScrollTrigger.create({ trigger: '.a' })
+  near(z.start, st.start, 0.5); near(z.end, st.end, 0.5)
+  eq(calls, 1); eq(refs, 1)
+  st.kill(); z.kill(); off()
+})
+
+test('scroll: a resize that only changes the height is ignored on touch screens', async stage => {
+  html(stage, TALL)
+  scrollTo(0, 0); await frame()
+  let calls = 0
+  const off = scrollZone.onRefresh(() => calls++)
+  const z = scrollZone({ el: '.a' })
+  const h = innerHeight, w = innerWidth, mm = window.matchMedia
+  const dw = Object.getOwnPropertyDescriptor(window, 'innerWidth'), dh = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const fake = (W, H, coarse) => {
+    Object.defineProperty(window, 'innerWidth', { value: W, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: H, configurable: true })
+    window.matchMedia = q => q.includes('coarse') ? { matches: coarse } : mm.call(window, q)
+    dispatchEvent(new Event('resize'))
+  }
+  try {
+    fake(w, h - 100, true); engine.tick(1 / 60); eq(calls, 0)
+    fake(w, h - 50, false); engine.tick(1 / 60); eq(calls, 1)
+    fake(w - 100, h - 50, true); engine.tick(1 / 60); eq(calls, 2)
+  } finally {
+    Object.defineProperty(window, 'innerWidth', dw); Object.defineProperty(window, 'innerHeight', dh); window.matchMedia = mm
+    z.kill(); off()
+  }
+})
+
+test('scroll: remeasure reads function values again on refresh', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  let W = 100
+  const tw = tweenTo('.t', { x: () => W, easing: 'linear', scroll: { el: '.a', attached: true, remeasure: true } })
+  scrollTo(0, 900 + 450); await frame(); engine.tick(1 / 60)
+  near(read(document.querySelector('.t'), 'x'), 50, 0.5)
+  W = 200; scrollZone.refresh()
+  near(read(document.querySelector('.t'), 'x'), 100, 0.5)
+  tw._zone.kill(); tw.revert()
+})
+
+test('scroll: markers show start and end, and go away on revert', async stage => {
+  html(stage, TALL)
+  scrollTo(0, 0); await frame()
+  const before = document.body.querySelectorAll('*').length
+  const z = scrollZone({ el: '.a', markers: true, from: { element: 'top', screen: '80%' } })
+  const m = [...document.querySelectorAll('[data-mugitu-marker]')]
+  eq(m.length, 4)
+  const start = m.find(e => e.dataset.mugituMarker === 'start')
+  near(start.getBoundingClientRect().top + scrollY, 1500, 1)
+  z.revert()
+  eq(document.body.querySelectorAll('*').length, before)
+})
+
+test('scroll: batch groups the elements that enter together like the reference', async stage => {
+  html(stage, '<div style="height:1500px"></div>' + '<div class="tile" style="height:20px"></div>'.repeat(7) + '<div style="height:2000px"></div>')
+  const { ScrollTrigger } = await loadRef()
+  scrollTo(0, 0); await frame(); ScrollTrigger.update(); engine.tick(1 / 60)
+  const ref = [], mu = []
+  const sts = ScrollTrigger.batch('.tile', { interval: 0.1, batchMax: 3, onEnter: els => ref.push(els.length) })
+  const zs = scrollZone.batch('.tile', { interval: 0.1, max: 3, on: { enter: els => mu.push(els.length) } })
+  scrollTo(0, 1200); await frame(); ScrollTrigger.update(); engine.tick(1 / 60)
+  await new Promise(r => setTimeout(r, 250))
+  for (let i = 0; i < 12; i++) engine.tick(1 / 60)
+  sts.forEach(s => s.kill()); zs.forEach(z => z.kill())
+  eq(JSON.stringify(mu), JSON.stringify(ref))
+})
