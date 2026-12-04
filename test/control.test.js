@@ -52,3 +52,16 @@ test('follow uses one engine job and arrives', () => {
   try { go(50) } finally { engine.add = realAdd }
   assert.equal(jobs, 2) // the old job was removed once it arrived
 })
+
+test('one, two, one, no tweens on a target: isAnimating and kill follow', () => {
+  const o = { x: 0, y: 0 }
+  const a = tweenTo(o, { x: 1, duration: 1 })
+  assert.ok(isAnimating(o))
+  tweenTo(o, { y: 1, duration: 1 })
+  kill(o)
+  assert.ok(!isAnimating(o))
+  const c = tweenTo(o, { x: 2, duration: 0.5 })
+  assert.ok(isAnimating(o) && a.paused)
+  engine.tick(0.6)
+  assert.ok(!isAnimating(o) && c.progress === 1)
+})
