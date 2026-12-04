@@ -176,12 +176,7 @@ export class Zone {
     const pin = this._pin, h = this.vars.inPin && optionHandler('pin'), ip = h && h.pins.get(toArray(this.vars.inPin)[0])
     pin && pin.reset()
     ip && ip.reset()
-    const s = this._s, x = this._x, sc = s.sc, win = s.win
-    const view = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
-    const de = document.documentElement
-    const max = win ? (x ? de.scrollWidth : de.scrollHeight) - view : (x ? sc.scrollWidth : sc.scrollHeight) - view
-    const scroll = win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop)
-    const base = win ? 0 : (x ? sc.getBoundingClientRect().left + sc.clientLeft : sc.getBoundingClientRect().top + sc.clientTop)
+    const x = this._x, [view, max, scroll, base] = metrics(this._s.sc, x)
     const at = (spec, el, isFrom) => {
       if (typeof spec === 'function') spec = parseSpec(spec(this), isFrom)
       if (spec.abs != null) return spec.abs
@@ -211,7 +206,7 @@ export class Zone {
       const e = document.createElement('div')
       e.dataset.mugituMarker = k
       e.textContent = k
-      e.style.cssText = `position:${i > 1 && s.win ? 'fixed' : 'absolute'};z-index:9999;font:12px sans-serif;padding:0 4px;color:${i % 2 ? 'red' : 'green'};border-${x ? 'left' : 'top'}:1px solid;${x ? 'top' : 'right'}:0;pointer-events:none`
+      e.style.cssText = `position:${i > 1 && s.win ? 'fixed' : 'absolute'};z-index:9999;font:12px sans-serif;color:${i % 2 ? 'red' : 'green'};border-${x ? 'left' : 'top'}:1px solid;${x ? 'top' : 'right'}:0;pointer-events:none`
       ;(s.win ? document.body : s.sc).append(e)
       return e
     })
@@ -322,16 +317,21 @@ scrollZone.batch = (targets, { interval = 0.1, max = 0, on = {}, ...vars } = {})
 
 registerOption('scroll', (anim, vars) => { anim._zone = new Zone(vars, anim) })
 
+// a scroller along one axis → [visible size, max scroll, scroll now, where its content box starts on screen]
+function metrics(sc, x) {
+  const win = sc === window, de = document.documentElement, b = !win && sc.getBoundingClientRect()
+  const view = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
+  return [view, (win ? (x ? de.scrollWidth : de.scrollHeight) : (x ? sc.scrollWidth : sc.scrollHeight)) - view,
+    win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop), win ? 0 : x ? b.left + sc.clientLeft : b.top + sc.clientTop]
+}
+
 // scroll the window (or a scroller) to an element, a position or 'max', as a tween
 export function scrollTo(target, { offset = 0, axis = 'y', scroller, stopOnUser, on = {}, ...vars } = {}) {
-  const sc = scroller ? toArray(scroller)[0] : window, win = sc === window, x = axis === 'x', de = document.documentElement
-  const cur = () => win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop)
-  const max = win ? (x ? de.scrollWidth - innerWidth : de.scrollHeight - innerHeight) : (x ? sc.scrollWidth - sc.clientWidth : sc.scrollHeight - sc.clientHeight)
+  const sc = scroller ? toArray(scroller)[0] : window, win = sc === window, x = axis === 'x'
+  const cur = () => win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop) // cheap: read every frame
+  const [, max, now, base] = metrics(sc, x)
   let to = target === 'max' ? max : target
-  if (typeof to !== 'number') {
-    const r = toArray(target)[0].getBoundingClientRect(), b = win ? null : sc.getBoundingClientRect()
-    to = (x ? r.left - (b ? b.left + sc.clientLeft : 0) : r.top - (b ? b.top + sc.clientTop : 0)) + cur()
-  }
+  if (typeof to !== 'number') { const r = toArray(target)[0].getBoundingClientRect(); to = (x ? r.left : r.top) - base + now }
   to = Math.min(Math.max(to - (typeof offset === 'object' ? offset[axis] || 0 : offset), 0), max)
   const o = { v: cur() }, user = vars.onUpdate
   let last = o.v

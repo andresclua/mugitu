@@ -36,3 +36,21 @@ const i: { a: number } = interpolate({ a: 0 }, { a: 1 }, 0.5)
 // @ts-expect-error unknown easing names are rejected
 tweenTo(el, { easing: 'outQuad' })
 export { label, f, n, c, s2, i }
+
+import { scrollZone, scrollTo } from 'mugitu/scroll'
+import 'mugitu/pin'
+import 'mugitu/snap'
+tweenFrom('.card', { y: 40, autoAlpha: 0, lag: 0.1, scroll: {
+  el: '.cards', toEl: '.otro', from: { element: 'top', screen: 'bottom-=100', clamp: true }, to: '+=600', axis: 'y',
+  on: { enter: 'play', leaveBack: 'reverse', update: self => self.progress, refresh: self => self.start },
+  attached: true, friction: 0.4, pin: true, pinSpacing: true, anticipatePin: 1,
+  snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, delay: 0.1, easing: 'inOut2', directional: true },
+  toggleClass: 'active', once: true, markers: true, scroller: '.panel', inPin: '.pinned', remeasure: true, fastEnd: true
+} })
+const zone = scrollZone({ el: '.precios', toggleClass: { targets: '.nav', className: 'dark' } })
+zone.disable(); zone.enable(); zone.kill()
+scrollZone.batch('.tile', { interval: 0.1, max: 6, on: { enter: els => tweenTo(els, { y: 0 }) } })
+scrollZone.refresh(); const off: () => void = scrollZone.onRefresh(() => {}); off()
+scrollTo('#precios', { offset: { y: 80 }, duration: 1, stopOnUser: true, on: { stopped: () => {} } })
+scrollTo('max', { axis: 'x' })
+sequence({ scroll: { el: '.s', attached: true, snap: 1 / 4 } })

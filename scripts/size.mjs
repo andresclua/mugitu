@@ -7,18 +7,31 @@ const root = new URL('../dist/', import.meta.url).pathname
 const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap', 'wrap', 'toArray', 'onScreen', 'screenPosition']
 // interpolate shares the core's value parser (colors, units): free when the core is imported
 const BUDGET = { interpolate: 1, toArray: 0.3 }
+const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`, budget: 9.5 },
+  { name: 'core', code: CORE, budget: 9.5 },
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
+  // modules: what each adds on top of what it needs (minus = the import it is measured against)
+  { name: 'core + scroll', code: `${CORE}; export * from '${root}scroll.mjs'` },
+  { name: '  scroll (adds)', minus: 'core', of: 'core + scroll', budget: 3.5 },
+  { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15 },
+  { name: '  pin (adds)', minus: 'core + scroll', of: 'core + scroll + pin', budget: 2 },
+  { name: 'core + scroll + snap', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}snap.mjs'` },
+  { name: '  snap (adds)', minus: 'core + scroll', of: 'core + scroll + snap', budget: 1.2 },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 
 let over = 0
 const rows = []
+const got = {}
 for (const c of cases) {
-  const r = await build({ stdin: { contents: c.code, resolveDir: root }, bundle: true, minify: true, format: 'esm', target: 'es2020', write: false })
-  const kB = gzipSync(r.outputFiles[0].contents, { level: 9 }).length / 1000
+  let kB
+  if (c.minus) kB = Math.round((got[c.of] - got[c.minus]) * 1000) / 1000 // in whole bytes: no float residue
+  else {
+    const r = await build({ stdin: { contents: c.code, resolveDir: root }, bundle: true, minify: true, format: 'esm', target: 'es2020', write: false, logLevel: 'error' })
+    kB = got[c.name] = gzipSync(r.outputFiles[0].contents, { level: 9 }).length / 1000
+  }
   const bad = c.budget != null && kB > c.budget
   if (bad) over++
   rows.push([c.name, kB.toFixed(2), c.budget != null ? `≤ ${c.budget}` : '', bad ? 'OVER' : ''])

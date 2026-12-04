@@ -45,7 +45,7 @@ export interface TweenOptions extends Callbacks<Tween> {
   id?: string
   data?: unknown
   /** needs `import 'mugitu/scroll'` */
-  scroll?: Record<string, unknown>
+  scroll?: import('./scroll.js').ScrollVars
 }
 
 export type TweenVars = TweenOptions & {
@@ -89,7 +89,8 @@ export interface SequenceOptions extends Callbacks<Sequence> {
   yoyo?: boolean
   paused?: boolean
   delay?: number
-  scroll?: Record<string, unknown>
+  /** needs `import 'mugitu/scroll'` */
+  scroll?: import('./scroll.js').ScrollVars
 }
 export interface Sequence extends Animation {
   tweenTo(targets: Targets, vars: TweenVars, position?: Position): this
