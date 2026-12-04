@@ -48,7 +48,7 @@ function compose(t) {
   if (t.rotateX) s += `rotateX(${t.rotateX}deg) `
   if (t.skewX || t.skewY) s += `skew(${t.skewX}deg, ${t.skewY}deg) `
   if (t.scaleX !== 1 || t.scaleY !== 1) s += `scale(${t.scaleX}, ${t.scaleY}) `
-  return s.trim() || 'none'
+  return s.trim() || 'translate(0px, 0px)'
 }
 
 function writeEl(el) {
