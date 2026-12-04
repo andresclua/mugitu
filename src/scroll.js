@@ -1,7 +1,7 @@
 // mugitu/scroll: zones that tie animations to the scroll position.
 // Positions are measured only on refresh; a scroll event only queues one read per frame and scroller.
 import { engine, track } from './engine.js'
-import { registerOption } from './plugins.js'
+import { registerOption, optionHandler, requireModule } from './plugins.js'
 import { toArray } from './targets.js'
 import { getEasing } from './easing.js'
 import { wait } from './control.js'
@@ -119,12 +119,13 @@ const MOMENTS = [[null, ['enter'], ['enter', 'leave']], [['leaveBack'], null, ['
 
 export class Zone {
   constructor(vars, anim) {
+    if (vars.pin && !optionHandler('pin')) requireModule('pin')
     this.vars = vars
     this.animation = anim || null
     this.el = toArray(vars.el)[0] || null
     this._toEl = vars.toEl ? toArray(vars.toEl)[0] : null
     this._x = vars.axis === 'x'
-    this._from = parseSpec(vars.from, true)
+    this._from = parseSpec(vars.from ?? (vars.pin ? 'top top' : undefined), true)
     this._to = parseSpec(vars.to, false)
     this._on = vars.on || (vars.attached ? {} : { enter: 'play' })
     const tc = vars.toggleClass
@@ -137,6 +138,7 @@ export class Zone {
     this._state = 0
     this._pos = 0
     this._off = false
+    this._pin = null
     this._s = scrollerState(vars.scroller ? toArray(vars.scroller)[0] : window)
     if (anim) anim.pause()
     this._begin()
@@ -155,6 +157,7 @@ export class Zone {
 
   // join the scroller as a fresh zone: measure, then catch up with where the scroll already is
   _begin() {
+    if (this.vars.pin && !this._pin) this._pin = optionHandler('pin')(this, this.vars)
     this._s.zones = [...this._s.zones, this]
     this.progress = 0; this._state = 0; this.isActive = false
     this._ready = false
@@ -165,6 +168,10 @@ export class Zone {
   }
 
   refresh() {
+    // the zone's own pin, and the pin it sits inside (inPin), go back in place while measuring
+    const pin = this._pin, h = this.vars.inPin && optionHandler('pin'), ip = h && h.pins.get(toArray(this.vars.inPin)[0])
+    pin && pin.reset()
+    ip && ip.reset()
     const s = this._s, x = this._x, sc = s.sc, win = s.win
     const view = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
     const de = document.documentElement
@@ -181,6 +188,8 @@ export class Zone {
     this.start = at(this._from, this.el, true)
     const to = this._to
     this.end = to.distance != null ? this.start + to.distance : at(to, this._toEl || this.el, false)
+    pin && pin.size()
+    ip && ip.update(ip.z._cur())
     if (this.vars.markers) this._markers(view)
     if (this._ready) {
       const a = this.animation
@@ -211,10 +220,11 @@ export class Zone {
   }
 
   _update(pos, force) {
-    const p = clamp01((pos - this.start) / (this.end - this.start || 1)), prev = this.progress
-    if (p === prev && !force) return
     if (pos !== this._pos) this.direction = pos > this._pos ? 1 : -1
     this._pos = pos
+    this._pin && this._pin.update(pos)
+    const p = clamp01((pos - this.start) / (this.end - this.start || 1)), prev = this.progress
+    if (p === prev && !force) return
     this.progress = p
     const a = this.animation, vars = this.vars
     if (a && vars.attached) this._follow(p, force)
@@ -258,7 +268,9 @@ export class Zone {
     if (this._off) return
     this._off = true
     this._leave()
+    this._unpin()
   }
+  _unpin() { this._pin && this._pin.revert(); this._pin = null }
   enable() {
     if (!this._off) return
     this._off = false
@@ -273,7 +285,7 @@ export class Zone {
       ro && ro.unobserve(s.win ? document.documentElement : s.sc)
     }
   }
-  kill() { this._off = false; this._leave(); this._off = true; this._stop() }
+  kill() { this._off = false; this._leave(); this._off = true; this._stop(); this._unpin() }
   revert() {
     this.kill()
     if (this._m) { this._m.forEach(e => e.remove()); this._m = null }

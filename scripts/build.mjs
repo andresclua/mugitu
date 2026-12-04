@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 const cacheFile = new URL('./mangle-cache.json', import.meta.url)
 const mangleCache = JSON.parse(await readFile(cacheFile, 'utf8').catch(() => '{}'))
 const common = { bundle: true, minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
-const entries = ['index', 'utils', 'scroll']
+const entries = ['index', 'utils', 'scroll', 'pin']
 
 // ESM: shared chunks, so every entry uses one engine and one scope
 const esm = await build({ ...common, entryPoints: entries.map(n => `src/${n}.js`), format: 'esm', splitting: true,

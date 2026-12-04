@@ -19,3 +19,8 @@ test('parseSpec: short form, distance, objects', () => {
   assert.deepEqual(parseSpec(undefined, false), { element: 'bottom', screen: 'top' })
   assert.deepEqual(parseSpec('clamp(top bottom)'), { element: 'top', screen: 'bottom', clamp: true })
 })
+
+test('pin without its import throws a clear error', async () => {
+  const { scrollZone } = await import('../src/scroll.js')
+  assert.throws(() => scrollZone({ el: null, pin: true }), /Use of 'pin' needs: import 'mugitu\/pin'/)
+})
