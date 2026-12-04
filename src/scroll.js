@@ -120,6 +120,7 @@ const MOMENTS = [[null, ['enter'], ['enter', 'leave']], [['leaveBack'], null, ['
 export class Zone {
   constructor(vars, anim) {
     if (vars.pin && !optionHandler('pin')) requireModule('pin')
+    if (vars.snap != null && !optionHandler('snap')) requireModule('snap')
     this.vars = vars
     this.animation = anim || null
     this.el = toArray(vars.el)[0] || null
@@ -139,6 +140,7 @@ export class Zone {
     this._pos = 0
     this._off = false
     this._pin = null
+    this._snap = vars.snap != null ? optionHandler('snap')(this, vars.snap) : null
     this._s = scrollerState(vars.scroller ? toArray(vars.scroller)[0] : window)
     if (anim) anim.pause()
     this._begin()
@@ -149,6 +151,7 @@ export class Zone {
 
   get velocity() {
     const s = this._s, h = s.h, i = this._x ? 1 : 2
+    if (now() - (s.t || 0) > 50) return 0 // still
     const dt = ((s.t || h[3]) - h[0]) / 1000
     return dt > 0 ? ((this._x ? s.x : s.y) - h[i]) / dt : 0
   }
@@ -225,6 +228,7 @@ export class Zone {
     this._pin && this._pin.update(pos)
     const p = clamp01((pos - this.start) / (this.end - this.start || 1)), prev = this.progress
     if (p === prev && !force) return
+    if (!force && this._snap) this._snap.moved(pos)
     this.progress = p
     const a = this.animation, vars = this.vars
     if (a && vars.attached) this._follow(p, force)
@@ -285,7 +289,7 @@ export class Zone {
       ro && ro.unobserve(s.win ? document.documentElement : s.sc)
     }
   }
-  kill() { this._off = false; this._leave(); this._off = true; this._stop(); this._unpin() }
+  kill() { this._off = false; this._leave(); this._off = true; this._stop(); this._unpin(); this._snap && this._snap.stop() }
   revert() {
     this.kill()
     if (this._m) { this._m.forEach(e => e.remove()); this._m = null }
