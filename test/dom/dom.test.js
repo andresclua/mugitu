@@ -1,0 +1,128 @@
+import { test, ok, eq, near, html, run } from './assert.js'
+import { tweenTo, set, read, scope, setter, engine } from '/src/index.js'
+
+const lin = { duration: 1, easing: 'linear' }
+const matrix = el => new DOMMatrix(getComputedStyle(el).transform)
+
+test('x and rotate compose into one transform', stage => {
+  const el = html(stage, '<div style="width:10px;height:10px"></div>')
+  tweenTo(el, { x: 100, rotate: 90, ...lin })
+  engine.tick(0.5)
+  near(read(el, 'x'), 50)
+  const m = matrix(el), r = Math.PI / 4
+  near(m.e, 50); near(m.a, Math.cos(r)); near(m.b, Math.sin(r))
+})
+
+test('one transform write per tick with two tweens on one element', stage => {
+  const el = html(stage, '<div></div>')
+  tweenTo(el, { x: 100, ...lin }); tweenTo(el, { y: 100, ...lin })
+  const mo = new MutationObserver(() => {}); mo.observe(el, { attributes: true })
+  engine.tick(0.1)
+  eq(mo.takeRecords().length, 1)
+  mo.disconnect()
+})
+
+test('an existing CSS transform is read and kept', stage => {
+  const el = html(stage, '<div style="transform: translateX(20px) rotate(10deg)"></div>')
+  near(read(el, 'x'), 20); near(read(el, 'rotate'), 10)
+  tweenTo(el, { y: 10, ...lin }); run(1)
+  const m = matrix(el)
+  near(m.e, 20); near(m.f, 10); near(Math.atan2(m.b, m.a) * 180 / Math.PI, 10)
+})
+
+test('autoAlpha toggles visibility', stage => {
+  const el = html(stage, '<div></div>')
+  set(el, { autoAlpha: 0 }); eq(el.style.opacity, '0'); eq(el.style.visibility, 'hidden')
+  set(el, { autoAlpha: 1 }); eq(el.style.visibility, 'inherit')
+})
+
+test('colors interpolate', stage => {
+  const el = html(stage, '<div style="background-color:#000"></div>')
+  tweenTo(el, { backgroundColor: '#fff', ...lin }); engine.tick(0.5)
+  eq(getComputedStyle(el).backgroundColor, 'rgb(128, 128, 128)')
+})
+
+test('units convert: px to %', stage => {
+  const box = html(stage, '<div style="width:400px"><div style="width:100px;height:5px"></div></div>').firstElementChild
+  tweenTo(box, { width: '50%', ...lin }); engine.tick(0.5)
+  near(box.getBoundingClientRect().width, 150)
+})
+
+test('units convert: em, rem, vw, vh', stage => {
+  const box = html(stage, '<div style="font-size:20px"><div style="width:0px;height:0px;margin-left:0px;margin-top:0px"></div></div>').firstElementChild
+  tweenTo(box, { width: '10em', height: '10rem', marginLeft: '10vw', marginTop: '10vh', ...lin }); run(1)
+  const cs = getComputedStyle(box)
+  near(parseFloat(cs.width), 200); near(parseFloat(cs.height), 160)
+  near(parseFloat(cs.marginLeft), 80); near(parseFloat(cs.marginTop), 60)
+  const b2 = html(stage, '<div style="font-size:20px"><div style="width:100px"></div></div>').firstElementChild
+  tweenTo(b2, { width: '10em', ...lin }); engine.tick(0.5)
+  near(parseFloat(getComputedStyle(b2).width), 150)
+})
+
+test('CSS variables, SVG attributes and element properties', stage => {
+  const el = html(stage, '<div style="--hue:0"></div>')
+  tweenTo(el, { '--hue': 100, ...lin }); engine.tick(0.5)
+  near(parseFloat(getComputedStyle(el).getPropertyValue('--hue')), 50)
+  const c = html(stage, '<svg width="100" height="100"><circle cx="50" cy="50" r="0"/></svg>').firstElementChild
+  tweenTo(c, { r: 40, ...lin }); engine.tick(0.5)
+  near(+c.getAttribute('r'), 20)
+  const sc = html(stage, '<div style="height:100px;overflow:auto"><div style="height:1000px"></div></div>')
+  tweenTo(sc, { scrollTop: 400, ...lin }); engine.tick(0.5)
+  near(sc.scrollTop, 200, 1)
+})
+
+test('transformOrigin center works on SVG', stage => {
+  const r = html(stage, '<svg width="300" height="300"><rect x="100" y="100" width="100" height="20"/></svg>').firstElementChild
+  set(r, { transformOrigin: 'center', rotate: 90 })
+  const b = r.getBoundingClientRect(), s = r.ownerSVGElement.getBoundingClientRect()
+  near(b.left - s.left + b.width / 2, 150, 0.5); near(b.top - s.top + b.height / 2, 110, 0.5)
+  near(b.width, 20, 0.5)
+})
+
+test('clearProps', stage => {
+  const el = html(stage, '<div></div>')
+  tweenTo(el, { x: 10, opacity: 0.5, duration: 0.1, clearProps: 'all' }); run(0.1)
+  eq(el.getAttribute('style') || '', '')
+  const el2 = html(stage, '<div></div>')
+  tweenTo(el2, { x: 10, opacity: 0.5, width: '10px', duration: 0.1, clearProps: 'x,opacity' }); run(0.1)
+  eq(el2.style.transform, ''); eq(el2.style.opacity, ''); eq(el2.style.width, '10px')
+})
+
+test('set writes at once', stage => {
+  const el = html(stage, '<div></div>')
+  set(el, { x: 10 })
+  near(matrix(el).e, 10)
+})
+
+test('scope root limits selectors', stage => {
+  stage.innerHTML = '<div id="a"><i class="box"></i></div><div id="b"><i class="box"></i></div>'
+  const [a, b] = stage.querySelectorAll('.box')
+  scope(() => { set('.box', { x: 5 }) }, { root: stage.querySelector('#a') })
+  near(read(a, 'x'), 5); near(read(b, 'x'), 0)
+})
+
+test('display:none never writes NaN', stage => {
+  const box = html(stage, '<div style="display:none"><div style="width:100px"></div></div>').firstElementChild
+  tweenTo(box, { width: '50%', ...lin }); engine.tick(0.5)
+  ok(!box.style.width.includes('NaN'), box.style.width)
+})
+
+test('revert restores inline styles, not computed values', stage => {
+  if (!document.getElementById('rv-css')) document.head.insertAdjacentHTML('beforeend', '<style id="rv-css">.rv{opacity:.5;width:50%;transform:translateX(7px)}</style>')
+  const box = html(stage, '<div style="width:400px"><div class="rv"></div></div>').firstElementChild
+  const s = scope(() => { tweenTo(box, { opacity: 1, width: '10px', x: 50, ...lin }) })
+  engine.tick(0.5)
+  s.revert()
+  eq(box.getAttribute('style') || '', '')
+  const s2 = scope(() => set(box, { x: 3 }))
+  s2.revert()
+  eq(box.getAttribute('style') || '', '')
+  near(new DOMMatrix(getComputedStyle(box).transform).e, 7)
+})
+
+test('writes from the render phase are flushed', stage => {
+  const el = html(stage, '<div></div>')
+  const off = engine.add(() => { setter(el, 'opacity')(0.3); return false }, 'render')
+  engine.tick(1 / 60); off()
+  eq(el.style.opacity, '0.3')
+})

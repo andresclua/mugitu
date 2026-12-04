@@ -1,0 +1,50 @@
+{
+  "name": "mugitu",
+  "version": "0.1.0-dev",
+  "description": "Small, tree-shakeable animation library: tweens, sequences, scroll and more.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./types/index.d.ts",
+  "unpkg": "./dist/mugitu.iife.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./utils": {
+      "types": "./types/utils.d.ts",
+      "import": "./dist/utils.mjs",
+      "require": "./dist/utils.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "types"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andresclua/mugitu.git"
+  },
+  "homepage": "https://mugitu.js.org",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test 'test/*.test.js'",
+    "test:dom": "node test/dom/run.mjs",
+    "size": "node scripts/size.mjs",
+    "test:types": "tsc -p test/types/tsconfig.json",
+    "prepublishOnly": "npm run build && npm test && npm run size",
+    "test:compare": "node --test 'test/compare/*.test.js'",
+    "bench": "npm run build && node bench/node.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "gsap": "^3.15.1",
+    "puppeteer-core": "^26.0.0",
+    "typescript": "^5.9.3"
+  }
+}
