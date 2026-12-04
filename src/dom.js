@@ -1,5 +1,4 @@
 // DOM and SVG elements: one composed transform, batched writes (one per element per frame), unit conversion.
-import { adapter } from './adapters.js'
 import { addFlusher, inTick } from './engine.js'
 import { parse } from './parse.js'
 
@@ -14,7 +13,7 @@ const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, m => '-' + m.toL
 const caches = new WeakMap()
 const dirty = new Set()
 
-const isEl = t => typeof Element !== 'undefined' && t instanceof Element
+export const isEl = t => typeof Element !== 'undefined' && t instanceof Element
 const isSvg = el => typeof SVGElement !== 'undefined' && el instanceof SVGElement
 
 function cache(el) {
@@ -94,7 +93,7 @@ const unitOf = v => { const m = /^-?[\d.]+(?:e[-+]?\d+)?([a-z%]+)$/i.exec(String
 // SVG: attributes the element already has (r, cx, d…) stay attributes even when CSS knows the name
 function attrMode(el, k) { return isSvg(el) && !k.startsWith('--') && (el.hasAttribute(k) || !(k in el.style)) }
 
-const dom = {
+export const dom = {
   test: isEl,
 
   get(el, k) {
@@ -179,4 +178,3 @@ const dom = {
   }
 }
 
-adapter(dom)

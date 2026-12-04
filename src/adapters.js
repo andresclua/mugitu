@@ -1,4 +1,6 @@
-// How values are read and written on a target. Last registered wins; plain objects are the fallback.
+import { dom, isEl } from './dom.js'
+
+// How values are read and written on a target. Last registered wins; then DOM elements; plain objects are the fallback.
 const list = []
 
 function path(t, k) {
@@ -20,5 +22,5 @@ export function adapter(a) {
 
 export function adapterFor(t) {
   for (let i = list.length; i--;) if (list[i].test(t)) return list[i]
-  return objectAdapter
+  return isEl(t) ? dom : objectAdapter
 }

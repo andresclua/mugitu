@@ -2,21 +2,31 @@
 import { parse, mix } from './parse.js'
 export { toArray } from './targets.js'
 
-const curry = (n, f) => (...a) => a.length >= n ? f(...a) : v => f(...a, v)
-
-export const clamp = curry(3, (min, max, v) => Math.min(max, Math.max(min, v)))
-export const mapRange = curry(5, (a, b, c, d, v) => c + (v - a) / (b - a) * (d - c))
-export const normalize = curry(3, (a, b, v) => (v - a) / (b - a))
-
-export const interpolate = curry(3, (a, b, p) => {
-  if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * p
-  if (a && typeof a === 'object') {
-    const out = Array.isArray(a) ? [] : {}
-    for (const k in a) out[k] = interpolate(a[k], b[k], p)
-    return out
+// each helper returns a function when its last argument is left out
+export function clamp(min, max, v) {
+  const f = x => Math.min(max, Math.max(min, x))
+  return v === undefined ? f : f(v)
+}
+export function mapRange(a, b, c, d, v) {
+  const f = x => c + (x - a) / (b - a) * (d - c)
+  return v === undefined ? f : f(v)
+}
+export function normalize(a, b, v) {
+  const f = x => (x - a) / (b - a)
+  return v === undefined ? f : f(v)
+}
+export function interpolate(a, b, p) {
+  const f = q => {
+    if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * q
+    if (a && typeof a === 'object') {
+      const out = Array.isArray(a) ? [] : {}
+      for (const k in a) out[k] = interpolate(a[k], b[k], q)
+      return out
+    }
+    return mix(parse(a), parse(b), q)
   }
-  return mix(parse(a), parse(b), p)
-})
+  return p === undefined ? f : f(p)
+}
 
 export function snap(inc, v) {
   const f = Array.isArray(inc)

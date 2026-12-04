@@ -1,4 +1,4 @@
-import { Animation } from './animation.js'
+import { Animation, cycle } from './animation.js'
 import { getEasing } from './easing.js'
 import { lagFn } from './lag.js'
 import { parse, mix, relative } from './parse.js'
@@ -123,14 +123,8 @@ export class Tween extends Animation {
     for (let n = 0; n < this._tracks.length; n++) {
       const tr = this._tracks[n]
       let p
-      if (each) {
-        const tot = each.repeat < 0 ? Infinity : each.d * (each.repeat + 1) + each.rd * each.repeat
-        let ti = Math.min(Math.max(local - this._offsets[tr.i], 0), tot)
-        const len = each.d + each.rd, it = len > 0 ? Math.min(Math.floor(ti / len), each.repeat < 0 ? Infinity : each.repeat) : 0
-        ti = Math.min(ti - it * len, each.d)
-        if (each.yoyo && it % 2) ti = each.d - ti
-        p = each.d ? ti / each.d : 1
-      } else p = this._dur ? local / this._dur : local
+      if (each) p = each.d ? cycle(Math.max(local - this._offsets[tr.i], 0), each.d, each.repeat, each.rd, each.yoyo)[0] / each.d : 1
+      else p = this._dur ? local / this._dur : local
       if (tr.render) { tr.render(this._ease(p), p); continue }
       const e = this._ease(p), kf = tr.kf
       let j = 1
