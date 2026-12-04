@@ -8,6 +8,7 @@ class Call extends Animation {
   _render(s, _t, _f, prev) { if (s !== prev) this._fn() }
 }
 
+const R = x => Math.round(x * 1e8) / 1e8
 const POS = /^(?:([<>])|([^<>+\-=]+?))?(?:(\+=|-=)?(-?\d*\.?\d+))?$/
 
 export class Sequence extends Animation {
@@ -27,7 +28,7 @@ export class Sequence extends Animation {
   _end() {
     let d = 0
     for (const c of this.children) d = Math.max(d, c._start + c.totalDuration)
-    return d
+    return R(d)
   }
 
   _time(pos) {
@@ -51,7 +52,7 @@ export class Sequence extends Animation {
 
   add(child, pos) {
     if (typeof child === 'function') return this.call(child, pos)
-    child._start = this._time(pos) + (child._delay || 0)
+    child._start = R(this._time(pos) + (child._delay || 0))
     child._parent = this
     child._root = false
     this.children.push(child)
@@ -67,7 +68,7 @@ export class Sequence extends Animation {
   set(t, v, pos) { return this.add(createTween(t, { ...v, duration: 0, immediateRender: false }, 'to', this._ctx), pos) }
   call(fn, pos) { return this.add(new Call(fn), pos) }
 
-  label(name, pos) { this.labels[name] = this._time(pos); return this }
+  label(name, pos) { this.labels[name] = R(this._time(pos)); return this }
   addPause(pos) { this._pauses.push(this._time(pos)); return this }
   removePause(pos) { const t = this._time(pos); this._pauses = this._pauses.filter(p => p !== t); return this }
   removeLabel(name) { delete this.labels[name]; return this }

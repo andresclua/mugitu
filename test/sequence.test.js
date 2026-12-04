@@ -20,7 +20,7 @@ test('positions', () => {
     .tweenTo(o(), { x: 1, ...lin }, '<0.2')
     .tweenTo(o(), { x: 1, ...lin }, '>-0.1')
     .tweenTo(o(), { x: 1, ...lin }, 3)
-  assert.deepEqual(starts(s), [0, 1, 1.5, 3, 3.5, 3.5, 4.5, 4.7, 5.6] // children are kept sorted by start)
+  assert.deepEqual(starts(s), [0, 1, 1.5, 3, 3.5, 3.5, 4.5, 4.7, 5.6]) // children are kept sorted by start
   assert.equal(s.duration, 6.6)
 })
 
