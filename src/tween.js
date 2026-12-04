@@ -59,7 +59,6 @@ export class Tween extends Animation {
       this._dur = Math.max(0, ...this._offsets) + d
     } else this._dur = d
     for (const t of this._targets) reg(t, this)
-    for (const k in o) { const h = optionHandler(k); h && h(this, o[k], ctx) }
   }
 
   _init() {
@@ -201,6 +200,9 @@ export function createTween(targets, vars = {}, mode = 'to', ctx = {}) {
   const tw = new Tween(targets, vars, mode, ctx)
   const ir = vars.immediateRender ?? (mode !== 'to')
   if (ir) { tw._render(0); tw._tTime = 0 }
+  // module options (scroll…) run after the first render: a zone measures the element as it is drawn
+  const o = tw.vars
+  for (const k in o) { const h = optionHandler(k); h && h(tw, o[k], ctx) }
   if (!ctx.inSequence && !tw._paused) tw._activate()
   return tw
 }

@@ -12,12 +12,12 @@ function scrollerState(sc) {
   let s = scrollers.get(sc)
   if (s) return s
   const win = sc === window
-  s = { sc, win, zones: [], pos: 0 }
-  s.pos = readPos(s)
+  s = { sc, win, zones: [], x: 0, y: 0 }
+  readPos(s)
   s.read = () => {
     s.queued = false
-    const p = s.pos = readPos(s)
-    for (let i = 0; i < s.zones.length; i++) s.zones[i]._update(p)
+    readPos(s)
+    for (let i = 0; i < s.zones.length; i++) { const z = s.zones[i]; z._update(z._x ? s.x : s.y) }
     return false
   }
   s.onScroll = () => { if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
@@ -25,12 +25,35 @@ function scrollerState(sc) {
   scrollers.set(sc, s)
   return s
 }
-const readPos = s => s.win ? window.scrollY : s.sc.scrollTop
+function readPos(s) { if (s.win) { s.x = scrollX; s.y = scrollY } else { s.x = s.sc.scrollLeft; s.y = s.sc.scrollTop } }
 
-// position of an element's top inside the scroller's scrollable content
-function top(el, s) {
-  const r = el.getBoundingClientRect().top
-  return s.win ? r + window.scrollY : r - s.sc.getBoundingClientRect().top + s.sc.scrollTop - s.sc.clientTop
+// one edge inside a box of `size` px: 'top' 'center' 'bottom' 'left' 'right' 'NN%' px, plus '+=n' / '-=n' (px or %)
+const WORDS = { top: 0, left: 0, center: 0.5, bottom: 1, right: 1 }
+const val = (x, size) => { x = String(x).trim(); return x.endsWith('%') ? parseFloat(x) / 100 * size : parseFloat(x) || 0 }
+export function edge(v, size) {
+  if (typeof v === 'number') return v
+  const i = v.search(/[+-]=/), base = (i < 0 ? v : v.slice(0, i)).trim()
+  const at = base in WORDS ? WORDS[base] * size : val(base, size)
+  return i < 0 ? at : at + (v[i] === '-' ? -1 : 1) * val(v.slice(i + 2), size)
+}
+
+// from / to → { element, screen, clamp? } | { distance } | { abs: px } | function (resolved on refresh)
+const DEF = [{ element: 'bottom', screen: 'top' }, { element: 'top', screen: 'bottom' }]
+export function parseSpec(v, isFrom) {
+  const d = DEF[+!!isFrom]
+  if (v == null) return { ...d }
+  if (typeof v === 'function') return v
+  if (typeof v === 'number') return { abs: v }
+  if (typeof v === 'object') {
+    const o = { element: v.element ?? d.element, screen: v.screen ?? d.screen }
+    if (v.clamp) o.clamp = true
+    return o
+  }
+  const s = v.trim(), c = /^clamp\((.*)\)$/.exec(s)
+  if (c) return { ...parseSpec(c[1], isFrom), clamp: true }
+  if (/^[+-]=/.test(s)) return { distance: edge(s.slice(2), 0) * (s[0] === '-' ? -1 : 1) }
+  const [element, screen = d.screen] = s.split(/\s+/)
+  return { element, screen }
 }
 
 export class Zone {
@@ -38,6 +61,10 @@ export class Zone {
     this.vars = vars
     this.animation = anim || null
     this.el = toArray(vars.el)[0] || null
+    this._toEl = vars.toEl ? toArray(vars.toEl)[0] : null
+    this._x = vars.axis === 'x'
+    this._from = parseSpec(vars.from, true)
+    this._to = parseSpec(vars.to, false)
     this.progress = 0
     this.isActive = false
     this.start = 0
@@ -47,16 +74,27 @@ export class Zone {
     this._s.zones.push(this)
     if (anim) anim.pause()
     this.refresh()
-    this._update(this._s.pos, true) // the start state is drawn at once
+    this._update(this._x ? this._s.x : this._s.y, true) // the start state is drawn at once
     track(this)
   }
 
   refresh() {
-    const s = this._s, el = this.el
-    const vh = s.win ? window.innerHeight : s.sc.clientHeight
-    const t = top(el, s), h = el.offsetHeight
-    this.start = t - vh
-    this.end = t + h
+    const s = this._s, x = this._x, sc = s.sc, win = s.win
+    const view = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
+    const de = document.documentElement
+    const max = win ? (x ? de.scrollWidth : de.scrollHeight) - view : (x ? sc.scrollWidth : sc.scrollHeight) - view
+    const scroll = win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop)
+    const base = win ? 0 : (x ? sc.getBoundingClientRect().left + sc.clientLeft : sc.getBoundingClientRect().top + sc.clientTop)
+    const at = (spec, el, isFrom) => {
+      if (typeof spec === 'function') spec = parseSpec(spec(this), isFrom)
+      if (spec.abs != null) return spec.abs
+      const r = el.getBoundingClientRect()
+      const v = (x ? r.left : r.top) - base + scroll + edge(spec.element, x ? r.width : r.height) - edge(spec.screen, view)
+      return spec.clamp ? Math.min(Math.max(v, 0), max) : v
+    }
+    this.start = at(this._from, this.el, true)
+    const to = this._to
+    this.end = to.distance != null ? this.start + to.distance : at(to, this._toEl || this.el, false)
   }
 
   _update(pos, force) {
