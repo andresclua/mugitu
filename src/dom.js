@@ -11,14 +11,14 @@ const r4 = x => Math.round(x * 1e4) / 1e4
 const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())
 
 const caches = new WeakMap()
-const dirty = new Set()
+const dirty = []
 
 export const isEl = t => typeof Element !== 'undefined' && t instanceof Element
 const isSvg = el => typeof SVGElement !== 'undefined' && el instanceof SVGElement
 
 function cache(el) {
   let c = caches.get(el)
-  if (!c) caches.set(el, c = { tf: null, tfDirty: false, styles: new Map() })
+  if (!c) caches.set(el, c = { el, tf: null, tfDirty: false, d3: false, styles: {}, q: false })
   return c
 }
 
@@ -36,12 +36,13 @@ function readTransform(el) {
   return tf
 }
 
-const tfOf = el => { const c = cache(el); return c.tf || (c.tf = readTransform(el)) }
+const tfOf = (el, c = cache(el)) => c.tf ||= readTransform(el)
 
-function compose(t) {
+// d3: a tween is mid-way, so the transform goes 3D (its own layer) like the reference; at rest it is 2D
+function compose(t, d3) {
   let s = ''
   if (t.xPercent || t.yPercent) s += `translate(${t.xPercent}%, ${t.yPercent}%) `
-  if (t.z) s += `translate3d(${t.x}px, ${t.y}px, ${t.z}px) `
+  if (t.z || d3) s += `translate3d(${t.x}px, ${t.y}px, ${t.z}px) `
   else if (t.x || t.y) s += `translate(${t.x}px, ${t.y}px) `
   if (t.rotate) s += `rotate(${t.rotate}deg) `
   if (t.rotateY) s += `rotateY(${t.rotateY}deg) `
@@ -53,22 +54,21 @@ function compose(t) {
   return s.trim() || 'translate(0px, 0px)'
 }
 
-function writeEl(el) {
-  const c = caches.get(el)
-  if (!c) return
-  if (c.tfDirty) { el.style.transform = compose(c.tf); c.tfDirty = false }
-  for (const [k, v] of c.styles) {
-    if (k.startsWith('--')) el.style.setProperty(k, v)
-    else el.style[k] = v
-  }
-  c.styles.clear()
+function write(c) {
+  const el = c.el
+  if (c.tfDirty) { el.style.transform = compose(c.tf, c.d3); c.tfDirty = false }
+  const s = el.style
+  // pending styles: the keys stay (one shape per element), a written value goes back to null
+  const p = c.styles
+  for (const k in p) { const v = p[k]; v != null && (k[0] === '-' ? s.setProperty(k, v) : s[k] = v); p[k] = null }
 }
 
-addFlusher(() => { for (const el of dirty) writeEl(el); dirty.clear() })
+// a mark on the element's cache instead of a Set: no hashing per write
+addFlusher(() => { for (const c of dirty) { c.q = false; write(c) } dirty.length = 0 })
 
-function queue(el) {
-  if (inTick()) dirty.add(el)
-  else writeEl(el) // outside the frame loop (set, setter, seek) the write is immediate
+function queue(c) {
+  if (!inTick()) write(c) // outside the frame loop (set, setter, seek) the write is immediate
+  else if (!c.q) { c.q = true; dirty.push(c) }
 }
 
 // pixels per one unit, for converting between px, %, em, rem, vw, vh; NaN when it can't be measured
@@ -99,9 +99,9 @@ export const dom = {
   test: isEl,
 
   get(el, k) {
-    if (k in TF) return k === 'scale' ? tfOf(el).scaleX : tfOf(el)[k]
-    const c = cache(el)
-    if (c.styles.has(k)) return c.styles.get(k)
+    if (k in TF) return tfOf(el)[k === 'scale' ? 'scaleX' : k]
+    const p = cache(el).styles[k]
+    if (p != null) return p
     if (k === 'autoAlpha') return parseFloat(getComputedStyle(el).opacity)
     if (k.startsWith('--')) return getComputedStyle(el).getPropertyValue(k).trim() || '0'
     if (attrMode(el, k)) { const a = el.getAttribute(k); return a == null ? '0' : a }
@@ -110,29 +110,17 @@ export const dom = {
   },
 
   set(el, k, v) {
-    if (k in TF) {
-      const tf = tfOf(el), n = typeof v === 'number' ? v : parseFloat(v) || 0
-      if (k === 'scale') tf.scaleX = tf.scaleY = n
-      else tf[k] = n
-      cache(el).tfDirty = true
-      return queue(el)
-    }
+    const w = dom.writer(el, k)
+    if (w) return w(v)
     const c = cache(el)
     if (k === 'autoAlpha') {
-      c.styles.set('opacity', String(v))
-      c.styles.set('visibility', +v === 0 ? 'hidden' : 'inherit')
+      c.styles.opacity = String(v)
+      c.styles.visibility = +v === 0 ? 'hidden' : 'inherit'
     } else if (k === 'transformOrigin' || k === 'svgOrigin') {
-      if (isSvg(el)) c.styles.set('transformBox', k === 'svgOrigin' ? 'view-box' : 'fill-box')
-      c.styles.set('transformOrigin', k === 'svgOrigin' ? String(v).trim().split(/\s+/).map(x => x + (unitOf(x) ? '' : 'px')).join(' ') : v)
-    } else if (k.startsWith('--') || (k in el.style && !attrMode(el, k))) {
-      c.styles.set(k, typeof v === 'number' && !k.startsWith('--') && !UNITLESS.test(k) ? v + 'px' : String(v))
-    } else if (attrMode(el, k)) {
-      return el.setAttribute(k, v)
-    } else {
-      el[k] = v
-      return
-    }
-    queue(el)
+      if (isSvg(el)) c.styles.transformBox = k === 'svgOrigin' ? 'view-box' : 'fill-box'
+      c.styles.transformOrigin = k === 'svgOrigin' ? String(v).trim().split(/\s+/).map(x => x + (unitOf(x) ? '' : 'px')).join(' ') : v
+    } else return void (attrMode(el, k) ? el.setAttribute(k, v) : el[k] = v)
+    queue(c)
   },
 
   read(el, k, unit) {
@@ -142,10 +130,31 @@ export const dom = {
     return r4(parseFloat(v) * pxPer(el, k, from) / pxPer(el, k, unit))
   },
 
+  // the writer of one key, decided once (a track keeps it): transform parts and styles; null for the rest
+  writer(el, k) {
+    const c = cache(el)
+    if (k in TF) return (v, mid) => {
+      const tf = tfOf(el, c), n = typeof v === 'number' ? v : parseFloat(v) || 0
+      k === 'scale' ? tf.scaleX = tf.scaleY = n : tf[k] = n
+      c.tfDirty = true
+      c.d3 = mid
+      queue(c)
+    }
+    // styles wait in the element's queue too: a write between two tweens' first reads would make the browser restyle each time
+    const cv = k.startsWith('--')
+    if (cv || (k !== 'transformOrigin' && k in el.style && !attrMode(el, k))) {
+      const px = !cv && !UNITLESS.test(k)
+      return v => { c.styles[k] = typeof v === 'number' && px ? v + 'px' : String(v); queue(c) }
+    }
+    return null
+  },
+
   // values for a track: resolve units so start and end share the end's unit
   prep(el, k, vals) {
     if (k in TF) return vals.map(v => parse(typeof v === 'number' ? v : parseFloat(v) || 0))
     const lengthy = k in el.style && !UNITLESS.test(k) && !k.startsWith('--') && !attrMode(el, k)
+    // a unitless number read back as text ('1' for opacity) animates as a number: same text written, no string mixing
+    if (UNITLESS.test(k)) vals = vals.map(v => /^-?[\d.]+$/.test(v) ? +v : v)
     const end = vals[vals.length - 1]
     const endUnit = unitOf(end) || (lengthy && typeof end === 'number' ? 'px' : null)
     return vals.map(v => {
@@ -176,24 +185,24 @@ export const dom = {
     const c = caches.get(el)
     if (!c) return
     if (snap.k in TF) { c.tf = null; c.tfDirty = false }
-    for (const [n] of snap.props) c.styles.delete(n.replace(/-([a-z])/g, (_, x) => x.toUpperCase()))
-    c.styles.delete(snap.k)
+    for (const [n] of snap.props) c.styles[n.replace(/-([a-z])/g, (_, x) => x.toUpperCase())] = null
+    c.styles[snap.k] = null
   },
 
   clear(el, props) {
     const c = cache(el)
     if (props === 'all' || props === true) {
-      el.removeAttribute('style'); c.tf = null; c.tfDirty = false; c.styles.clear(); dirty.delete(el)
+      el.removeAttribute('style'); c.tf = null; c.tfDirty = false; c.styles = {}
       return
     }
     let tf = false
     for (const k of String(props).split(',').map(s => s.trim())) {
       if (k in TF) { tf = true; if (c.tf) { if (k === 'scale') c.tf.scaleX = c.tf.scaleY = 1; else c.tf[k] = NEUTRAL[k] } }
-      else { c.styles.delete(k); el.style.removeProperty(kebab(k === 'autoAlpha' ? 'opacity' : k)); if (k === 'autoAlpha') el.style.removeProperty('visibility') }
+      else { c.styles[k] = null; el.style.removeProperty(kebab(k === 'autoAlpha' ? 'opacity' : k)); if (k === 'autoAlpha') el.style.removeProperty('visibility') }
     }
     if (tf) {
       const all = c.tf && Object.keys(NEUTRAL).every(k => c.tf[k] === NEUTRAL[k])
-      if (all) { el.style.removeProperty('transform'); c.tf = null; c.tfDirty = false } else { c.tfDirty = true; writeEl(el) }
+      if (all) { el.style.removeProperty('transform'); c.tf = null; c.tfDirty = false } else { c.tfDirty = true; write(c) }
     }
   }
 }

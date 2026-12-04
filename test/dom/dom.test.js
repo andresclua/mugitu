@@ -1,5 +1,6 @@
 import { test, ok, eq, near, html, run } from './assert.js'
 import { tweenTo, set, read, scope, setter, engine } from '/src/index.js'
+import { loadRef } from './ref.js'
 
 const lin = { duration: 1, easing: 'linear' }
 const matrix = el => new DOMMatrix(getComputedStyle(el).transform)
@@ -131,4 +132,31 @@ test('an all-zero transform is written as translate(0px, 0px), like the referenc
   const el = html(stage, '<div></div>')
   set(el, { x: 0, rotate: 0 })
   eq(el.style.transform, 'translate(0px, 0px)')
+})
+
+test('transform is 3D while a tween runs and 2D at rest, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const tf = el => el.style.transform
+  const run = lib => {
+    const [a, b, c] = html(stage, '<i></i><i></i><i></i>').parentNode.children
+    const to = (el, v) => lib === 'ref' ? gsap.to(el, { ...v, duration: 1, ease: 'none', paused: true }) : tweenTo(el, { ...v, ...lin, paused: true })
+    lib === 'ref' ? gsap.set(c, { x: 5 }) : set(c, { x: 5 })
+    const t1 = to(a, { x: 100, rotate: 10 }), t2 = to(b, { rotate: 45 })
+    const at = (t, p) => lib === 'ref' ? t.progress(p) : (t.progress = p)
+    at(t1, 0.5); at(t2, 0.5)
+    const mid = [tf(a), tf(b)]
+    at(t1, 1); at(t2, 1)
+    return [...mid, tf(a), tf(b), tf(c)]
+  }
+  eq(JSON.stringify(run('mu')), JSON.stringify(run('ref')))
+})
+
+test('styles wait for the end of the frame: no write between two tweens’ first reads', stage => {
+  const [a, b] = html(stage, '<i></i><i></i>').parentNode.children
+  tweenTo(a, { opacity: 0.5, ...lin }); tweenTo(b, { opacity: 0.5, ...lin })
+  let seen
+  engine.add(() => { seen = a.style.opacity; return false }) // update phase: after the tweens, before the writes
+  engine.tick(0.5)
+  eq(seen, '')
+  eq(a.style.opacity, '0.75')
 })

@@ -86,7 +86,7 @@ export class Tween extends Animation {
         const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._easeEach
         tracks.push({ render: null, snap: ad.snapshot ? ad.snapshot(t, k) : null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
           mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
-          t, k, last: undefined, ad, i, orig: start })
+          t, k, last: undefined, ad, i, orig: start, w: ad.writer ? ad.writer(t, k) : null })
       }
       for (const k in this._props) {
         const h = propHandler(k)
@@ -129,7 +129,7 @@ export class Tween extends Animation {
   _all() {
     const ab = this._fAB
     return this._tracks.concat(this._fK.map((k, n) =>
-      ({ t: this._fOne ? this._fT : this._fT[n], k, a: ab[3 * n], b: ab[3 * n + 1], orig: ab[3 * n + 2], ad: objectAdapter, direct: true })))
+      ({ t: this._fOne ? this._fT : this._fT[n], k, a: ab[3 * n], b: ab[3 * n + 1], orig: ab[3 * n + 2], ad: objectAdapter, direct: 1 })))
   }
 
   _overwrite() {
@@ -141,8 +141,7 @@ export class Tween extends Animation {
         const all = other._all(), gone = all.filter(x => x.t === t && keys.has(x.k))
         if (gone.length) {
           // kept only so revert() can still put back what that tween started from
-          const ox = other._more()
-          ox._dropped = (ox._dropped || []).concat(gone)
+          other._dropped = (other._dropped || []).concat(gone)
           other._tracks = all.filter(x => !gone.includes(x))
           other._split()
           other.vars.onInterrupt && other.vars.onInterrupt(other)
@@ -178,7 +177,8 @@ export class Tween extends Animation {
       if (tr.mod) v = tr.mod(v, tr.t)
       if (tr.rnd) v = tr.rnd(v)
       if (tr.direct) tr.t[tr.k] = v
-      else if (v !== tr.last) { tr.last = v; tr.ad.set(tr.t, tr.k, v) }
+      // p % 1 > 0: mid-way (p is 0…1), where a transform goes 3D
+      else if (v !== tr.last) { tr.last = v; tr.w ? tr.w(v, p % 1 > 0) : tr.ad.set(tr.t, tr.k, v) }
     }
   }
 
@@ -195,7 +195,7 @@ export class Tween extends Animation {
   }
 
   revert() {
-    const all = (this._tracks ? this._all() : []).concat(this._x && this._x._dropped || [])
+    const all = (this._tracks ? this._all() : []).concat(this._dropped || [])
     // newest first, so the oldest snapshot of a property is the one that sticks
     for (let i = all.length; i--;) {
       const tr = all[i]
