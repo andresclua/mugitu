@@ -3,6 +3,7 @@
 import { engine, track } from './engine.js'
 import { registerOption } from './plugins.js'
 import { toArray } from './targets.js'
+import { getEasing } from './easing.js'
 
 const scrollers = new Map()
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x
@@ -149,11 +150,7 @@ export class Zone {
     this._pos = pos
     this.progress = p
     const a = this.animation, vars = this.vars
-    if (a && vars.attached) {
-      const t = p * a.totalDuration
-      a._clock = a._delay + t
-      a._setTotal(t, force)
-    }
+    if (a && vars.attached) this._follow(p, force)
     if (p === prev) return
     const on = this._on, was = this._state, st = p <= 0 ? 0 : p >= 1 ? 2 : 1, active = st === 1
     const toggled = active !== this.isActive
@@ -177,6 +174,19 @@ export class Zone {
     }
   }
 
+  // attached: the animation's progress follows the zone's, at once or catching up in `friction` seconds
+  _follow(p, force) {
+    const a = this.animation, f = this.vars.friction
+    if (!f || force) { this._stop(); return drive(a, p * a.totalDuration, force) }
+    this._f0 = a.totalProgress; this._goal = p; this._t0 = engine.time
+    this._fj ||= engine.add(() => {
+      const e = (engine.time - this._t0) / f, done = e >= 1
+      drive(a, (done ? this._goal : this._f0 + (this._goal - this._f0) * getEasing('outExpo')(e)) * a.totalDuration)
+      if (done) { this._fj = null; return false }
+    })
+  }
+  _stop() { this._fj && this._fj(); this._fj = null }
+
   disable() {
     if (this._off) return
     this._off = true
@@ -192,7 +202,7 @@ export class Zone {
     s.zones = s.zones.filter(z => z !== this)
     if (!s.zones.length && !this._off) { s.sc.removeEventListener('scroll', s.onScroll); scrollers.delete(s.sc) }
   }
-  kill() { this._off = false; this._leave(); this._off = true }
+  kill() { this._off = false; this._leave(); this._off = true; this._stop() }
   revert() {
     this.kill()
     const tc = this._tc
@@ -200,6 +210,7 @@ export class Zone {
   }
 }
 const call = (f, z) => { typeof f === 'function' && f(z) }
+const drive = (a, t, force) => { a._clock = a._delay + t; a._setTotal(t, force) }
 
 export const scrollZone = vars => new Zone(vars)
 

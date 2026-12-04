@@ -210,3 +210,39 @@ test('scroll: a sequence with attached follows the scroll once its children exis
   near(read(document.querySelector('.t'), 'x'), 100); near(read(document.querySelector('.t'), 'y'), 50, 0.5)
   s._zone.kill()
 })
+
+// ---- attached + friction: progress per frame against the reference with its clock driven by hand ----
+// The reference's follow tween is advanced with totalTime(k / 60): its own clock rounds to ms and starts on the wall clock.
+async function follow(lib, friction) {
+  const { gsap, ScrollTrigger } = await loadRef()
+  scrollTo(0, 0); await frame()
+  const log = []
+  let a, k = 0
+  if (lib === 'ref') {
+    ScrollTrigger.update()
+    gsap.ticker.sleep()
+    a = gsap.to('.t', { x: 1000, ease: 'none', duration: 2, scrollTrigger: { trigger: '.a', scrub: friction || true } })
+  } else {
+    engine.tick(1 / 60)
+    a = tweenTo('.t', { x: 1000, easing: 'linear', duration: 2, scroll: { el: '.a', attached: true, friction } })
+  }
+  const next = () => {
+    if (lib !== 'ref') return engine.tick(1 / 60)
+    const tw = a.scrollTrigger.getTween()
+    tw && tw.totalTime(Math.min(++k / 60, tw.duration()))
+  }
+  const go = async y => { scrollTo(0, y); await frame(); k = 0; lib === 'ref' ? ScrollTrigger.update() : engine.tick(1 / 60) }
+  const prog = () => typeof a.progress === 'function' ? a.progress() : a.progress
+  await go(900 + 900 * 0.5)
+  for (let f = 0; f < 40; f++) {
+    next(); log.push(prog())
+    if (f === 20) await go(900 + 900 * 0.2)
+  }
+  if (lib === 'ref') { a.scrollTrigger.kill(); a.kill(); gsap.ticker.wake() } else { a._zone.kill(); a.kill() }
+  return log
+}
+for (const friction of [0, 0.5, 1]) test(`scroll: attached${friction ? ` with friction ${friction}` : ''} follows like the reference, frame by frame`, async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  const ref = await follow('ref', friction), mu = await follow('mu', friction)
+  ref.forEach((v, i) => { if (Math.abs(v - mu[i]) > 0.001) throw new Error(`frame ${i}: ref ${v} · mugitu ${mu[i]}`) })
+})
