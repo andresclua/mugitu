@@ -56,6 +56,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test 'test/*.test.js'",
+    "test:perf": "node --expose-gc --test 'test/perf/*.test.js'",
     "test:dom": "node test/dom/run.mjs",
     "size": "node scripts/size.mjs",
     "test:types": "tsc -p test/types/tsconfig.json",
