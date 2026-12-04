@@ -5,6 +5,7 @@ import { registerOption, optionHandler, requireModule } from './plugins.js'
 import { toArray } from './targets.js'
 import { getEasing } from './easing.js'
 import { wait } from './control.js'
+import { tweenTo } from './tween.js'
 
 const scrollers = new Map()
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x
@@ -320,3 +321,26 @@ scrollZone.batch = (targets, { interval = 0.1, max = 0, on = {}, ...vars } = {})
 }
 
 registerOption('scroll', (anim, vars) => { anim._zone = new Zone(vars, anim) })
+
+// scroll the window (or a scroller) to an element, a position or 'max', as a tween
+export function scrollTo(target, { offset = 0, axis = 'y', scroller, stopOnUser, on = {}, ...vars } = {}) {
+  const sc = scroller ? toArray(scroller)[0] : window, win = sc === window, x = axis === 'x', de = document.documentElement
+  const cur = () => win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop)
+  const max = win ? (x ? de.scrollWidth - innerWidth : de.scrollHeight - innerHeight) : (x ? sc.scrollWidth - sc.clientWidth : sc.scrollHeight - sc.clientHeight)
+  let to = target === 'max' ? max : target
+  if (typeof to !== 'number') {
+    const r = toArray(target)[0].getBoundingClientRect(), b = win ? null : sc.getBoundingClientRect()
+    to = (x ? r.left - (b ? b.left + sc.clientLeft : 0) : r.top - (b ? b.top + sc.clientTop : 0)) + cur()
+  }
+  to = Math.min(Math.max(to - (typeof offset === 'object' ? offset[axis] || 0 : offset), 0), max)
+  const o = { v: cur() }, user = vars.onUpdate
+  let last = o.v
+  const tw = tweenTo(o, { duration: 1, ...vars, v: to, overwrite: false, onUpdate: () => {
+    // stopOnUser: the position is not where this tween left it, so someone else scrolled
+    if (stopOnUser && Math.abs(cur() - last) > 1.5) { tw.kill(); on.stopped && on.stopped(tw); return }
+    win ? window.scrollTo(x ? o.v : scrollX, x ? scrollY : o.v) : (sc[x ? 'scrollLeft' : 'scrollTop'] = o.v)
+    last = cur()
+    user && user(tw)
+  } })
+  return tw
+}

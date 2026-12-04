@@ -325,3 +325,43 @@ test('scroll: batch groups the elements that enter together like the reference',
   sts.forEach(s => s.kill()); zs.forEach(z => z.kill())
   eq(JSON.stringify(mu), JSON.stringify(ref))
 })
+
+// ---- scrollTo ----
+import { scrollTo as glide } from '/src/scroll.js'
+async function path(lib, target, vars, refVars, sc) {
+  const { gsap } = await loadRef()
+  const el = sc ? document.querySelector(sc) : null, x = vars.axis === 'x'
+  const cur = () => el ? (x ? el.scrollLeft : el.scrollTop) : scrollY
+  el ? (el.scrollTop = el.scrollLeft = 0) : scrollTo(0, 0); await frame()
+  const out = []
+  if (lib === 'ref') {
+    const tw = gsap.to(el || window, { scrollTo: refVars, duration: 1, ease: 'power2.inOut', paused: true })
+    for (let k = 1; k <= 60; k += 7) { tw.totalTime(k / 60); out.push(cur()) }
+    tw.kill()
+  } else {
+    const tw = glide(target, { ...vars, duration: 1, easing: 'inOut2', scroller: sc })
+    for (let k = 1; k <= 60; k++) { engine.tick(1 / 60); if ((k - 1) % 7 === 0) out.push(cur()) }
+    tw.kill()
+  }
+  return out
+}
+const sameArr = (a, b) => a.forEach((v, i) => { if (Math.abs(v - b[i]) > 1) throw new Error(`step ${i}: ref ${a} · mugitu ${b}`) })
+test('scrollTo: to an element with an offset, frame by frame like the reference', async stage => {
+  html(stage, TALL.replace('class="b"', 'class="b" id="precios"'))
+  sameArr(await path('ref', null, {}, { y: '#precios', offsetY: 80 }), await path('mu', '#precios', { offset: { y: 80 } }))
+  sameArr(await path('ref', null, {}, { y: 'max' }), await path('mu', 'max', {}))
+  sameArr(await path('ref', null, {}, { y: 700 }), await path('mu', 700, {}))
+})
+test('scrollTo: axis x inside a scroller', async stage => {
+  html(stage, '<div class="p" style="width:400px;overflow:auto;white-space:nowrap;font-size:0"><div style="display:inline-block;width:900px;height:10px"></div><div class="h" style="display:inline-block;width:200px;height:10px"></div><div style="display:inline-block;width:900px;height:10px"></div></div>')
+  sameArr(await path('ref', null, { axis: 'x' }, { x: '.h', offsetX: 20 }, '.p'), await path('mu', '.h', { axis: 'x', offset: 20 }, null, '.p'))
+})
+test('scrollTo: stopOnUser stops when someone else scrolls', async stage => {
+  html(stage, TALL); scrollTo(0, 0); await frame()
+  let stopped = 0
+  const tw = glide(2000, { duration: 1, stopOnUser: true, on: { stopped: () => stopped++ } })
+  for (let k = 0; k < 10; k++) engine.tick(1 / 60)
+  scrollTo(0, 100)
+  for (let k = 0; k < 10; k++) engine.tick(1 / 60)
+  eq(scrollY, 100); eq(stopped, 1); eq(tw.isActive(), false)
+})
