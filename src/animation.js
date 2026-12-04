@@ -37,6 +37,10 @@ export class Animation {
     this._zs = 0
     this._onUpdate = vars.onUpdate || null
     this._tracks = null // tween state, declared here to stay in the hot block
+    this._fT = null // fast path: targets, keys and [from, to] pairs in one flat array
+    this._fK = null
+    this._fAB = null
+    this._slow = null
     this._ease = null
     this._each = null
     this._segEase = false

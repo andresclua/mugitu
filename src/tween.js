@@ -108,6 +108,19 @@ export class Tween extends Animation {
       }
     })
     if (!this._parent && this.vars.overwrite !== false) this._overwrite()
+    this._split()
+  }
+
+  // plain number → number writes on objects go to packed arrays; everything else stays a track object
+  _split() {
+    const fast = [], slow = []
+    for (const tr of this._tracks)
+      (this._each == null && tr.direct && !tr.kf && !tr.mod && !tr.rnd && !tr.render ? fast : slow).push(tr)
+    this._fT = fast.map(tr => tr.t)
+    this._fK = fast.map(tr => tr.k)
+    const ab = this._fAB = []
+    for (const tr of fast) ab.push(tr.a, tr.b)
+    this._slow = slow
   }
 
   _overwrite() {
@@ -120,6 +133,7 @@ export class Tween extends Animation {
           // kept only so revert() can still put back what that tween started from
           other._dropped = (other._dropped || []).concat(gone)
           other._tracks = other._tracks.filter(x => !gone.includes(x))
+          other._split()
           other.vars.onInterrupt && other.vars.onInterrupt(other)
           if (!other._tracks.length) other.kill()
         }
@@ -129,9 +143,11 @@ export class Tween extends Animation {
 
   _render(local) {
     if (!this._tracks) this._init()
-    const each = this._each, tracks = this._tracks, ease = this._ease, segEase = this._segEase
+    const each = this._each, tracks = this._slow, ease = this._ease, segEase = this._segEase
     // without lag every track shares one progress: ease it once
     const p0 = this._dur ? local / this._dur : local, e0 = each == null ? ease(p0) : 0
+    const fT = this._fT, fK = this._fK, ab = this._fAB
+    for (let n = 0, m = 0; n < fK.length; n++, m += 2) fT[n][fK[n]] = Math.round((ab[m] + (ab[m + 1] - ab[m]) * e0) * 1e4) / 1e4
     for (let n = 0; n < tracks.length; n++) {
       const tr = tracks[n]
       let p = p0, e = e0
