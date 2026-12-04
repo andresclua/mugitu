@@ -127,3 +127,11 @@ test('at the exact end of a loop the loop shows its end', () => {
   s.seek(1); assert.equal(o.x, 100); assert.equal(s.iteration, 0)
   s.seek(2); assert.equal(o.x, 100)
 })
+
+test('resume keeps the direction (reverse, pause, resume plays backwards), like the reference', () => {
+  const o = { x: 0 }
+  const tw = tweenTo(o, { x: 100, duration: 1, easing: 'linear' })
+  run(0.5); tw.reverse(); run(0.1); tw.pause(); tw.resume(); run(0.1)
+  near(o.x, 30)
+  assert.equal(tw.reversed, true)
+})

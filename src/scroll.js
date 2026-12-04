@@ -11,13 +11,21 @@ const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x
 function scrollerState(sc) {
   let s = scrollers.get(sc)
   if (s) return s
-  const win = sc === window
-  s = { sc, win, zones: [], x: 0, y: 0 }
+  s = { sc, win: sc === window, zones: [], x: 0, y: 0, h: null }
   readPos(s)
+  s.h = [now(), s.x, s.y, now(), s.x, s.y]
   s.read = () => {
     s.queued = false
+    const px = s.x, py = s.y
     readPos(s)
-    for (let i = 0; i < s.zones.length; i++) { const z = s.zones[i]; z._update(z._x ? s.x : s.y) }
+    const h = s.h, t = now()
+    // velocity window: the older sample moves up once the newer one is 50 ms old
+    if (t - h[3] > 50) { h[0] = h[3]; h[1] = h[4]; h[2] = h[5]; h[3] = t; h[4] = s.x; h[5] = s.y }
+    s.t = t
+    const zs = s.zones, n = zs.length // copy-on-write: a zone may kill itself here
+    // scrolling back, the last zone goes first: an earlier zone's state wins, as on the way down
+    if (s.y < py || s.x < px) for (let i = n; i--;) zs[i]._update(zs[i]._x ? s.x : s.y)
+    else for (let i = 0; i < n; i++) zs[i]._update(zs[i]._x ? s.x : s.y)
     return false
   }
   s.onScroll = () => { if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
@@ -26,6 +34,7 @@ function scrollerState(sc) {
   return s
 }
 function readPos(s) { if (s.win) { s.x = scrollX; s.y = scrollY } else { s.x = s.sc.scrollLeft; s.y = s.sc.scrollTop } }
+const now = () => performance.now()
 
 // one edge inside a box of `size` px: 'top' 'center' 'bottom' 'left' 'right' 'NN%' px, plus '+=n' / '-=n' (px or %)
 const WORDS = { top: 0, left: 0, center: 0.5, bottom: 1, right: 1 }
@@ -56,6 +65,19 @@ export function parseSpec(v, isFrom) {
   return { element, screen }
 }
 
+// what the four moments do to the animation
+const ACTIONS = {
+  play: a => a.play(),
+  pause: a => a.pause(),
+  resume: a => a.resume(),
+  reverse: a => a.reverse(),
+  restart: a => a.restart(),
+  reset: a => { a.pause(); a._reversed = false; a.seek(0) },
+  complete: a => { a.pause(); a.seek(a.totalDuration) }
+}
+// [state before, state now] → moments, in order (0 before the zone, 1 inside, 2 after)
+const MOMENTS = [[null, ['enter'], ['enter', 'leave']], [['leaveBack'], null, ['leave']], [['enterBack', 'leaveBack'], ['enterBack'], null]]
+
 export class Zone {
   constructor(vars, anim) {
     this.vars = vars
@@ -65,17 +87,40 @@ export class Zone {
     this._x = vars.axis === 'x'
     this._from = parseSpec(vars.from, true)
     this._to = parseSpec(vars.to, false)
+    this._on = vars.on || (vars.attached ? {} : { enter: 'play' })
+    const tc = vars.toggleClass
+    this._tc = !tc ? null : typeof tc === 'string' ? { targets: [this.el], className: tc } : { targets: toArray(tc.targets), className: tc.className }
     this.progress = 0
+    this.direction = 1
     this.isActive = false
     this.start = 0
     this.end = 0
-    const sc = vars.scroller ? toArray(vars.scroller)[0] : window
-    this._s = scrollerState(sc)
-    this._s.zones.push(this)
+    this._state = 0
+    this._pos = 0
+    this._off = false
+    this._s = scrollerState(vars.scroller ? toArray(vars.scroller)[0] : window)
     if (anim) anim.pause()
-    this.refresh()
-    this._update(this._x ? this._s.x : this._s.y, true) // the start state is drawn at once
+    this._begin()
+    // a sequence gets its children after this: draw its start state once they exist
+    if (anim && anim.children) queueMicrotask(() => this._update(this._cur(), true))
     track(this)
+  }
+
+  get velocity() {
+    const s = this._s, h = s.h, i = this._x ? 1 : 2
+    const dt = ((s.t || h[3]) - h[0]) / 1000
+    return dt > 0 ? ((this._x ? s.x : s.y) - h[i]) / dt : 0
+  }
+
+  _cur() { return this._x ? this._s.x : this._s.y }
+
+  // join the scroller as a fresh zone: measure, then catch up with where the scroll already is
+  _begin() {
+    this._s.zones = [...this._s.zones, this]
+    this.progress = 0; this._state = 0; this.isActive = false
+    this.refresh()
+    this._pos = this._cur()
+    this._update(this._pos, true)
   }
 
   refresh() {
@@ -98,24 +143,63 @@ export class Zone {
   }
 
   _update(pos, force) {
-    const p = clamp01((pos - this.start) / (this.end - this.start || 1))
-    if (p === this.progress && !force) return
+    const p = clamp01((pos - this.start) / (this.end - this.start || 1)), prev = this.progress
+    if (p === prev && !force) return
+    if (pos !== this._pos) this.direction = pos > this._pos ? 1 : -1
+    this._pos = pos
     this.progress = p
-    this.isActive = p > 0 && p < 1
-    const a = this.animation
-    if (a && this.vars.attached) {
+    const a = this.animation, vars = this.vars
+    if (a && vars.attached) {
       const t = p * a.totalDuration
       a._clock = a._delay + t
       a._setTotal(t, force)
     }
+    if (p === prev) return
+    const on = this._on, was = this._state, st = p <= 0 ? 0 : p >= 1 ? 2 : 1, active = st === 1
+    const toggled = active !== this.isActive
+    this._state = st
+    this.isActive = active
+    call(on.update, this)
+    if (toggled) {
+      const tc = this._tc
+      if (tc) for (const t of tc.targets) t.classList.toggle(tc.className, active)
+      call(on.toggle, this)
+    }
+    const ms = MOMENTS[was][st]
+    if (!ms) return
+    for (const m of ms) call(on[m], this)
+    // only the last moment's action applies, like a jump straight to where the scroll is
+    const last = ms[ms.length - 1], act = on[last]
+    if (a && typeof act === 'string' && ACTIONS[act]) ACTIONS[act](a)
+    if (last === 'leave') {
+      if (a && vars.fastEnd && Math.abs(this.velocity) > 2500) { a.pause(); a.seek(a.reversed ? 0 : a.totalDuration) }
+      if (vars.once) this.kill()
+    }
   }
 
-  kill() {
-    const z = this._s.zones, i = z.indexOf(this)
-    if (i >= 0) z.splice(i, 1)
+  disable() {
+    if (this._off) return
+    this._off = true
+    this._leave()
   }
-  revert() { this.kill() }
+  enable() {
+    if (!this._off) return
+    this._off = false
+    this._begin()
+  }
+  _leave() {
+    const s = this._s
+    s.zones = s.zones.filter(z => z !== this)
+    if (!s.zones.length && !this._off) { s.sc.removeEventListener('scroll', s.onScroll); scrollers.delete(s.sc) }
+  }
+  kill() { this._off = false; this._leave(); this._off = true }
+  revert() {
+    this.kill()
+    const tc = this._tc
+    if (tc) for (const t of tc.targets) t.classList.remove(tc.className)
+  }
 }
+const call = (f, z) => { typeof f === 'function' && f(z) }
 
 export const scrollZone = vars => new Zone(vars)
 

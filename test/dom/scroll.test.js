@@ -1,6 +1,6 @@
 import { test, ok, eq, near, html } from './assert.js'
 import { loadRef } from './ref.js'
-import { tweenTo, tweenFrom } from '/src/index.js'
+import { tweenTo, tweenFrom, read } from '/src/index.js'
 import { scrollZone } from '/src/scroll.js'
 
 const TALL = '<div style="height:1500px"></div><div class="a" style="height:300px;margin:0 20px"></div><div style="height:500px"></div><div class="b" style="height:200px"></div><div style="height:2000px"></div>'
@@ -57,4 +57,156 @@ test('scroll: an animated element is measured like the reference', async stage =
   const z = tw._zone
   near(z.start, r[0], 0.5); near(z.end, r[1], 0.5)
   z.revert(); tw.revert()
+})
+
+// ---- events and actions: the same scroll path in both libraries, the same list of what happened ----
+import { engine, sequence, scope } from '/src/index.js'
+import { frame } from './ref.js'
+
+const PATH = [800, 1000, 1300, 1900, 1700, 850, 2500, 100, 1200, 0]
+const r3 = x => Math.round(x * 1000) / 1000
+const MOMENTS = ['enter', 'leave', 'enterBack', 'leaveBack']
+const REF_CB = { enter: 'onEnter', leave: 'onLeave', enterBack: 'onEnterBack', leaveBack: 'onLeaveBack', toggle: 'onToggle', update: 'onUpdate' }
+
+// runs make(lib, log) → { anim }, walks PATH, returns the log
+async function walk(lib, make, path = PATH) {
+  const { ScrollTrigger } = await loadRef()
+  scrollTo(0, 0); await frame(); lib === 'ref' ? ScrollTrigger.update() : engine.tick(1 / 60)
+  const log = []
+  const rec = name => self => log.push([name, r3(self.progress), self.direction, self.isActive])
+  const made = make(rec, log)
+  const get = (a, k) => typeof a[k] === 'function' ? a[k]() : a[k]
+  const state = a => a && log.push(['anim', r3(get(a, 'totalProgress')), get(a, 'paused'), get(a, 'reversed')])
+  state(made.anim)
+  for (const y of path) {
+    scrollTo(0, y); await frame()
+    lib === 'ref' ? ScrollTrigger.update() : engine.tick(1 / 60)
+    log.push(['at', y]); state(made.anim)
+  }
+  made.kill()
+  return log
+}
+// animation progress may differ by one frame: the reference runs on real time
+const sameEntry = (x, y) => x && y && x.length === y.length && x.every((v, k) => x[0] === 'anim' && k === 1 ? Math.abs(v - y[k]) <= 0.021 : v === y[k])
+const sameLog = (a, b) => {
+  if (a.length !== b.length || a.some((e, k) => !sameEntry(e, b[k]))) {
+    const i = Math.max(0, a.findIndex((e, k) => !sameEntry(e, b[k])))
+    throw new Error(`differ at ${i}: ref ${JSON.stringify(a.slice(Math.max(0, i - 2), i + 3))} · mugitu ${JSON.stringify(b.slice(Math.max(0, i - 2), i + 3))}`)
+  }
+}
+const refZone = (vars, rec) => ({ trigger: '.a', ...vars, ...Object.fromEntries(Object.entries(REF_CB).map(([k, v]) => [v, rec(k)])) })
+const muOn = rec => Object.fromEntries(Object.keys(REF_CB).map(k => [k, rec(k)]))
+
+test('scroll: callbacks along a path, jumps included', async stage => {
+  html(stage, TALL)
+  const ref = await walk('ref', rec => { const st = ScrollTrigger.create(refZone({}, rec)); return { kill: () => st.kill() } })
+  const mu = await walk('mu', rec => { const z = scrollZone({ el: '.a', on: muOn(rec) }); return { kill: () => z.kill() } })
+  sameLog(ref, mu)
+})
+
+const ACTION_SETS = [
+  ['play', 'complete', 'reverse', 'reset'],
+  ['restart', 'pause', 'resume', 'complete'],
+  ['play', 'none', 'none', 'none'],
+  ['reset', 'reverse', 'restart', 'pause']
+]
+test('scroll: actions on the four moments drive the animation the same way', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  for (const acts of ACTION_SETS) {
+    const ref = await walk('ref', rec => {
+      const a = gsap.to('.t', { x: 100, duration: 1, scrollTrigger: { trigger: '.a', toggleActions: acts.join(' ') } })
+      return { anim: a, kill: () => { a.scrollTrigger.kill(); a.kill() } }
+    })
+    const on = {}
+    acts.forEach((x, i) => { if (x !== 'none') on[MOMENTS[i]] = x })
+    const mu = await walk('mu', rec => {
+      const a = tweenTo('.t', { x: 100, duration: 1, scroll: { el: '.a', on } })
+      return { anim: a, kill: () => { a._zone.kill(); a.kill() } }
+    })
+    sameLog(ref, mu)
+  }
+})
+
+test('scroll: once, toggleClass and a zone created while already inside', async stage => {
+  html(stage, TALL + '<div class="nav"></div>')
+  const cls = () => ['at-class', document.querySelector('.a').classList.contains('active'), document.querySelector('.nav').classList.contains('dark')]
+  const ref = await walk('ref', (rec, log) => {
+    const a = ScrollTrigger.create(refZone({ once: true }, rec))
+    const b = ScrollTrigger.create({ trigger: '.a', toggleClass: 'active', onToggle: () => log.push(cls()) })
+    const c = ScrollTrigger.create({ trigger: '.a', toggleClass: { targets: '.nav', className: 'dark' } })
+    return { kill: () => { a.kill(); b.kill(); c.kill() } }
+  })
+  const mu = await walk('mu', (rec, log) => {
+    const a = scrollZone({ el: '.a', once: true, on: muOn(rec) })
+    const b = scrollZone({ el: '.a', toggleClass: 'active', on: { toggle: () => log.push(cls()) } })
+    const c = scrollZone({ el: '.a', toggleClass: { targets: '.nav', className: 'dark' } })
+    return { kill: () => { a.kill(); b.kill(); c.kill() } }
+  })
+  sameLog(ref, mu)
+  // created at scroll 1300, inside the zone
+  const at = async lib => { const log = []; scrollTo(0, 1300); await frame()
+    const rec = n => s => log.push([n, r3(s.progress), s.isActive])
+    const z = lib === 'ref' ? ScrollTrigger.create(refZone({}, rec)) : scrollZone({ el: '.a', on: muOn(rec) })
+    z.kill(); return log }
+  sameLog(await at('ref'), await at('mu'))
+})
+
+test('scroll: fastEnd completes an animation left behind by a fast jump', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  const path = [1000, 3000, 1000, 0]
+  const ref = await walk('ref', () => {
+    const a = gsap.to('.t', { x: 100, duration: 1, scrollTrigger: { trigger: '.a', fastScrollEnd: true, toggleActions: 'play reverse play reverse' } })
+    return { anim: a, kill: () => { a.scrollTrigger.kill(); a.kill() } }
+  }, path)
+  const mu = await walk('mu', () => {
+    const a = tweenTo('.t', { x: 100, duration: 1, scroll: { el: '.a', fastEnd: true, on: { enter: 'play', leave: 'reverse', enterBack: 'play', leaveBack: 'reverse' } } })
+    return { anim: a, kill: () => { a._zone.kill(); a.kill() } }
+  }, path)
+  sameLog(ref, mu)
+})
+
+test('scroll: velocity follows a steady scroll', async stage => {
+  html(stage, TALL)
+  const { ScrollTrigger } = await loadRef()
+  scrollTo(0, 0); await frame()
+  const st = ScrollTrigger.create({ trigger: '.a' }), z = scrollZone({ el: '.a' })
+  let rv = 0, mv = 0
+  for (let y = 0; y < 1200; y += 20) { scrollTo(0, y); await frame(); engine.tick(1 / 60); rv = st.getVelocity(); mv = z.velocity }
+  st.kill(); z.kill()
+  ok(rv > 0 && Math.abs(mv - rv) / rv < 0.05, `velocity ref ${rv} · mugitu ${mv}`)
+  eq(z.direction, 1)
+})
+
+test('scroll: disable and enable', async stage => {
+  html(stage, TALL)
+  const path = [1000, 'off', 1900, 850, 'on', 1300, 0]
+  const go = async (lib, z) => { for (const y of path) { if (y === 'off') z.disable(); else if (y === 'on') z.enable(); else { scrollTo(0, y); await frame(); lib === 'ref' ? ScrollTrigger.update() : engine.tick(1 / 60) } } }
+  const runOne = async lib => { const log = [], rec = n => s => log.push([n, r3(s.progress), s.isActive])
+    scrollTo(0, 0); await frame()
+    const z = lib === 'ref' ? ScrollTrigger.create(refZone({}, rec)) : scrollZone({ el: '.a', on: muOn(rec) })
+    await go(lib, z); z.kill(); return log }
+  await loadRef()
+  sameLog(await runOne('ref'), await runOne('mu'))
+})
+
+test('scroll: scope().revert() undoes zones, classes and animations', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  scrollTo(0, 1300); await frame()
+  const s = scope(() => tweenTo('.t', { x: 100, scroll: { el: '.a', attached: true, toggleClass: 'active' } }))
+  ok(document.querySelector('.a').classList.contains('active'))
+  s.revert()
+  eq(document.querySelector('.a').classList.contains('active'), false)
+  eq(document.querySelector('.t').style.transform, '')
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  eq(document.querySelector('.t').style.transform, '')
+})
+
+test('scroll: a sequence with attached follows the scroll once its children exist', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  scrollTo(0, 0); await frame()
+  const s = sequence({ scroll: { el: '.a', attached: true } }).tweenTo('.t', { x: 100, duration: 1, easing: 'linear' }).tweenTo('.t', { y: 100, duration: 1, easing: 'linear' })
+  await Promise.resolve()
+  scrollTo(0, 900 + 900 * 0.75); await frame(); engine.tick(1 / 60)
+  near(read(document.querySelector('.t'), 'x'), 100); near(read(document.querySelector('.t'), 'y'), 50, 0.5)
+  s._zone.kill()
 })
