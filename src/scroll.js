@@ -34,7 +34,9 @@ function scrollerState(sc) {
   s.onScroll = () => { if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
   sc.addEventListener('scroll', s.onScroll, { passive: true })
   scrollers.set(sc, s)
-  watch(s.win ? document.documentElement : sc)
+  // the content too: it can grow while the scroller (or a 100% html/body) keeps its size
+  s.watched = s.win ? [document.documentElement, document.body, ...document.body.children] : [sc, ...sc.children]
+  s.watched.forEach(watch)
   return s
 }
 
@@ -142,7 +144,7 @@ export class Zone {
     this._off = false
     this._pin = null
     this._snap = vars.snap != null ? optionHandler('snap')(this, vars.snap) : null
-    this._s = scrollerState(vars.scroller ? toArray(vars.scroller)[0] : window)
+    this._sc = vars.scroller ? toArray(vars.scroller)[0] : window
     if (anim) anim.pause()
     this._begin()
     // a sequence gets its children after this: draw its start state once they exist
@@ -161,34 +163,40 @@ export class Zone {
 
   // join the scroller as a fresh zone: measure, then catch up with where the scroll already is
   _begin() {
+    const s = this._s = scrollerState(this._sc) // again: a killed neighbour may have dropped the old one
     if (this.vars.pin && !this._pin) this._pin = optionHandler('pin')(this, this.vars)
-    this._s.zones = [...this._s.zones, this]
     this.progress = 0; this._state = 0; this.isActive = false
     this._ready = false
     this.refresh()
     this._ready = true
+    s.zones = [...s.zones, this] // only once measured: a throw above leaves nothing behind
     this._pos = this._cur()
     this._update(this._pos, true)
   }
 
   refresh() {
+    if (this._off) return
     // the zone's own pin, and the pin it sits inside (inPin), go back in place while measuring
     const pin = this._pin, h = this.vars.inPin && optionHandler('pin'), ip = h && h.pins.get(toArray(this.vars.inPin)[0])
+    const sc = this._s.sc, keep = (pin || ip) && [metrics(sc, true)[2], metrics(sc, false)[2]] // unpinning shortens the page: the scroll may clamp
     pin && pin.reset()
     ip && ip.reset()
-    const x = this._x, [view, max, scroll, base] = metrics(this._s.sc, x)
+    const x = this._x, [view, max, scroll, base] = metrics(sc, x)
     const at = (spec, el, isFrom) => {
       if (typeof spec === 'function') spec = parseSpec(spec(this), isFrom)
       if (spec.abs != null) return spec.abs
+      if (!el) throw Error('scroll needs el: the element the zone follows')
       const r = el.getBoundingClientRect()
       const v = (x ? r.left : r.top) - base + scroll + edge(spec.element, x ? r.width : r.height) - edge(spec.screen, view)
       return spec.clamp ? Math.min(Math.max(v, 0), max) : v
     }
     this.start = at(this._from, this.el, true)
-    const to = this._to
+    let to = this._to
+    if (typeof to === 'function') to = parseSpec(to(this), false)
     this.end = to.distance != null ? this.start + to.distance : at(to, this._toEl || this.el, false)
     pin && pin.size()
-    ip && ip.update(ip.z._cur())
+    ip && (ip.size(), ip.update(ip.z._cur()))
+    if (keep) { jump(sc, keep[0], keep[1]); readPos(this._s) }
     if (this.vars.markers) this._markers(view)
     if (this._ready) {
       const a = this.animation
@@ -219,6 +227,7 @@ export class Zone {
   }
 
   _update(pos, force) {
+    if (this._off) return
     if (pos !== this._pos) this.direction = pos > this._pos ? 1 : -1
     this._pos = pos
     this._pin && this._pin.update(pos)
@@ -266,26 +275,29 @@ export class Zone {
 
   disable() {
     if (this._off) return
-    this._off = true
     this._leave()
+    this._off = true
+    this._stop()
+    this._snap && this._snap.stop()
+    this.isActive = false
     this._unpin()
   }
   _unpin() { this._pin && this._pin.revert(); this._pin = null }
   enable() {
-    if (!this._off) return
+    if (!this._off || this._dead) return
     this._off = false
     this._begin()
   }
   _leave() {
     const s = this._s
     s.zones = s.zones.filter(z => z !== this)
-    if (!s.zones.length && !this._off) {
+    if (!s.zones.length && scrollers.get(s.sc) === s) {
       s.sc.removeEventListener('scroll', s.onScroll)
       scrollers.delete(s.sc)
-      ro && ro.unobserve(s.win ? document.documentElement : s.sc)
+      ro && s.watched.forEach(e => ro.unobserve(e))
     }
   }
-  kill() { this._off = false; this._leave(); this._off = true; this._stop(); this._unpin(); this._snap && this._snap.stop() }
+  kill() { if (this._dead) return; this.disable(); this._dead = true }
   revert() {
     this.kill()
     if (this._m) { this._m.forEach(e => e.remove()); this._m = null }
@@ -315,7 +327,10 @@ scrollZone.batch = (targets, { interval = 0.1, max = 0, on = {}, ...vars } = {})
   return toArray(targets).map(el => new Zone({ ...vars, el, on: cbs }))
 }
 
-registerOption('scroll', (anim, vars) => { anim._zone = new Zone(vars, anim) })
+registerOption('scroll', (anim, vars) => { const z = anim.zone = new Zone(vars, anim); anim.addCleanup(() => z.kill()) })
+
+// instant even under `scroll-behavior: smooth`, so a tween or a snap is where it wrote
+export const jump = (sc, left, top) => sc.scrollTo({ left, top, behavior: 'instant' })
 
 // a scroller along one axis → [visible size, max scroll, scroll now, where its content box starts on screen]
 function metrics(sc, x) {
@@ -338,7 +353,7 @@ export function scrollTo(target, { offset = 0, axis = 'y', scroller, stopOnUser,
   const tw = tweenTo(o, { duration: 1, ...vars, v: to, overwrite: false, onUpdate: () => {
     // stopOnUser: the position is not where this tween left it, so someone else scrolled
     if (stopOnUser && Math.abs(cur() - last) > 1.5) { tw.kill(); on.stopped && on.stopped(tw); return }
-    win ? window.scrollTo(x ? o.v : scrollX, x ? scrollY : o.v) : (sc[x ? 'scrollLeft' : 'scrollTop'] = o.v)
+    x ? jump(sc, o.v, win ? scrollY : sc.scrollTop) : jump(sc, win ? scrollX : sc.scrollLeft, o.v)
     last = cur()
     user && user(tw)
   } })

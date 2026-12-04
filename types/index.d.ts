@@ -68,6 +68,8 @@ export interface Animation extends PromiseLike<void> {
   invalidate(): this
   isActive(): boolean
   addCleanup(fn: () => void): void
+  /** the scroll zone, when created with `scroll` (needs `import 'mugitu/scroll'`) */
+  readonly zone?: import('./scroll.js').Zone
   progress: number
   time: number
   timeScale: number

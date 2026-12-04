@@ -14,7 +14,7 @@ const cases = [
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
   { name: 'core + scroll', code: `${CORE}; export * from '${root}scroll.mjs'` },
-  { name: '  scroll (adds)', minus: 'core', of: 'core + scroll', budget: 3.5 },
+  { name: '  scroll (adds)', minus: 'core', of: 'core + scroll', budget: 3.7 },
   { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15 },
   { name: '  pin (adds)', minus: 'core + scroll', of: 'core + scroll + pin', budget: 2 },
   { name: 'core + scroll + snap', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}snap.mjs'` },

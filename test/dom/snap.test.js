@@ -17,7 +17,7 @@ async function land(lib, snap, from, to, labels) {
     z = ScrollTrigger.create({ trigger: '.a', start: 'top top', end: '+=1000', snap: snap.ref, animation: tl })
   } else {
     tl = labels && sequence({ scroll: { el: '.a', from: 'top top', to: '+=1000', snap: snap.mu, attached: true } }).label('a', 0).label('b', 1).label('c', 3).tweenTo({}, { x: 1, duration: 1 }, 3)
-    z = labels ? tl._zone : scrollZone({ el: '.a', from: 'top top', to: '+=1000', snap: snap.mu })
+    z = labels ? tl.zone : scrollZone({ el: '.a', from: 'top top', to: '+=1000', snap: snap.mu })
   }
   const dir = to > from ? 1 : -1
   for (let y = from; dir * (to - y) > 0; y += dir * 10) { scrollTo(0, y); await frame(); lib !== 'ref' && ticks(1) }

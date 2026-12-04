@@ -54,7 +54,7 @@ test('scroll: an animated element is measured like the reference', async stage =
   const r = [st.start, st.end]
   st.animation.revert(); st.kill(true)
   const tw = tweenFrom('.a', { y: 200, scroll: { el: '.a' } })
-  const z = tw._zone
+  const z = tw.zone
   near(z.start, r[0], 0.5); near(z.end, r[1], 0.5)
   z.revert(); tw.revert()
 })
@@ -121,7 +121,7 @@ test('scroll: actions on the four moments drive the animation the same way', asy
     acts.forEach((x, i) => { if (x !== 'none') on[MOMENTS[i]] = x })
     const mu = await walk('mu', rec => {
       const a = tweenTo('.t', { x: 100, duration: 1, scroll: { el: '.a', on } })
-      return { anim: a, kill: () => { a._zone.kill(); a.kill() } }
+      return { anim: a, kill: () => { a.zone.kill(); a.kill() } }
     })
     sameLog(ref, mu)
   }
@@ -160,7 +160,7 @@ test('scroll: fastEnd completes an animation left behind by a fast jump', async 
   }, path)
   const mu = await walk('mu', () => {
     const a = tweenTo('.t', { x: 100, duration: 1, scroll: { el: '.a', fastEnd: true, on: { enter: 'play', leave: 'reverse', enterBack: 'play', leaveBack: 'reverse' } } })
-    return { anim: a, kill: () => { a._zone.kill(); a.kill() } }
+    return { anim: a, kill: () => { a.zone.kill(); a.kill() } }
   }, path)
   sameLog(ref, mu)
 })
@@ -208,7 +208,7 @@ test('scroll: a sequence with attached follows the scroll once its children exis
   await Promise.resolve()
   scrollTo(0, 900 + 900 * 0.75); await frame(); engine.tick(1 / 60)
   near(read(document.querySelector('.t'), 'x'), 100); near(read(document.querySelector('.t'), 'y'), 50, 0.5)
-  s._zone.kill()
+  s.zone.kill()
 })
 
 // ---- attached + friction: progress per frame against the reference with its clock driven by hand ----
@@ -238,7 +238,7 @@ async function follow(lib, friction) {
     next(); log.push(prog())
     if (f === 20) await go(900 + 900 * 0.2)
   }
-  if (lib === 'ref') { a.scrollTrigger.kill(); a.kill(); gsap.ticker.wake() } else { a._zone.kill(); a.kill() }
+  if (lib === 'ref') { a.scrollTrigger.kill(); a.kill(); gsap.ticker.wake() } else { a.zone.kill(); a.kill() }
   return log
 }
 for (const friction of [0, 0.5, 1]) test(`scroll: attached${friction ? ` with friction ${friction}` : ''} follows like the reference, frame by frame`, async stage => {
@@ -296,7 +296,7 @@ test('scroll: remeasure reads function values again on refresh', async stage => 
   near(read(document.querySelector('.t'), 'x'), 50, 0.5)
   W = 200; scrollZone.refresh()
   near(read(document.querySelector('.t'), 'x'), 100, 0.5)
-  tw._zone.kill(); tw.revert()
+  tw.zone.kill(); tw.revert()
 })
 
 test('scroll: markers show start and end, and go away on revert', async stage => {

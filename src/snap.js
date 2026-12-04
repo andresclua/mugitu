@@ -2,6 +2,7 @@
 import { registerOption } from './plugins.js'
 import { tweenTo } from './tween.js'
 import { wait } from './control.js'
+import { jump } from './scroll.js'
 
 // the nearest point to progress p (ties go to the higher one, like the reference)
 export function snapTarget(spec, p, anim, zone) {
@@ -45,7 +46,7 @@ class Snap {
     this.tw = tweenTo(o, { v: goal, duration, easing: this.easing, overwrite: false,
       onUpdate: () => {
         const y = this.last = Math.round(o.v)
-        s.win ? scrollTo(x ? y : scrollX, x ? scrollY : y) : (s.sc[x ? 'scrollLeft' : 'scrollTop'] = y)
+        x ? jump(s.sc, y, s.win ? scrollY : s.sc.scrollTop) : jump(s.sc, s.win ? scrollX : s.sc.scrollLeft, y)
       },
       onComplete: () => { this.tw = null } })
   }
