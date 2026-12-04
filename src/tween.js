@@ -15,9 +15,6 @@ const RESERVED = new Set(['duration', 'delay', 'easing', 'easingEach', 'lag', 'r
 
 // target → Set of tweens touching it (kill, isAnimating, overwrite)
 export const REG = new WeakMap()
-// one key list per set of keys, shared by every tween that animates those keys (stays in cache); never changed in place
-const KEYS = new Map()
-const keyList = ks => { const id = ks.join('\0'); return KEYS.get(id) || (KEYS.set(id, ks), ks) }
 // arrays, not Sets: a Set per target costs more memory than the tween itself
 const reg = (t, tw) => { if (t && typeof t === 'object') { const a = REG.get(t); a ? a.push(tw) : REG.set(t, [tw]) } }
 const unreg = (t, tw) => { const a = t && typeof t === 'object' && REG.get(t), i = a ? a.indexOf(tw) : -1; if (i >= 0) a.splice(i, 1) }
@@ -86,7 +83,7 @@ export class Tween extends Animation {
         const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._easeEach
         tracks.push({ render: null, snap: ad.snapshot ? ad.snapshot(t, k) : null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
           mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
-          t, k, last: undefined, ad, i, orig: start, w: ad.writer ? ad.writer(t, k) : null })
+          t, k, last: undefined, mid: false, ad, i, orig: start, w: ad.writer ? ad.writer(t, k) : null })
       }
       for (const k in this._props) {
         const h = propHandler(k)
@@ -121,7 +118,7 @@ export class Tween extends Animation {
     this._tracks = slow
     const one = this._fOne = fast.every(tr => tr.t === fast[0].t)
     this._fT = one ? fast[0] && fast[0].t : fast.map(tr => tr.t)
-    this._fK = keyList(fast.map(tr => tr.k))
+    this._fK = fast.map(tr => tr.k)
     this._fAB = fast.flatMap(tr => [tr.a, tr.b, tr.orig])
   }
 
@@ -156,15 +153,14 @@ export class Tween extends Animation {
     const each = this._each, tracks = this._tracks, ease = this._ease, segEase = this._easeEach
     // without lag every track shares one progress: ease it once
     const p0 = this._dur ? local / this._dur : local, e0 = each == null ? ease(p0) : 0
-    const fT = this._fT, fK = this._fK, ab = this._fAB
-    const one = this._fOne
+    const fT = this._fT, fK = this._fK, ab = this._fAB, one = this._fOne
     for (let n = 0, m = 0; n < fK.length; n++, m += 3) (one ? fT : fT[n])[fK[n]] = Math.round((ab[m] + (ab[m + 1] - ab[m]) * e0) * 1e4) / 1e4
     for (let n = 0; n < tracks.length; n++) {
       const tr = tracks[n]
       let p = p0, e = e0
       if (each != null) { p = each ? Math.min(Math.max((local - this._offsets[tr.i]) / each, 0), 1) : 1; e = ease(p) }
       if (tr.render) { tr.render(e, p); continue }
-      let v
+      let v, mid
       if (!tr.kf) v = Math.round((tr.a + (tr.b - tr.a) * e) * 1e4) / 1e4
       else {
         const kf = tr.kf
@@ -177,8 +173,8 @@ export class Tween extends Animation {
       if (tr.mod) v = tr.mod(v, tr.t)
       if (tr.rnd) v = tr.rnd(v)
       if (tr.direct) tr.t[tr.k] = v
-      // p % 1 > 0: mid-way (p is 0…1), where a transform goes 3D
-      else if (v !== tr.last) { tr.last = v; tr.w ? tr.w(v, p % 1 > 0) : tr.ad.set(tr.t, tr.k, v) }
+      // p % 1 > 0: mid-way (p is 0…1), where a transform goes 3D; reaching an end writes again even with the same value
+      else if ((mid = p % 1 > 0) !== tr.mid || v !== tr.last) { tr.last = v; tr.mid = mid; tr.w ? tr.w(v, mid) : tr.ad.set(tr.t, tr.k, v) }
     }
   }
 

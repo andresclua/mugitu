@@ -160,3 +160,12 @@ test('styles wait for the end of the frame: no write between two tweens’ first
   eq(seen, '')
   eq(a.style.opacity, '0.75')
 })
+
+test('a transform goes back to 2D when its tween ends, even if the last frames did not change the value', stage => {
+  const [a, b] = html(stage, '<i></i><i></i>').parentNode.children
+  tweenTo(a, { x: 100, duration: 1, easing: 'out3' })
+  tweenTo(b, { x: 0, duration: 1 }) // a value that never changes
+  for (let i = 0; i < 70; i++) engine.tick(1 / 60)
+  eq(a.style.transform, 'translate(100px, 0px)')
+  eq(b.style.transform, 'translate(0px, 0px)')
+})
