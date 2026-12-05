@@ -387,3 +387,45 @@ test('alter.fit: to a captured state', async stage => {
   M.querySelector('.b').style.marginLeft = R.querySelector('.b').style.marginLeft = '0px'
   sameVars(alter.fit(M.querySelector('.a'), sm, { getVars: true }), Flip.fit(R.querySelector('.a'), sr, { getVars: true }))
 })
+
+// two actions with an async load, logged by each library: the same order of calls
+async function groupLog(stage, lib) {
+  const { Flip } = await loadRef(), log = []
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], g = lib === 'm' ? alter.group('log') : Flip.batch('log')
+  const mk = n => lib === 'm'
+    ? { capture: () => { log.push(n + ':capture'); return alter.capture(els) }, load: done => { log.push(n + ':load'); setTimeout(() => { log.push(n + ':loaded'); done() }, 10) },
+        apply: () => { log.push(n + ':apply'); toList(stage) }, animate: self => { log.push(n + ':animate'); return alter.from(self.state) } }
+    : { getState: () => { log.push(n + ':capture'); return Flip.getState(els) }, loadState: done => { log.push(n + ':load'); setTimeout(() => { log.push(n + ':loaded'); done() }, 10) },
+        setState: () => { log.push(n + ':apply'); toList(stage) }, animate: self => { log.push(n + ':animate'); return Flip.from(self.state) } }
+  g.add(mk('A')); g.add(mk('B'))
+  g.run()
+  log.push('run returned')
+  await new Promise(res => setTimeout(res, 50))
+  g.kill()
+  return log.join()
+}
+
+test('alter.group: calls capture, load, apply and animate in the reference\'s order', async stage => {
+  eq(await groupLog(stage, 'm'), await groupLog(stage, 'r'))
+})
+
+test('alter.group: the same id gives the same group', () => {
+  ok(alter.group('same') === alter.group('same'))
+  ok(alter.group('same') !== alter.group('other'))
+})
+
+test('alter.group: run returns a sequence with every action\'s animation', stage =>
+  sameRun(stage, { html: SIX, run: (root, lib, { alter, Flip }) => {
+    const els = [...root.querySelectorAll('.t')], w = root.querySelector('.w')
+    if (lib === 'm') {
+      const g = alter.group('run-' + lib)
+      g.add({ capture: () => alter.capture(els.slice(0, 3)), apply: () => { w.style.gridTemplateColumns = '80px' }, animate: s => alter.from(s.state, { duration: 1 }) })
+      g.add({ capture: () => alter.capture(els.slice(3)), animate: s => alter.from(s.state, { duration: 2 }) })
+      const q = g.run(); eq(q.duration, 2); return q
+    }
+    const b = Flip.batch('run-' + lib)
+    b.add({ getState: () => Flip.getState(els.slice(0, 3)), setState: () => { w.style.gridTemplateColumns = '80px' }, animate: s => Flip.from(s.state, { duration: 1 }) })
+    b.add({ getState: () => Flip.getState(els.slice(3)), animate: s => Flip.from(s.state, { duration: 2 }) })
+    b.run(); return b.timeline
+  } }))

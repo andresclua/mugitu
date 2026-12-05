@@ -233,4 +233,28 @@ alter.fit = (el, dest, vars = {}) => {
   set(el, v)
   return null
 }
+// several changes that touch one layout, by different parts of a page: every capture first, then every load (they may wait:
+// done()), then every apply, then every animation, in one sequence. The same id gives the same group
+const groups = {}
+alter.group = id => groups[id] || (groups[id] = (() => {
+  const acts = [], g = {
+    add: a => (acts.push(a = typeof a === 'function' ? { animate: a } : a), a),
+    capture: () => { for (const a of acts) { const s = a.capture && a.capture(a); if (s) a.state = s } return g },
+    run: skip => {
+      skip || g.capture()
+      const seq = g.timeline = sequence()
+      let wait = 1
+      const go = () => {
+        if (--wait) return
+        for (const a of acts) a.apply && a.apply(a)
+        for (const a of acts) { const r = a.animate && a.animate(a); r && seq.add(r, 0) }
+      }
+      for (const a of acts) if (a.load) wait++, a.load(go)
+      go()
+      return seq
+    },
+    kill: () => { g.timeline && g.timeline.kill(); acts.length = 0; return g }
+  }
+  return g
+})())
 State.prototype.makeAbsolute = function () { return alter.makeAbsolute(this) }

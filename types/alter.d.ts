@@ -57,8 +57,10 @@ export interface FitVars extends AlterVars {
 }
 
 export interface GroupAction {
-  capture?: (self: GroupAction) => void
-  load?: (self: GroupAction) => void
+  /** returns the state the action animates from (kept in self.state) */
+  capture?: (self: GroupAction) => State | void
+  /** may wait for something (a fetch): the group goes on when every load called done() */
+  load?: (done: () => void) => void
   apply?: (self: GroupAction) => void
   animate?: (self: GroupAction) => Animation | void
   state?: State
@@ -69,6 +71,8 @@ export interface Group {
   run(skipCapture?: boolean): Sequence
   capture(): Group
   kill(): Group
+  /** the sequence of the last run */
+  timeline?: Sequence
 }
 
 export interface Alter {
