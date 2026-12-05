@@ -6,13 +6,29 @@ let seg
 const graphemes = s => (seg ||= typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null)
   ? Array.from(seg.segment(s), x => x.segment) : Array.from(s)
 
-// one piece, like the reference: a div kept in the line by inline-block (a line: block), hidden from screen readers (the text goes to aria-label)
-const piece = (text, line) => {
-  const d = document.createElement('div')
-  d.setAttribute('aria-hidden', 'true')
-  d.style.cssText = line ? 'position:relative;display:block;text-align:start' : 'position:relative;display:inline-block'
+// 'w++' → 'w w1' (the reference keeps the bare name too); the index counts from 1 in each element
+const named = (c, i) => c.includes('++') ? c.replace('++', '') + ' ' + c.replace('++', i) : c
+
+// one piece, like the reference: a div kept in the line by inline-block (a line: block), hidden from screen readers (the text
+// goes to aria-label). kind: char, word or line; o carries the options and the per-element counters. Attributes in the reference's order.
+const piece = (text, kind, o) => {
+  const d = document.createElement('div'), c = o.classes[kind]
+  if (c) d.className = named(c, o.n[kind] = (o.n[kind] || 0) + 1)
+  if (o.aria !== 'none') d.setAttribute('aria-hidden', 'true')
+  d.style.cssText = kind === 'line' ? 'position:relative;display:block;text-align:start' : 'position:relative;display:inline-block'
   if (text != null) d.textContent = text
   return d
+}
+
+// a mask: a box like the piece, clipped, with the piece inside
+function masked(p, o) {
+  const m = document.createElement('div')
+  if (p.className) m.className = p.className.split(' ').map(c => c + '-mask').join(' ')
+  if (o.aria !== 'none') m.setAttribute('aria-hidden', 'true')
+  m.style.cssText = p.style.cssText + 'overflow:clip;vertical-align:top'
+  p.replaceWith(m)
+  m.append(p)
+  return m
 }
 
 // one element: each text node becomes words and/or chars in place; inner elements stay where they are (a word ends at their edge)
@@ -28,9 +44,9 @@ function splitEl(el, chars, words, inline, out) {
       for (const part of n.data.split(/([\s ]+)/)) {
         if (!part) continue
         if (/^[\s ]/.test(part)) { f.append(' '); continue }
-        const w = words ? piece(chars ? null : part) : f
+        const w = words ? piece(chars ? null : part, 'word', out) : f
         if (words) { out.words.push(w); f.append(w) }
-        if (chars) for (const g of graphemes(part)) { const c = piece(g); out.chars.push(c); w.append(c) }
+        if (chars) for (const g of graphemes(part)) { const c = piece(g, 'char', out); out.chars.push(c); w.append(c) }
       }
       n.replaceWith(f)
     }
@@ -39,7 +55,7 @@ function splitEl(el, chars, words, inline, out) {
 
 // group an element's words into lines by where they sit (tops, read before any write). Each leaf (word, space, empty element)
 // goes to the line of the word before it; an inner element cut by a line break is repeated in each line, like the reference.
-function makeLines(el, ws, tops, out) {
+function makeLines(el, ws, tops, out, o) {
   const at = new Map(ws.map((w, i) => [w, tops[i]])), leaves = []
   const walk = (node, chain) => {
     for (const n of [...node.childNodes]) {
@@ -52,7 +68,7 @@ function makeLines(el, ws, tops, out) {
   let line = null, top = null, stack = []
   for (const [n, chain] of leaves) {
     const t = at.get(n)
-    if (!line || (t != null && top != null && t > top + 1)) { line = piece(null, 1); lines.push(line); stack = [] }
+    if (!line || (t != null && top != null && t > top + 1)) { line = piece(null, 'line', o); lines.push(line); stack = [] }
     if (t != null) top = t
     chain.forEach((a, i) => {
       if (stack[i] && stack[i][0] === a) return
@@ -70,27 +86,32 @@ function makeLines(el, ws, tops, out) {
 
 export function split(target, type = 'chars,words', vars = {}) {
   const els = toArray(target), chars = type.includes('chars'), words = type.includes('words'), lines = type.includes('lines')
-  const saved = els.map(el => [el, el.innerHTML, el.getAttribute('aria-label')])
+  const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, A = ['aria-label', 'aria-hidden']
+  const saved = els.map(el => [el, el.innerHTML, A.map(a => el.getAttribute(a))])
   const self = { chars: [], words: [], lines: [], masks: [], elements: els,
     revert() {
-      for (const [el, html, label] of saved) { el.innerHTML = html; label == null ? el.removeAttribute('aria-label') : el.setAttribute('aria-label', label) }
+      for (const [el, html, at] of saved) { el.innerHTML = html; A.forEach((a, i) => at[i] == null ? el.removeAttribute(a) : el.setAttribute(a, at[i])) }
     } }
   // lines need words to measure: made anyway, and taken apart again if words were not asked for
   const per = els.map(el => {
-    el.setAttribute('aria-label', el.textContent.trim())
-    const o = { chars: self.chars, words: [] }
+    if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
+    else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
+    const o = { chars: self.chars, words: [], aria, classes, n: {} }
     splitEl(el, chars, words || lines, chars && !words && !lines, o)
     if (words) self.words.push(...o.words)
-    return o.words
+    return o
   })
   if (lines) {
     // every read first (one layout for all the elements), then the writes
-    const tops = per.map(ws => ws.map(w => w.offsetTop))
-    per.forEach((ws, i) => {
-      makeLines(els[i], ws, tops[i], self)
-      if (!words) for (const w of ws) w.replaceWith(...w.childNodes)
+    const tops = per.map(o => o.words.map(w => w.offsetTop))
+    per.forEach((o, i) => {
+      makeLines(els[i], o.words, tops[i], self, o)
+      if (!words) for (const w of o.words) w.replaceWith(...w.childNodes)
     })
   }
+  // mask: only for a kind that was split
+  const kind = mask && self[mask]
+  if (kind && type.includes(mask)) self.masks = kind.map(p => masked(p, vars))
   track(self)
   return self
 }

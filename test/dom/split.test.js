@@ -94,3 +94,35 @@ test('split: lines read layout in one pass, with no write between reads', stage 
   ok(s.lines.length >= 4, `${s.lines.length} lines`)
   s.revert()
 })
+
+const HTML = 'uno dos <em>tres</em> cuatro'
+
+test('split: mask lines, words and chars', async stage => {
+  for (const [t, mask] of [['lines', 'lines'], ['lines,words', 'words'], ['chars', 'chars'], ['words', 'lines'], ['lines,words,chars', 'chars']]) {
+    const m = await sameSplit(stage, HTML, t, { mask }, { mask }, BOX)
+    if (t.includes(mask.slice(0, -1))) ok(m.masks.length > 0, `${t} ${mask}`)
+  }
+})
+
+test('split: classes with ++, per element, and on masks', async stage => {
+  const c = { line: 'l l-++', word: 'w++', char: 'c' }, rc = { linesClass: c.line, wordsClass: c.word, charsClass: c.char }
+  await sameSplit(stage, HTML, 'lines,words,chars', { classes: c }, rc, BOX)
+  await sameSplit(stage, HTML, 'lines,words', { classes: c, mask: 'lines' }, { ...rc, mask: 'lines' }, BOX)
+  // per element: the index starts again in each one
+  const { SplitText } = await loadRef()
+  stage.innerHTML = `<style>${BOX}</style><div class="m"><p>uno dos</p><p>tres</p></div><div class="r"><p>uno dos</p><p>tres</p></div>`
+  const s = split('.m p', 'words', { classes: { word: 'w++' } }), r = SplitText.create('.r p', { type: 'words', wordsClass: 'w++' })
+  eq(stage.querySelector('.m').innerHTML, stage.querySelector('.r').innerHTML)
+  s.revert(); r.revert()
+})
+
+test('split: aria auto, hidden and none', async stage => {
+  for (const aria of ['auto', 'hidden', 'none']) for (const t of ['words', 'lines,words', 'chars']) await sameSplit(stage, HTML, t, { aria }, { aria }, BOX)
+  await sameSplit(stage, HTML, 'lines,words', { aria: 'none', mask: 'lines' }, { aria: 'none', mask: 'lines' }, BOX)
+})
+
+test('split: revert gives back aria attributes the element had', stage => {
+  stage.innerHTML = '<p aria-label="mine" aria-hidden="false">a b</p>'
+  const p = stage.firstChild, before = p.outerHTML
+  for (const aria of ['auto', 'hidden', 'none']) { split(p, 'words', { aria }).revert(); eq(p.outerHTML, before) }
+})
