@@ -239,3 +239,82 @@ test('alter.from: spin adds whole turns', async stage => {
 
 test('alter.from: zIndex and toggleClass while running', stage =>
   sameAlter(stage, { html: ROW(4), change: w => { w.querySelector('.w').style.flexDirection = 'column' }, vars: { zIndex: 7, toggleClass: 'moving' } }))
+
+// any run (to, fromTo, the shortcut…) made by each library on its copy: the same rects, opacity and turn at each progress
+async function sameRun(stage, { html, css = '', targets = '.t', run, at = [0, 0.25, 0.5, 0.75, 1], style = true }) {
+  const { Flip, gsap } = await loadRef()
+  stage.innerHTML = `<style>.m,.r{position:relative;width:400px;height:300px}${css}</style><div class="m">${html}</div><div class="r">${html}</div>`
+  const M = stage.querySelector('.m'), R = stage.querySelector('.r'), all = root => [...root.querySelectorAll(targets)]
+  const m = run(M, 'm', { alter, Flip, gsap }), r = run(R, 'r', { alter, Flip, gsap })
+  m.pause(); r.pause()
+  for (const p of at) {
+    m.progress = p; r.progress(p)
+    const a = all(M), b = all(R)
+    a.forEach((e, i) => {
+      eq(JSON.stringify(box(e, M)), JSON.stringify(box(b[i], R)), `rect of #${i} at ${p}`)
+      eq(getComputedStyle(e).opacity, getComputedStyle(b[i]).opacity, `opacity of #${i} at ${p}`)
+      eq(JSON.stringify(turn(e)), JSON.stringify(turn(b[i])), `turn of #${i} at ${p}`)
+    })
+  }
+  return { m, r }
+}
+const twoStates = (root, lib, { alter, Flip }) => {
+  const els = [...root.querySelectorAll('.t')], w = root.querySelector('.w')
+  const A = lib === 'm' ? alter.capture(els) : Flip.getState(els)
+  w.style.gridTemplateColumns = '80px'
+  const B = lib === 'm' ? alter.capture(els) : Flip.getState(els)
+  return [A, B, els]
+}
+
+test('alter: the shortcut equals capture + change + from', stage =>
+  sameRun(stage, { html: SIX, run: (root, lib, { alter, Flip }) => {
+    if (lib === 'm') return alter(root.querySelectorAll('.t'), () => toList(root), { duration: 0.7 })
+    const s = Flip.getState(root.querySelectorAll('.t')); toList(root); return Flip.from(s, { duration: 0.7 })
+  } }))
+
+test('alter.to: animates from now to a captured state, and stays there', async stage => {
+  await sameRun(stage, { html: SIX, run: (root, lib, api) => { const [A] = twoStates(root, lib, api); return lib === 'm' ? api.alter.to(A, {}) : api.Flip.to(A, {}) } })
+})
+
+test('alter.fromTo: between two captured states', stage =>
+  sameRun(stage, { html: SIX, run: (root, lib, api) => { const [A, B] = twoStates(root, lib, api); return lib === 'm' ? api.alter.fromTo(A, B) : api.Flip.fromTo(A, B) } }))
+
+test('alter.makeAbsolute: elements keep their place in position absolute, like the reference', async stage => {
+  const { Flip } = await loadRef()
+  stage.innerHTML = `<style>.m,.r{position:relative;width:400px;height:200px}</style><div class="m">${SIX}</div><div class="r">${SIX}</div>`
+  const [M, R] = [stage.querySelector('.m'), stage.querySelector('.r')]
+  const a = [...M.querySelectorAll('.t')], b = [...R.querySelectorAll('.t')], before = a.map(e => JSON.stringify(box(e, M)))
+  const ra = alter.makeAbsolute(a), rb = Flip.makeAbsolute(b)
+  eq(ra.length, rb.length)
+  a.forEach((e, i) => {
+    eq(JSON.stringify(box(e, M)), before[i], `#${i} stays`)
+    eq(JSON.stringify(box(e, M)), JSON.stringify(box(b[i], R)), `#${i} like the reference`)
+    eq(getComputedStyle(e).position, 'absolute')
+  })
+  // from a state too
+  stage.querySelector('.m').innerHTML = SIX
+  const c = [...M.querySelectorAll('.t')], s = alter.capture(c), was = c.map(e => JSON.stringify(box(e, M)))
+  eq(s.makeAbsolute().length, 6)
+  c.forEach((e, i) => eq(JSON.stringify(box(e, M)), was[i], `state #${i} stays`))
+})
+
+test('alter.get: returns the alter of an element, and nothing after kill', stage => {
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], s = alter.capture(els); toList(stage)
+  eq(alter.get(els[0]), undefined)
+  const q = alter.from(s)
+  eq(alter.get(els[0]), q)
+  q.progress = 1
+  eq(alter.get(els[0]), q) // like the reference: still there after it ends
+  kill(els[0])
+  eq(alter.get(els[0]), undefined)
+  q.kill()
+})
+
+test('alter.mapPoint: same as convertCoordinates', async stage => {
+  const { Flip } = await loadRef()
+  stage.innerHTML = '<div id="p" style="transform:rotate(30deg) scale(1.2);margin:40px"><i id="a" style="display:block;width:30px;height:30px;margin:10px"></i></div><b id="b" style="display:block;width:20px;height:20px;transform:skewX(10deg)"></b>'
+  const a = stage.querySelector('#a'), b = stage.querySelector('#b')
+  const m = alter.mapPoint(a, b, { x: 5, y: 7 }), g = Flip.convertCoordinates(a, b, { x: 5, y: 7 })
+  near(m.x, g.x, 'x'); near(m.y, g.y, 'y')
+})

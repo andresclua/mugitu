@@ -1,5 +1,5 @@
 import { toArray } from './targets.js'
-import { globalMatrix, size, own } from './matrix.js'
+import { globalMatrix, size, own, mapPoint } from './matrix.js'
 import { sequence } from './sequence.js'
 import { Animation } from './animation.js'
 import { lagFn } from './lag.js'
@@ -88,8 +88,12 @@ const restore = tw => { for (const tr of tw._all ? tw._all() : []) tr.snap && tr
 // the alter each element is in, so a new one takes over from where it is
 const running = new WeakMap()
 
-// animate from a captured state to how things are now
-function from(state, vars = {}) {
+// out of the flow, drawn at the same size (absolute, makeAbsolute)
+const lift = s => Object.assign(s.element.style, { display: s.display === 'none' ? 'block' : s.display, position: 'absolute', top: '0px', left: '0px',
+  boxSizing: 'border-box', width: s.width + 'px', height: s.height + 'px', gridArea: '1 / 1 / 1 / 1', transition: 'none', margin: '0px' })
+
+// animate from a captured state to how things are now (or, from fromTo and to, to another captured state: `to`, kept at the end)
+function from(state, vars = {}, to) {
   const { duration = 0.5, easing = 'out1', lag, props = state.props, onComplete, targets, scale, absolute, absoluteOnLeave, nested,
     prune, fade, spin, zIndex, toggleClass, on = {}, simple, ...seqVars } = vars
   let els = state.elements
@@ -101,8 +105,10 @@ function from(state, vars = {}) {
   const pairs = b => now.elementStates.some(x => x !== b && x.id === b.id && x.isVisible)
   // who moves, who enters, who leaves (leave like the reference: the removed ones last to first, then the hidden ones)
   const moving = [], enter = [], gone = [], hid = []
-  for (const b of now.elementStates) {
+  for (let b of now.elementStates) {
     const a = state.idLookup[b.id] && state.idLookup[b.id].isVisible ? state.idLookup[b.id] : state._of(b.element)
+    // the end: how it is now, or how `to` holds it (the element stays this one)
+    if (to) b = { ...(to._of(b.element) || to.idLookup[b.id] || b), element: b.element }
     if (a && a.isVisible && b.isVisible) { if (!(prune && same(a, b) && !a.element.contains(b.element.parentNode) && a.element === b.element)) moving.push([a, b]) }
     else if (b.isVisible) enter.push(b)
     else if (a && a.isVisible && a.element === b.element && !(fade && pairs(b))) (b.element.isConnected ? hid : gone).push(a)
@@ -113,10 +119,7 @@ function from(state, vars = {}) {
   // their inline style as it is now comes back at the end (what on.enter/on.leave animate too, like the reference)
   const kept = new Map()
   for (const s of [...lifted, ...enter, ...leave]) kept.has(s.element) || kept.set(s.element, s.element.getAttribute('style'))
-  for (const s of lifted) {
-    Object.assign(s.element.style, { display: s.display === 'none' ? 'block' : s.display, position: 'absolute', top: '0px', left: '0px', boxSizing: 'border-box',
-      width: s.width + 'px', height: s.height + 'px', gridArea: '1 / 1 / 1 / 1', transition: 'none', margin: '0px' })
-  }
+  lifted.forEach(lift)
   // the box each element sits in now, with no transform of its own (read after the writes above: one more layout)
   const cache = new Map(), base = el => globalMatrix(el, cache).multiply(own(el).inverse())
   const N = new Map(), A = new Map()
@@ -125,7 +128,7 @@ function from(state, vars = {}) {
   const plans = []
   moving.forEach(([a, b], i) => {
     const el = b.element, cs = getComputedStyle(el), o0 = own(el, cs), n = N.get(el)
-    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), fx = b.width ? ox / b.width : 0.5, fy = b.height ? oy / b.height : 0.5
+    const [cw, ch] = size(el, cs), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), fx = cw ? ox / cw : 0.5, fy = ch ? oy / ch : 0.5
     // nested: a moving ancestor carries the element, so it starts from where that ancestor starts (without it, like the
     // reference, the element moves with its parent and on its own)
     let n0 = n
@@ -139,7 +142,7 @@ function from(state, vars = {}) {
       hold('width', a.width, b.width, 'Width'); hold('height', a.height, b.height, 'Height')
     }
     const w = scale ? b.width : a.width, h = scale ? b.height : a.height
-    const p0 = parts(M, { x: fx * w, y: fy * h }), p1 = parts(n.inverse().multiply(b.matrix), { x: ox, y: oy })
+    const p0 = parts(M, { x: fx * w, y: fy * h }), p1 = parts(n.inverse().multiply(b.matrix), { x: fx * b.width, y: fy * b.height })
     for (const k in p0) v[k] = [p0[k], p1[k]]
     const turns = typeof spin === 'function' ? spin(i, el, els) : spin === true ? 1 : spin || 0
     if (turns) v.rotate[0] -= 360 * turns
@@ -162,7 +165,9 @@ function from(state, vars = {}) {
     if (zIndex != null) v.zIndex = [zIndex, zIndex]
     const tw = seq.tweenFromTo(el, { ...v, duration, easing }, t)._last
     // at the end, and if killed (kill(el) of the engine, complete or not): every style it wrote goes back to what it was
-    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); tw.revert() })
+    // (fromTo and to keep where they got to, like the reference)
+    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); to || tw.revert() })
+    tw._seq = seq
     running.set(el, tw)
     tws.push(tw)
   }
@@ -173,11 +178,32 @@ function from(state, vars = {}) {
   const cls = toggleClass ? els.filter(e => e.isConnected) : []
   cls.forEach(e => e.classList.add(toggleClass))
   const back = () => kept.forEach((v, el) => v == null ? el.removeAttribute('style') : el.setAttribute('style', v))
-  seq.add(new End(() => { tws.forEach(restore); back(); cls.forEach(e => e.classList.remove(toggleClass)) }, () => cls.forEach(e => e.classList.add(toggleClass))), seq.duration)
+  seq.add(new End(() => { to || (tws.forEach(restore), back()); cls.forEach(e => e.classList.remove(toggleClass)) }, () => cls.forEach(e => e.classList.add(toggleClass))), seq.duration)
   return seq
 }
 
-// the shortcut alter(targets, change, vars) comes with Task 4
-export function alter() {}
+// capture, change, animate the change: alter(targets, () => list.classList.toggle('grid'), vars)
+export function alter(targets, change, vars = {}) {
+  const s = new State(targets, vars)
+  change()
+  return from(s, vars)
+}
 alter.capture = (targets, vars) => new State(targets, vars)
 alter.from = from
+alter.fromTo = (a, b, vars) => from(a, vars, b)
+alter.to = (s, vars) => from(new State(s.elements, { props: s.props }), vars, s)
+alter.get = el => { const t = running.get(el); return t && t._seq }
+alter.mapPoint = mapPoint
+// out of the flow (position absolute) where they are drawn now, or where a state saw them; returns the elements
+alter.makeAbsolute = t => {
+  const ss = (t instanceof State ? t : new State(t)).elementStates.filter(s => s.isVisible)
+  ss.forEach(lift)
+  const cache = new Map(), ns = ss.map(s => globalMatrix(s.element, cache).multiply(own(s.element).inverse()))
+  ss.forEach((s, i) => {
+    // ponytail: written as transform; an element with CSS translate/rotate/scale gets them twice
+    const [ox, oy] = getComputedStyle(s.element).transformOrigin.split(' ').map(parseFloat)
+    s.element.style.transform = new DOMMatrix().translate(-ox, -oy).multiply(ns[i].inverse()).multiply(s.matrix).translate(ox, oy).toString()
+  })
+  return ss.map(s => s.element)
+}
+State.prototype.makeAbsolute = function () { return alter.makeAbsolute(this) }
