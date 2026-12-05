@@ -2,22 +2,30 @@ import { toArray } from './targets.js'
 import { track } from './engine.js'
 import { wait } from './control.js'
 
-// graphemes, so a compound emoji (👩‍👩‍👧) or an accent written apart (e + ◌́) is one char; made on first use, not at import
+// graphemes, so a compound emoji (👩‍👩‍👧) or an accent written apart (e + ◌́) is one char; made on first use, not at import.
+// Below U+0300 (Latin, accents precomposed) one code unit is one char: split, much faster than the segmenter
 let seg
-const graphemes = s => (seg ||= typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null)
+const graphemes = s => !/[^\x20-\u02ff]/.test(s) ? s.split('')
+  : (seg ||= typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null)
   ? Array.from(seg.segment(s), x => x.segment) : Array.from(s)
 
 // 'w++' → 'w w1' (the reference keeps the bare name too); the index counts from 1 in each element
 const named = (c, i) => c.includes('++') ? c.replace('++', '') + ' ' + c.replace('++', i) : c
 
 // one piece, like the reference: a div kept in the line by inline-block (a line: block), hidden from screen readers (the text
-// goes to aria-label). kind: char, word or line; o carries the options and the per-element counters. Attributes in the reference's order.
+// goes to aria-label). kind: char, word or line; o carries the options and the per-element counters. Each piece is a clone of
+// one model per kind (no style parsed per piece); the model holds an empty class first so the attributes keep the reference's order.
 const piece = (text, kind, o) => {
-  const d = document.createElement('div'), c = o.classes[kind]
+  const c = o.classes[kind], d = (o.t[kind] ||= model(kind, c, o.aria)).cloneNode()
   if (c) d.className = named(c, o.n[kind] = (o.n[kind] || 0) + 1)
-  if (o.aria !== 'none') d.setAttribute('aria-hidden', 'true')
-  d.style.cssText = kind === 'line' ? 'position:relative;display:block;text-align:start' : 'position:relative;display:inline-block'
   if (text != null) d.textContent = text
+  return d
+}
+const model = (kind, c, aria) => {
+  const d = document.createElement('div')
+  if (c) d.className = ''
+  if (aria !== 'none') d.setAttribute('aria-hidden', 'true')
+  d.style.cssText = kind === 'line' ? 'position:relative;display:block;text-align:start' : 'position:relative;display:inline-block'
   return d
 }
 
@@ -65,6 +73,8 @@ function makeLines(el, ws, tops, out, o) {
     }
   }
   walk(el, [])
+  // empty the element in one go, so each leaf moves out of a detached tree (cheap) and not out of the page
+  el.replaceChildren()
   const lines = []
   let line = null, top = null, stack = []
   for (const [n, chain] of leaves) {
@@ -81,7 +91,7 @@ function makeLines(el, ws, tops, out, o) {
     stack.length = chain.length
     ;(chain.length ? stack[chain.length - 1][1] : line).append(n)
   }
-  el.replaceChildren(...lines)
+  el.append(...lines)
   out.lines.push(...lines)
 }
 
@@ -108,7 +118,7 @@ export function split(target, type = 'chars,words', vars = {}) {
       current.set(el, self)
       if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
       else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
-      const o = { chars: self.chars, words: [], aria, classes, n: {} }
+      const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {} }
       splitEl(el, chars, words || lines, chars && !words && !lines, o)
       if (words) self.words.push(...o.words)
       return o
