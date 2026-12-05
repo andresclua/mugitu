@@ -79,6 +79,25 @@ test('split: <br> breaks a line and goes away', async stage => {
   for (const t of LINES) await sameSplit(stage, 'uno<br>dos tres', t, {}, {}, BOX)
 })
 
+test('split: a raised or bigger word does not start a line of its own', async stage => {
+  for (const t of LINES) await sameSplit(stage, 'x<sup>2</sup> y z uno dos tres', t, {}, {}, BOX)
+  // a bigger word: the reference also leaves an empty copy of the <span> before it (not copied, it shows nothing):
+  // the same lines and the same height
+  const { SplitText } = await loadRef()
+  for (const t of LINES) {
+    stage.innerHTML = `<style>${BOX}</style><p>aa <span style="font-size:32px">BIG</span> cc dd ee</p><p>aa <span style="font-size:32px">BIG</span> cc dd ee</p>`
+    const [a, b] = stage.querySelectorAll('p'), m = split(a, t), r = SplitText.create(b, { type: t })
+    eq(JSON.stringify(m.lines.map(e => e.textContent)), JSON.stringify(r.lines.map(e => e.textContent)))
+    eq(a.offsetHeight, b.offsetHeight)
+    m.revert(); r.revert()
+  }
+})
+
+test('split: repeated <br> keep the blank lines, like the reference', async stage => {
+  for (const t of LINES) for (const h of ['uno<br><br>dos', 'uno<br><br><br>dos', '<br>uno dos', 'uno <em>dos<br>tres</em>', 'uno <em>dos<br><br>tres</em>'])
+    await sameSplit(stage, h, t, {}, {}, BOX)
+})
+
 test('split: lines read layout in one pass, with no write between reads', stage => {
   stage.innerHTML = `<style>${BOX}</style><p>uno dos tres cuatro cinco seis</p><p>siete ocho nueve diez once doce</p>`
   const mo = new MutationObserver(() => {}); mo.observe(stage, { childList: true, subtree: true, attributes: true, characterData: true })
@@ -141,6 +160,15 @@ test('split: revert gives back the original HTML and attributes, and empties the
   eq(s.chars.length + s.words.length + s.lines.length + s.masks.length, 0)
 })
 
+test('split: a second revert leaves alone what was written after the first', stage => {
+  stage.innerHTML = '<p>uno dos</p>'
+  const p = stage.firstChild, s = split(p, 'words')
+  s.revert()
+  p.textContent = 'nuevo'
+  s.revert()
+  eq(p.innerHTML, 'nuevo')
+})
+
 test('split: scope().revert() undoes a split made inside', stage => {
   stage.innerHTML = '<p>uno dos</p>'
   const p = stage.firstChild, before = p.outerHTML
@@ -190,12 +218,17 @@ test('split: autoSplit splits again 0.2 s after the width changes and reverts wh
 })
 
 test('split: autoSplit ignores a change in height only', async stage => {
-  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres cuatro cinco</p><i style="display:block;height:10px"></i>`
-  let splits = 0
-  const s = split(stage.querySelector('p'), 'lines', { autoSplit: true, on: { split: () => { splits++ } } })
-  stage.querySelector('i').style.height = '80px'
-  stage.querySelector('p').style.paddingTop = '10px'
+  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres cuatro cinco</p>`
+  const p = stage.querySelector('p'), RO = window.ResizeObserver
+  let splits = 0, seen = 0
+  // count the observer's reports, so the test proves it did fire for the height
+  window.ResizeObserver = class extends RO { constructor(f) { super((es, o) => { seen++; f(es, o) }) } }
+  let s
+  try { s = split(p, 'lines', { autoSplit: true, on: { split: () => { splits++ } } }) } finally { window.ResizeObserver = RO }
+  await frame(); await frame()
+  p.style.height = '200px'
   await frame(); await frame(); ticks(30)
+  ok(seen >= 2, 'the observer reported the height change')
   eq(splits, 1)
   s.revert()
 })

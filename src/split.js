@@ -62,25 +62,36 @@ function splitEl(el, chars, words, inline, out) {
   }
 }
 
-// group an element's words into lines by where they sit (tops, read before any write). Each leaf (word, space, empty element)
-// goes to the line of the word before it; an inner element cut by a line break is repeated in each line, like the reference.
-function makeLines(el, ws, tops, out, o) {
-  const at = new Map(ws.map((w, i) => [w, tops[i]])), leaves = []
+// group an element's words into lines by where they sit (top and height of each word, read before any write). Each leaf (word,
+// space, empty element) goes to the line of the word before it; a word starts a line when it sits at or below the bottom of the
+// current one (so a raised <sup> or a bigger word does not). An inner element cut by a line break is repeated in each line, like
+// the reference. <br>, like the reference: inside an inner element it stays; at the top, the first of a run ends the line, the
+// rest stay between the lines, and one with no line before it gives an empty line.
+function makeLines(el, ws, boxes, out, o) {
+  const at = new Map(ws.map((w, i) => [w, boxes[i]])), leaves = []
   const walk = (node, chain) => {
     for (const n of [...node.childNodes]) {
-      if (at.has(n) || n.nodeType === 3 || (n.nodeType === 1 && !n.firstChild && n.tagName !== 'BR')) leaves.push([n, chain])
-      else if (n.nodeType === 1 && n.tagName !== 'BR') walk(n, chain.concat(n))
+      if (at.has(n) || n.nodeType === 3 || (n.nodeType === 1 && !n.firstChild)) leaves.push([n, chain])
+      else if (n.nodeType === 1) walk(n, chain.concat(n))
     }
   }
   walk(el, [])
   // empty the element in one go, so each leaf moves out of a detached tree (cheap) and not out of the page
   el.replaceChildren()
-  const lines = []
-  let line = null, top = null, stack = []
+  const lines = [], kids = []
+  let line = null, bottom = null, stack = []
+  const open = () => { line = piece(null, 'line', o); lines.push(line); kids.push(line); stack = [] }
   for (const [n, chain] of leaves) {
-    const t = at.get(n)
-    if (!line || (t != null && top != null && t > top + 1)) { line = piece(null, 'line', o); lines.push(line); stack = [] }
-    if (t != null) top = t
+    if (n.nodeName === 'BR' && !chain.length) {
+      if (line) line = null
+      else if (lines.length) kids.push(n)
+      else { open(); line = null }
+      continue
+    }
+    const b = at.get(n)
+    if (!line) { open(); bottom = null }
+    else if (b && bottom != null && b[0] >= bottom - 1) { open(); bottom = null }
+    if (b && b[1] != null) bottom = bottom == null ? b[0] + b[1] : Math.max(bottom, b[0] + b[1])
     chain.forEach((a, i) => {
       if (stack[i] && stack[i][0] === a) return
       stack.length = i
@@ -91,7 +102,7 @@ function makeLines(el, ws, tops, out, o) {
     stack.length = chain.length
     ;(chain.length ? stack[chain.length - 1][1] : line).append(n)
   }
-  el.append(...lines)
+  el.append(...kids)
   out.lines.push(...lines)
 }
 
@@ -101,10 +112,14 @@ const current = new WeakMap()
 export function split(target, type = 'chars,words', vars = {}) {
   const els = toArray(target), chars = type.includes('chars'), words = type.includes('words'), lines = type.includes('lines')
   const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, on = vars.on || {}, A = ['aria-label', 'aria-hidden']
-  for (const el of els) { const prev = current.get(el); prev && prev.revert() }
+  for (const el of els) { const prev = current.get(el); prev && prev() }
   const saved = els.map(el => [el, el.innerHTML, A.map(a => el.getAttribute(a))])
   let ret = null, timer = null, ro = null
-  const self = { chars: [], words: [], lines: [], masks: [], elements: els, revert: () => { stop(); undo(); for (const el of els) current.get(el) === self && current.delete(el) } }
+  const self = { chars: [], words: [], lines: [], masks: [], elements: els, revert: () => { stop(); live && undo(); live = false; for (const el of els) current.get(el) === take && current.delete(el) } }
+  // a newer split of the same element undoes this one but keeps its revert live: calling it later puts back this split's
+  // original, like the reference. After a revert, a second one leaves the element alone.
+  let live = false
+  const take = () => { stop(); undo() }
   // undo the pieces: what on.split returned, on.revert, then the element as it was
   const undo = () => {
     ret && ret.revert && ret.revert(); ret = null
@@ -113,9 +128,10 @@ export function split(target, type = 'chars,words', vars = {}) {
     for (const k of ['chars', 'words', 'lines', 'masks']) self[k].length = 0
   }
   const run = () => {
+    live = true
     // lines need words to measure: made anyway, and taken apart again if words were not asked for
     const per = els.map(el => {
-      current.set(el, self)
+      current.set(el, take)
       if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
       else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
       const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {} }
@@ -125,7 +141,8 @@ export function split(target, type = 'chars,words', vars = {}) {
     })
     if (lines) {
       // every read first (one layout for all the elements), then the writes
-      const tops = per.map(o => o.words.map(w => w.offsetTop))
+      // the height only when the top changes (about once a line): a word at the previous one's top is on its line
+      const tops = per.map(o => { let q; return o.words.map(w => { const t = w.offsetTop, b = [t, t === q ? null : w.offsetHeight]; q = t; return b }) })
       per.forEach((o, i) => {
         makeLines(els[i], o.words, tops[i], self, o)
         if (!words) for (const w of o.words) w.replaceWith(...w.childNodes)

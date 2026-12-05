@@ -32,12 +32,14 @@ if (lib === 'gsap') {
   const { split } = await import('/dist/split.mjs')
   make = () => split(ps, type, { mask })
 }
-const undo = () => ps.forEach((p, i) => { p.innerHTML = html[i]; p.removeAttribute('aria-label'); p.removeAttribute('class'); p.removeAttribute('style') })
+// the last split is reverted with the library's own revert (Splitting has none), then the original is put back: all outside the measure
+let last
+const undo = () => { last && last.revert && last.revert(); ps.forEach((p, i) => { p.innerHTML = html[i]; p.removeAttribute('aria-label'); p.removeAttribute('class'); p.removeAttribute('style') }) }
 // split + the layout it leaves pending, in ms
 window.__run = () => {
   undo(); document.body.offsetHeight
   const t = performance.now()
-  make()
+  last = make()
   document.body.offsetHeight
   return performance.now() - t
 }

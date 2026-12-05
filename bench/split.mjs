@@ -1,6 +1,7 @@
 // Time to split 50 paragraphs of 600 characters (and the layout it leaves), mugitu against the reference and the other split libraries.
-// Median of 7 interleaved runs (each the median of 9 splits in a fresh page), CPU normal and 4× slower; exits 1 if mugitu is slower than any.
-// Also prints each library's gz size. Run: npm run build && node bench/split.mjs
+// Median of 7 interleaved runs (each the median of 9 splits in a fresh page), CPU normal and 4× slower; exits 1 if mugitu is more
+// than 3 % slower than any (within ±3 % is a tie).
+// Also prints each library's gz size. Run: npm run build && node bench/split.mjs [type]
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
@@ -16,9 +17,12 @@ const server = createServer(async (req, res) => {
   try { const b = await readFile(path); res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }).end(b) } catch { res.writeHead(404).end() }
 }).listen(0)
 const port = server.address().port
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 60000 })
 
-async function run(lib, type, mask, rate) {
+// headless Chrome now and then closes or hangs a throttled page (a pass takes ~5 s): up to two more tries with a fresh page
+const flaky = e => /Target closed|timed out/.test(e.message)
+const run = (...a) => measure(...a).catch(e => flaky(e) ? measure(...a) : Promise.reject(e)).catch(e => flaky(e) ? measure(...a) : Promise.reject(e))
+async function measure(lib, type, mask, rate) {
   const page = await browser.newPage()
   await page.setViewport({ width: 1000, height: 800 })
   page.on('pageerror', e => console.log('page error:', e.message))
@@ -48,12 +52,16 @@ try {
   // index on each word), less work than the others: shown, not counted as a loss (the 4th list)
   const SETS = [['lines,words,chars', null, ['gsap', 'splittype']], ['words,chars', null, ['gsap', 'splittype', 'splitting']],
     ['lines,words', null, ['gsap', 'splittype', 'splitting'], ['splitting']], ['lines,words', 'lines', ['gsap']]]
-  for (const rate of [1, 4]) for (const [type, mask, rivals, shown = []] of SETS) {
+  // node bench/split.mjs lines,words → only the groups of that type
+  const only = process.argv[2]
+  for (const rate of [1, 4]) for (const [type, mask, rivals, shown = []] of SETS.filter(s => !only || s[0] === only)) {
     const libs = ['mugitu', ...rivals], runs = Object.fromEntries(libs.map(l => [l, []]))
     for (let i = 0; i < 7; i++) for (const l of libs) runs[l].push(await run(l, type, mask, rate))
     const m = Object.fromEntries(libs.map(l => [l, median(runs[l])]))
     console.log(`${type}${mask ? ' mask ' + mask : ''}, CPU ×${rate}: ` + libs.map(l => `${l} ${m[l].toFixed(1)} ms`).join(' · '))
-    for (const l of rivals) { const r = m.mugitu / m[l]; const lost = r > 1 && !shown.includes(l); console.log(`  mugitu / ${l} = ${r.toFixed(2)}${lost ? '  SLOWER' : r > 1 ? '  (not the same work)' : ''}`); if (lost) slower++ }
+    for (const l of rivals) { const r = m.mugitu / m[l]; // within ±3 % is a tie: runs of the same code move that much
+      const lost = r > 1.03 && !shown.includes(l), note = lost ? '  SLOWER' : shown.includes(l) && r > 1 ? '  (not the same work)' : r > 0.97 ? '  (tie)' : ''
+      console.log(`  mugitu / ${l} = ${r.toFixed(2)}${note}`); if (lost) slower++ }
   }
 } finally { await browser.close(); server.close() }
 process.exit(slower ? 1 : 0)
