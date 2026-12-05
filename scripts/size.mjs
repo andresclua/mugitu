@@ -19,6 +19,8 @@ const cases = [
   { name: '  pin (adds)', minus: 'core + scroll', of: 'core + scroll + pin', budget: 2 },
   { name: 'core + scroll + snap', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}snap.mjs'` },
   { name: '  snap (adds)', minus: 'core + scroll', of: 'core + scroll + snap', budget: 1.2 },
+  { name: 'core + split', code: `${CORE}; export { split } from '${root}split.mjs'` },
+  { name: '  split (adds)', minus: 'core', of: 'core + split', budget: 2 },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 

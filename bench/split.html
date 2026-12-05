@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>split bench</title>
+<style>
+  body { margin: 0 }
+  p { width: 400px; font: 16px/22px Arial; margin: 0 0 8px }
+</style>
+<body>
+<script type="module">
+// ?lib=mugitu|gsap|splittype|splitting&type=lines,words,chars&mask=lines: 50 paragraphs of 600 characters
+const q = new URLSearchParams(location.search), lib = q.get('lib'), type = q.get('type'), mask = q.get('mask') || undefined, flat = q.has('flat')
+const WORDS = 'la animación en la web tiene que ser ligera rápida y precisa para que cada página se sienta viva sin pagar de más'.split(' ')
+const text = i => { let s = '', k = i; while (s.length < 600) s += WORDS[k++ % WORDS.length] + (k % 9 ? ' ' : ', ') ; return s.trim() }
+const ps = []
+for (let i = 0; i < 50; i++) { const p = document.createElement('p'); p.textContent = text(i); document.body.append(p); ps.push(p) }
+const html = ps.map(p => p.innerHTML)
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+// each library's split of all paragraphs; undo puts the original back (outside the measure, the same for every library)
+let make
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/SplitText.min.js')
+  make = () => SplitText.create(ps, { type, mask })
+} else if (lib === 'splittype') {
+  const { default: SplitType } = await import('/node_modules/split-type/dist/index.js')
+  make = () => new SplitType(ps, { types: type })
+} else if (lib === 'splitting') {
+  await load('/node_modules/splitting/dist/splitting.min.js')
+  // no lines + chars in one go: the bench does not ask it for that
+  const by = type.includes('lines') ? 'lines' : 'chars'
+  make = () => Splitting({ target: ps, by, force: true })
+} else {
+  const { split } = await import('/dist/split.mjs')
+  // flat: lines with no line elements, only --line-index on each word (Splitting's way)
+  make = () => split(ps, type, flat ? { lineBoxes: false } : { mask })
+}
+// the last split is reverted with the library's own revert (Splitting has none), then the original is put back: all outside the measure
+let last
+const undo = () => { last && last.revert && last.revert(); ps.forEach((p, i) => { p.innerHTML = html[i]; p.removeAttribute('aria-label'); p.removeAttribute('class'); p.removeAttribute('style') }) }
+// split + the layout it leaves pending, in ms
+window.__run = () => {
+  undo(); document.body.offsetHeight
+  const t = performance.now()
+  last = make()
+  document.body.offsetHeight
+  return performance.now() - t
+}
+window.__ready = true
+</script>

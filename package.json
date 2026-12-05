@@ -32,6 +32,11 @@
       "import": "./dist/scroll.mjs",
       "require": "./dist/scroll.cjs"
     },
+    "./split": {
+      "types": "./types/split.d.ts",
+      "import": "./dist/split.mjs",
+      "require": "./dist/split.cjs"
+    },
     "./pin": {
       "types": "./types/pin.d.ts",
       "import": "./dist/pin.mjs",
@@ -68,6 +73,8 @@
     "esbuild": "^0.28.2",
     "gsap": "^3.15.1",
     "puppeteer-core": "^26.0.0",
+    "split-type": "^0.3.4",
+    "splitting": "^1.1.0",
     "typescript": "^5.9.3"
   }
 }
