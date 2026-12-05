@@ -318,3 +318,72 @@ test('alter.mapPoint: same as convertCoordinates', async stage => {
   const m = alter.mapPoint(a, b, { x: 5, y: 7 }), g = Flip.convertCoordinates(a, b, { x: 5, y: 7 })
   near(m.x, g.x, 'x'); near(m.y, g.y, 'y')
 })
+
+// fit on two copies: mugitu's .m and the reference's .r; returns both results and the boxes of the fitted element (or its child)
+const FIT = '<div class="a" style="width:50px;height:40px;margin:10px;background:red"></div>' +
+  '<div style="margin:60px;transform:rotate(var(--r,0deg))"><div class="b" style="width:120px;height:70px;margin-left:30px"></div></div>'
+async function sameFit(stage, { html = FIT, css = '', vars = {}, dest = root => root.querySelector('.b'), probe = '.a' }) {
+  const { Flip } = await loadRef()
+  stage.innerHTML = `<style>.m,.r{position:relative;width:400px;height:300px}${css}</style><div class="m">${html}</div><div class="r">${html}</div>`
+  const M = stage.querySelector('.m'), R = stage.querySelector('.r')
+  const { easing, ...rest } = vars, rv = easing ? { ...rest, ease: 'none' } : rest
+  const m = alter.fit(M.querySelector('.a'), dest(M), vars), r = Flip.fit(R.querySelector('.a'), dest(R), rv)
+  return { m, r, M, R, mb: () => box(M.querySelector(probe), M), rb: () => box(R.querySelector(probe), R) }
+}
+const sameVars = (m, r) => {
+  const g = { ...r }; if ('rotation' in g) { g.rotate = g.rotation; delete g.rotation }
+  eq(Object.keys(m).sort().join(), Object.keys(g).sort().join(), 'keys')
+  for (const k in g) near(m[k], g[k], k, k === 'x' || k === 'y' ? 0.1 : 0.01) // both round x and y to a tenth, from sums that differ in the 3rd decimal
+}
+
+test('alter.fit: covers the destination box', async stage => {
+  const { m, r, mb, rb } = await sameFit(stage, {})
+  eq(m, null); eq(r, null)
+  eq(JSON.stringify(mb()), JSON.stringify(rb()))
+})
+
+test('alter.fit: scale true', async stage => {
+  const { mb, rb } = await sameFit(stage, { vars: { scale: true } })
+  eq(JSON.stringify(mb()), JSON.stringify(rb()))
+})
+
+test('alter.fit: getVars returns the vars and leaves the element alone', async stage => {
+  for (const scale of [false, true]) {
+    const { m, r, M } = await sameFit(stage, { css: '.m,.r{--r:20deg}', vars: { getVars: true, scale } })
+    sameVars(m, r)
+    eq(M.querySelector('.a').getAttribute('style'), 'width:50px;height:40px;margin:10px;background:red')
+  }
+})
+
+test('alter.fit: with duration returns a tween that ends on the box', async stage => {
+  const { m, r, mb, rb } = await sameFit(stage, { vars: { duration: 1, easing: 'linear' } })
+  eq(m.duration, 1)
+  m.pause(); r.pause()
+  for (const p of [0.5, 1]) { m.progress = p; r.progress(p); eq(JSON.stringify(mb()), JSON.stringify(rb()), `at ${p}`) }
+})
+
+test('alter.fit: fitChild fits an SVG child using getBBox', async stage => {
+  const html = '<svg class="a" width="100" height="100" style="display:block;margin:10px"><rect class="c" x="20" y="10" width="30" height="20"/></svg>' +
+    '<div class="b" style="width:120px;height:60px;margin-left:150px"></div>'
+  stage.innerHTML = `<div class="m" style="position:relative">${html}</div><div class="r" style="position:relative">${html}</div>`
+  const { Flip } = await loadRef(), [Mm, Rr] = [stage.querySelector('.m'), stage.querySelector('.r')]
+  alter.fit(Mm.querySelector('.a'), Mm.querySelector('.b'), { fitChild: Mm.querySelector('.c') })
+  Flip.fit(Rr.querySelector('.a'), Rr.querySelector('.b'), { fitChild: Rr.querySelector('.c') })
+  eq(JSON.stringify(box(Mm.querySelector('.c'), Mm)), JSON.stringify(box(Rr.querySelector('.c'), Rr)))
+})
+
+test('alter.fit: destination inside a rotated parent', async stage => {
+  const { mb, rb } = await sameFit(stage, { css: '.m,.r{--r:20deg}' })
+  eq(JSON.stringify(mb()), JSON.stringify(rb()))
+  const s = await sameFit(stage, { css: '.m,.r{--r:20deg}', vars: { scale: true, absolute: true } })
+  eq(JSON.stringify(s.mb()), JSON.stringify(s.rb()), 'scale + absolute')
+})
+
+test('alter.fit: to a captured state', async stage => {
+  const { Flip } = await loadRef()
+  stage.innerHTML = `<div class="m" style="position:relative">${FIT}</div><div class="r" style="position:relative">${FIT}</div>`
+  const [M, R] = [stage.querySelector('.m'), stage.querySelector('.r')]
+  const sm = alter.capture(M.querySelector('.b')), sr = Flip.getState(R.querySelector('.b'))
+  M.querySelector('.b').style.marginLeft = R.querySelector('.b').style.marginLeft = '0px'
+  sameVars(alter.fit(M.querySelector('.a'), sm, { getVars: true }), Flip.fit(R.querySelector('.a'), sr, { getVars: true }))
+})

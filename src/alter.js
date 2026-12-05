@@ -3,6 +3,7 @@ import { globalMatrix, size, own, mapPoint } from './matrix.js'
 import { sequence } from './sequence.js'
 import { Animation } from './animation.js'
 import { lagFn } from './lag.js'
+import { tweenTo, set } from './tween.js'
 
 // every captured element gets an id, so two different elements that stand for the same thing pair up (data-alter-id="x")
 let uid = 0
@@ -205,5 +206,31 @@ alter.makeAbsolute = t => {
     s.element.style.transform = new DOMMatrix().translate(-ox, -oy).multiply(ns[i].inverse()).multiply(s.matrix).translate(ox, oy).toString()
   })
   return ss.map(s => s.element)
+}
+// el drawn over another element's box (or over the box a state saw): at once, as a tween (duration), or only the vars
+// (getVars). scale stretches it instead of resizing; fitChild fits that child's box instead of el's (an SVG child: its getBBox)
+alter.fit = (el, dest, vars = {}) => {
+  const { scale, fitChild, getVars, absolute, duration, easing = 'out1', ...rest } = vars
+  const D = dest instanceof State ? dest.elementStates[0] : record(toArray(dest)[0])
+  const s = record(el), sc = scale || fitChild
+  let x = 0, y = 0, w = s.width, h = s.height
+  if (fitChild) {
+    // the child's box in el's own box: the corners of its getBBox (or its border box), through child → el
+    const c = fitChild, L = globalMatrix(el).inverse().multiply(globalMatrix(c)), b = c.getBBox ? c.getBBox() : { x: 0, y: 0, width: size(c)[0], height: size(c)[1] }
+    const q = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([u, v]) => L.transformPoint({ x: u, y: v }))
+    x = Math.min(...q.map(p => p.x)); y = Math.min(...q.map(p => p.y)); w = Math.max(...q.map(p => p.x)) - x; h = Math.max(...q.map(p => p.y)) - y
+  }
+  absolute && !getVars && lift(s)
+  const cs = getComputedStyle(el), [cw, ch] = size(el, cs), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat)
+  const n = globalMatrix(el).multiply(own(el, cs).inverse())
+  const G = sc ? D.matrix.scale(D.width / w, D.height / h).translate(-x, -y) : D.matrix
+  const { scaleX, scaleY, ...p } = parts(n.inverse().multiply(G), sc ? { x: ox, y: oy } : { x: cw ? ox / cw * D.width : 0, y: ch ? oy / ch * D.height : 0 })
+  // x and y to a tenth of a pixel, like the reference
+  p.x = Math.round(p.x * 10) / 10; p.y = Math.round(p.y * 10) / 10
+  const v = sc ? { ...p, scaleX, scaleY } : { ...p, width: D.width, height: D.height }
+  if (getVars) return v
+  if (duration) return tweenTo(el, { ...v, duration, easing, ...rest })
+  set(el, v)
+  return null
 }
 State.prototype.makeAbsolute = function () { return alter.makeAbsolute(this) }
