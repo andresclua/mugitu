@@ -1,5 +1,7 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { tweenTo, set, read, scope, setter, engine } from '/src/index.js'
+import { tweenTo, set, read, scope, setter, follow, engine } from '/src/index.js'
+import { loadRef } from './ref.js'
+import { dom } from '/src/dom.js'
 
 const lin = { duration: 1, easing: 'linear' }
 const matrix = el => new DOMMatrix(getComputedStyle(el).transform)
@@ -131,4 +133,139 @@ test('an all-zero transform is written as translate(0px, 0px), like the referenc
   const el = html(stage, '<div></div>')
   set(el, { x: 0, rotate: 0 })
   eq(el.style.transform, 'translate(0px, 0px)')
+})
+
+test('transform is 3D while a tween runs and 2D at rest, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const tf = el => el.style.transform
+  const run = lib => {
+    const [a, b, c] = html(stage, '<i></i><i></i><i></i>').parentNode.children
+    const to = (el, v) => lib === 'ref' ? gsap.to(el, { ...v, duration: 1, ease: 'none', paused: true }) : tweenTo(el, { ...v, ...lin, paused: true })
+    lib === 'ref' ? gsap.set(c, { x: 5 }) : set(c, { x: 5 })
+    const t1 = to(a, { x: 100, rotate: 10 }), t2 = to(b, { rotate: 45 })
+    const at = (t, p) => lib === 'ref' ? t.progress(p) : (t.progress = p)
+    at(t1, 0.5); at(t2, 0.5)
+    const mid = [tf(a), tf(b)]
+    at(t1, 1); at(t2, 1)
+    return [...mid, tf(a), tf(b), tf(c)]
+  }
+  eq(JSON.stringify(run('mu')), JSON.stringify(run('ref')))
+})
+
+test('styles wait for the end of the frame: no write between two tweens’ first reads', stage => {
+  const [a, b] = html(stage, '<i></i><i></i>').parentNode.children
+  tweenTo(a, { opacity: 0.5, ...lin }); tweenTo(b, { opacity: 0.5, ...lin })
+  let seen
+  engine.add(() => { seen = a.style.opacity; return false }) // update phase: after the tweens, before the writes
+  engine.tick(0.5)
+  eq(seen, '')
+  eq(a.style.opacity, '0.75')
+})
+
+test('a transform goes back to 2D when its tween ends, even if the last frames did not change the value', stage => {
+  const [a, b] = html(stage, '<i></i><i></i>').parentNode.children
+  tweenTo(a, { x: 100, duration: 1, easing: 'out3' })
+  tweenTo(b, { x: 0, duration: 1 }) // a value that never changes
+  for (let i = 0; i < 70; i++) engine.tick(1 / 60)
+  eq(a.style.transform, 'translate(100px, 0px)')
+  eq(b.style.transform, 'translate(0px, 0px)')
+})
+
+test('follow writes 3D while it moves and 2D once it arrives, like the reference', stage => {
+  const el = html(stage, '<i></i>')
+  const go = follow(el, 'x')
+  go(100)
+  for (let i = 0; i < 6; i++) engine.tick(1 / 60)
+  ok(el.style.transform.startsWith('translate3d('), el.style.transform)
+  go(40) // mid-way: starts again from here
+  engine.tick(1 / 60)
+  ok(el.style.transform.startsWith('translate3d('), el.style.transform)
+  for (let i = 0; i < 30; i++) engine.tick(1 / 60)
+  eq(el.style.transform, 'translate(40px, 0px)')
+})
+
+test('setter decides its writer once, not on every call', stage => {
+  const el = html(stage, '<i></i>')
+  const real = dom.writer
+  let made = 0
+  dom.writer = (...a) => { made++; return real.apply(dom, a) }
+  try {
+    const sx = setter(el, 'x', 'px'), so = setter(el, 'opacity')
+    for (let i = 0; i < 100; i++) { sx(i); so(i / 100) }
+  } finally { dom.writer = real }
+  ok(made <= 2, `${made} writers made`)
+  engine.tick(1 / 60)
+  eq(el.style.transform, 'translate(99px, 0px)')
+  eq(el.style.opacity, '0.99')
+})
+
+test('a unitless value read with an exponent (1e-05) animates as a number, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const [a, b] = html(stage, '<i style="opacity:0.00001"></i><i style="opacity:0.00001"></i>').parentNode.children
+  eq(getComputedStyle(a).opacity, '1e-05')
+  tweenTo(a, { opacity: 1, ...lin })
+  const g = gsap.to(b, { opacity: 1, duration: 1, ease: 'none', paused: true })
+  for (let f = 1; f <= 60; f++) {
+    engine.tick(1 / 60); g.progress(f / 60)
+    ok(Math.abs(a.style.opacity - b.style.opacity) < 1e-4, `frame ${f}: ${a.style.opacity} vs ${b.style.opacity}`)
+  }
+})
+
+// one property, the same tween in both libraries, frame by frame: the inline style must match
+async function sameStyle(stage, markup, vars, frames, prop) {
+  const { gsap } = await loadRef()
+  const [a, b] = html(stage, markup + markup).parentNode.children
+  tweenTo(a, { ...vars, ...lin })
+  const g = gsap.to(b, { ...vars, duration: 1, ease: 'none', paused: true })
+  let t = 0
+  for (const f of frames) {
+    engine.tick(f - t); t = f; g.progress(Math.min(f, 1))
+    eq(a.style[prop], b.style[prop], `${prop} at ${f}`)
+  }
+}
+
+test('zIndex steps through whole numbers from auto or a number, like the reference', async stage => {
+  await sameStyle(stage, '<i style="position:relative"></i>', { zIndex: 5 }, [0.3, 0.6, 1.01], 'zIndex')
+  await sameStyle(stage, '<i style="position:relative;z-index:1"></i>', { zIndex: 5 }, [0.3, 0.6, 1.01], 'zIndex')
+})
+
+test('transformOrigin is set at the start, not animated, like the reference', async stage => {
+  const box = '<div style="width:100px;height:50px"></div>'
+  await sameStyle(stage, box, { transformOrigin: '0% 0%' }, [0.25, 0.5, 1.01], 'transformOrigin')
+  await sameStyle(stage, box, { transformOrigin: '10px 20px' }, [0.25, 0.5, 1.01], 'transformOrigin')
+})
+
+test('clearProps in kebab-case clears, and clearProps autoAlpha leaves opacity, like the reference', async stage => {
+  await sameStyle(stage, '<i style="color:red"></i>', { backgroundColor: 'rgb(255,0,0)', clearProps: 'background-color' }, [0.5, 1.01], 'backgroundColor')
+  await sameStyle(stage, '<i style="opacity:.5"></i>', { autoAlpha: 0, clearProps: 'autoAlpha' }, [0.5, 1.01], 'opacity')
+})
+
+// Tailwind v4 and modern CSS use the translate / rotate / scale properties: the reference folds them into its transform
+test('CSS translate, rotate and scale properties fold into the transform, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const rect = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => Math.round(n * 10) / 10).join(' ') }
+  for (const css of ['translate:10px 20px', 'translate:-50% 0', 'scale:2 3', 'rotate:30deg', 'scale:1.5;translate:10px 0;rotate:5deg']) {
+    stage.innerHTML = `<style>.p{${css};position:absolute;left:0;top:0;width:100px;height:40px}</style><div class="p"></div><div class="p"></div>`
+    const [, a, b] = stage.children
+    const before = rect(a)
+    tweenTo(a, { x: 100, ...lin })
+    const g = gsap.to(b, { x: 100, duration: 1, ease: 'none', paused: true })
+    engine.tick(0.5); g.progress(0.5)
+    eq(rect(a), rect(b), `${css} mid-way`)
+    engine.tick(0.51); g.progress(1)
+    eq(rect(a), rect(b), `${css} at the end`)
+    eq(a.style.translate + a.style.rotate + a.style.scale, 'nonenonenone', css)
+  }
+})
+
+test('a tween reverted gives back the CSS translate, rotate and scale it folded', stage => {
+  stage.innerHTML = '<style>.p{scale:1.5;translate:10px 0;rotate:5deg;width:100px;height:40px}</style><div class="p"></div>'
+  const el = stage.children[1], before = el.getBoundingClientRect().toJSON()
+  const tw = tweenTo(el, { x: 100, ...lin })
+  engine.tick(0.5)
+  tw.revert()
+  engine.tick(1 / 60)
+  const after = el.getBoundingClientRect().toJSON()
+  for (const k of ['left', 'top', 'width', 'height']) near(after[k], before[k])
+  eq(el.getAttribute('style'), null)
 })

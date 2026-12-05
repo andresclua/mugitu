@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { tweenTo, kill, isAnimating, wait, read, setter, follow, engine } from '../src/index.js'
+import { REG } from '../src/tween.js'
 import { fresh, run, near as n } from './helpers.js'
 
 const near = (a, b, e) => n(assert, a, b, e)
@@ -39,16 +40,25 @@ test('read and setter write without tweens', () => {
   assert.equal(o.x, 5); assert.ok(!isAnimating(o))
 })
 
-test('follow uses one engine job and arrives', () => {
+test('follow reuses one tween while it runs and arrives', () => {
   const o = { x: 0 }
   const go = follow(o, 'x', { duration: 0.3 })
-  let jobs = 0
-  const realAdd = engine.add
-  engine.add = (...a) => { jobs++; return realAdd.apply(engine, a) }
-  try { for (let i = 0; i < 10; i++) go(100) } finally { engine.add = realAdd }
-  assert.equal(jobs, 1)
+  for (let i = 0; i < 10; i++) { go(100); run(0.05) }
+  assert.equal(REG.get(o).length, 1) // ten calls, one tween
   run(2); assert.equal(o.x, 100)
-  engine.add = (...a) => { jobs++; return realAdd.apply(engine, a) }
-  try { go(50) } finally { engine.add = realAdd }
-  assert.equal(jobs, 2) // the old job was removed once it arrived
+  assert.equal(isAnimating(o), false)
+  go(50); run(2); assert.equal(o.x, 50) // a new one after arriving
+})
+
+test('one, two, one, no tweens on a target: isAnimating and kill follow', () => {
+  const o = { x: 0, y: 0 }
+  const a = tweenTo(o, { x: 1, duration: 1 })
+  assert.ok(isAnimating(o))
+  tweenTo(o, { y: 1, duration: 1 })
+  kill(o)
+  assert.ok(!isAnimating(o))
+  const c = tweenTo(o, { x: 2, duration: 0.5 })
+  assert.ok(isAnimating(o) && a.paused)
+  engine.tick(0.6)
+  assert.ok(!isAnimating(o) && c.progress === 1)
 })

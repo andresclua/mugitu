@@ -1,6 +1,6 @@
 import { test, ok, eq, near, html } from './assert.js'
 import { loadRef, frame } from './ref.js'
-import { engine, sequence } from '/src/index.js'
+import { engine, sequence, scope } from '/src/index.js'
 import { scrollZone } from '/src/scroll.js'
 import '/src/snap.js'
 
@@ -57,5 +57,18 @@ test('snap: waits for the delay, takes the max duration at rest, and stays off o
   scrollTo(0, 600); await frame(); ticks(1)
   for (let i = 0; i < 60; i++) { ticks(1); await frame() }
   eq(scrollY, 600)
+  z.kill()
+})
+
+test('snap: a wait killed from outside (a scope reverted while it ran) is armed again on the next move', async stage => {
+  html(stage, PAGE); scrollTo(0, 1100); await frame(); ticks(1)
+  const z = scrollZone({ el: '.a', from: 'top top', to: '+=1000', snap: { to: 0.5, delay: 0.1, duration: 0.2 } })
+  scrollTo(0, 1300); await frame()
+  const s = scope()
+  s.add(() => ticks(1)) // the frame that reads the move runs inside the scope: the snap's wait is collected there
+  s.revert()
+  scrollTo(0, 1320); await frame(); ticks(1)
+  for (let i = 0; i < 40; i++) { ticks(1); await frame() }
+  eq(scrollY, 1500)
   z.kill()
 })

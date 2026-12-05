@@ -96,9 +96,11 @@ test('pin: inPin measures a zone inside the pin as if it were in place', async s
 })
 test('pin: revert in the middle leaves the page as it was', async stage => {
   html(stage, PAGE); scrollTo(0, 0); await frame(); engine.tick(1 / 60)
-  const before = stage.innerHTML
+  // the same nodes and the same inline style (the attribute text may be written again, normalized)
+  const snap = () => [...stage.querySelectorAll('*')].map(e => e.tagName + '.' + e.className + '{' + e.style.cssText + '}').join(' ')
+  const before = snap()
   const z = scrollZone({ el: '.p', pin: true, to: '+=1000' })
   scrollTo(0, 1500); await frame(); engine.tick(1 / 60)
   z.revert()
-  eq(stage.innerHTML, before)
+  eq(snap(), before)
 })

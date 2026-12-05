@@ -1,5 +1,5 @@
 // CPU time to advance N plain objects × 3 props for 600 frames, both engines in manual mode.
-// Median of 5 runs per library and N. Run: node bench/node.mjs   (each run in a fresh process)
+// Median of 7 runs per library and N. Run: node bench/node.mjs   (each run in a fresh process)
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -32,10 +32,10 @@ if (lib) {
   let slower = 0
   for (const N of [1000, 10000, 50000]) {
     const r = { mugitu: [], gsap: [] }
-    for (let i = 0; i < 5; i++) for (const l of ['mugitu', 'gsap']) r[l].push(+execFileSync(process.execPath, [me, l, N]))
+    for (let i = 0; i < 7; i++) for (const l of ['mugitu', 'gsap']) r[l].push(+execFileSync(process.execPath, [me, l, N]))
     const a = median(r.mugitu), b = median(r.gsap), ratio = a / b
-    if (ratio > 1.05) slower++
-    console.log(`${String(N).padEnd(8)} ${a.toFixed(1).padStart(9)}   ${b.toFixed(1).padStart(12)}   ${ratio.toFixed(2)}${ratio > 1.05 ? '  SLOWER' : ''}`)
+    if (ratio > 1.0) slower++
+    console.log(`${String(N).padEnd(8)} ${a.toFixed(1).padStart(9)}   ${b.toFixed(1).padStart(12)}   ${ratio.toFixed(2)}${ratio > 1.0 ? "  SLOWER" : ""}`)
   }
   process.exit(slower ? 1 : 0)
 }

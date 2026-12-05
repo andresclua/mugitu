@@ -2,7 +2,7 @@ import { Animation } from './animation.js'
 import { engine } from './engine.js'
 import { toArray } from './targets.js'
 import { adapterFor } from './adapters.js'
-import { REG } from './tween.js'
+import { REG, createTween } from './tween.js'
 
 const tweensOf = t => (REG.get(t) || []).slice()
 
@@ -30,30 +30,20 @@ export function read(target, prop, unit) {
 
 export function setter(target, prop, unit) {
   const els = toArray(target), ads = els.map(adapterFor)
+  // each element's writer decided once (like a track's), not on every call
+  const ws = els.map((t, i) => ads[i].writer ? ads[i].writer(t, prop) : null)
   return v => {
     const val = unit && typeof v === 'number' ? v + unit : v
-    for (let i = 0; i < els.length; i++) ads[i].set(els[i], prop, val)
+    for (let i = 0; i < els.length; i++) ws[i] ? ws[i](val) : ads[i].set(els[i], prop, val)
   }
 }
 
-// smooth follower: one engine job per call, removed when it arrives
-export function follow(target, prop, { duration = 0.3 } = {}) {
-  const els = toArray(target), ads = els.map(adapterFor)
-  const cur = els.map((t, i) => parseFloat(ads[i].get(t, prop)) || 0), goal = cur.slice()
-  let off = null
-  const step = dt => {
-    const a = 1 - Math.exp(-dt * 4.6 / duration)
-    let moving = false
-    for (let i = 0; i < els.length; i++) {
-      cur[i] += (goal[i] - cur[i]) * a
-      if (Math.abs(goal[i] - cur[i]) < 0.01) cur[i] = goal[i]
-      else moving = true
-      ads[i].set(els[i], prop, cur[i])
-    }
-    if (!moving) { off = null; return false }
-  }
+// smooth follower, like the reference's quickTo: each call starts again from the current value with the whole duration.
+// One tween, reused while it runs (invalidate + restart); a new one once it ended or was killed.
+export function follow(target, prop, { duration = 0.3, easing = 'out1' } = {}) {
+  let tw
   return v => {
-    goal.fill(v)
-    if (!off) off = engine.add(step)
+    if (tw && tw.isActive()) { tw._props[prop] = v; tw.invalidate().restart() }
+    else tw = createTween(target, { [prop]: v, duration, easing })
   }
 }

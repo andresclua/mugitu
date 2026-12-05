@@ -254,10 +254,9 @@ export class Zone {
     // only the last moment's action applies, like a jump straight to where the scroll is
     const last = ms[ms.length - 1], act = on[last]
     if (a && typeof act === 'string' && ACTIONS[act]) ACTIONS[act](a)
-    if (last === 'leave') {
-      if (a && vars.fastEnd && Math.abs(this.velocity) > 2500) { a.pause(); a.seek(a.reversed ? 0 : a.totalDuration) }
-      if (vars.once) this.kill()
-    }
+    // leave or leaveBack: a fast jump out either way finishes the animation, like the reference
+    if (a && vars.fastEnd && last[0] === 'l' && Math.abs(this.velocity) > 2500) { a.pause(); a.seek(a.reversed ? 0 : a.totalDuration) }
+    if (last === 'leave' && vars.once) this.kill()
   }
 
   // attached: the animation's progress follows the zone's, at once or catching up in `friction` seconds

@@ -132,7 +132,7 @@ export function isAnimating(targets: Targets): boolean
 export function wait(seconds: number, fn?: () => void): Animation
 export function read(target: Target, prop: string, unit?: string): any
 export function setter(target: Targets, prop: string, unit?: string): (value: Value) => void
-export function follow(target: Targets, prop: string, options?: { duration?: number }): (value: number) => void
+export function follow(target: Targets, prop: string, options?: { duration?: number, easing?: Easing }): (value: number) => void
 
 export interface Scope {
   revert(): void

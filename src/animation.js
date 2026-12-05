@@ -40,21 +40,18 @@ export class Animation {
     this._fT = null // fast path: targets, keys and [from, to] pairs in one flat array
     this._fK = null
     this._fAB = null
-    this._slow = null
+    this._fOne = false // fast path: one target
     this._ease = null
     this._each = null
-    this._segEase = false
     this._parent = null
-    this.vars = vars
-    this._start = 0
     this._cleanups = null
-    this._listed = false
     this._done = false
-    this._killed = false
     this._promise = null
     this._resolve = null
     this._dropped = null
-    this._snaps = null
+    this.vars = vars
+    this._start = 0
+    this._listed = false
     track(this)
   }
 
@@ -99,7 +96,7 @@ export class Animation {
     if (this._paused) return
     const dir = this._reversed ? -1 : 1
     this._clock += dt * this._ts * dir
-    const total = this.totalDuration
+    const total = this._repeat ? this.totalDuration : this._dur
     let t = this._clock - this._delay
     // float sums of dt land a hair short of the ends
     if (total) {
@@ -107,7 +104,7 @@ export class Animation {
       if (total - t < 1e-8) t = total
       else if (t < 1e-8) t = 0
     } else if (Math.abs(t) < 1e-8) t = 0 // zero length: negative means still in its delay
-    const stop = total ? this._limit(this._tTime, t) : null
+    const stop = total && this._limit ? this._limit(this._tTime, t) : null // only sequences have pauses
     if (stop != null) { t = stop; this._clock = this._delay + t; this._paused = true; this._root = false }
     this._setTotal(t, false)
     if (dir > 0 ? t >= total : t <= 0 && this._clock - this._delay < 1e-8) this._root = false
@@ -115,7 +112,7 @@ export class Animation {
 
   // move to total time t, render, fire callbacks
   _setTotal(t, force) {
-    const total = this.totalDuration
+    const total = this._repeat ? this.totalDuration : this._dur
     if (!total) return this._setZero(t >= 0 ? 1 : 0, force)
     t = Math.min(Math.max(t, 0), total)
     const prev = this._tTime
@@ -155,12 +152,10 @@ export class Animation {
 
   _complete() {
     call(this, 'onComplete')
-    this._resolve && this._resolve()
     this._done = true
+    this._resolve && this._resolve()
   }
 
-  // subclasses: a time to stop at between two times (sequence pauses), or null
-  _limit() { return null }
 
   // subclasses: draw the state for local time (inside the iteration) / total time
   _render() {}
@@ -188,7 +183,6 @@ export class Animation {
   kill() {
     this._root = false
     this._paused = true
-    this._killed = true
     const c = this._cleanups
     this._cleanups = null
     if (c) for (const f of c) f()

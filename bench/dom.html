@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>dom tween bench</title>
+<style>
+  body { margin: 0; overflow: hidden }
+  i { position: absolute; width: 6px; height: 6px; background: #c33 }
+</style>
+<body>
+<script type="module">
+// ?lib=mugitu|gsap&n=1000: n divs, each with its own tween of x, rotate and opacity (10 s, so all 300 measured frames animate)
+const q = new URLSearchParams(location.search), lib = q.get('lib'), n = +q.get('n')
+const els = []
+for (let i = 0; i < n; i++) {
+  const e = document.createElement('i')
+  e.style.left = (i * 7) % 990 + 'px'; e.style.top = Math.floor(i * 7 / 990) * 7 + 'px'
+  document.body.append(e); els.push(e)
+}
+// the library loads before the measure; creating the tweens and their first frames are measured
+let make
+if (lib === 'gsap') {
+  await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: '/node_modules/gsap/dist/gsap.min.js', onload: ok, onerror: no })))
+  make = e => gsap.to(e, { x: 200, rotate: 180, opacity: 0.2, duration: 10, ease: 'power2.out' })
+} else {
+  const { tweenTo } = await import('/dist/index.mjs')
+  make = e => tweenTo(e, { x: 200, rotate: 180, opacity: 0.2, duration: 10, easing: 'out2' })
+}
+window.__start = () => { for (const e of els) make(e) }
+window.__ready = true
+</script>

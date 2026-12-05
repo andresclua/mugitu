@@ -1,7 +1,7 @@
 import { Animation } from './animation.js'
 import { getEasing } from './easing.js'
 import { lagFn } from './lag.js'
-import { parse, mix, relative } from './parse.js'
+import { parse, mix, relative, r4 } from './parse.js'
 import { toArray } from './targets.js'
 import { adapterFor, objectAdapter } from './adapters.js'
 import { optionHandler, propHandler, requireModule } from './plugins.js'
@@ -19,7 +19,6 @@ export const REG = new WeakMap()
 const reg = (t, tw) => { if (t && typeof t === 'object') { const a = REG.get(t); a ? a.push(tw) : REG.set(t, [tw]) } }
 const unreg = (t, tw) => { const a = t && typeof t === 'object' && REG.get(t), i = a ? a.indexOf(tw) : -1; if (i >= 0) a.splice(i, 1) }
 
-const r4 = x => Math.round(x * 1e4) / 1e4
 const pct = k => parseFloat(k) / 100
 
 function rounder(round, k) {
@@ -49,7 +48,6 @@ export class Tween extends Animation {
     this._tracks = null
     this._offsets = null
     this._each = null
-    this._segEase = !!o.easingEach
     const d = o.duration
     if (o.lag) {
       const f = lagFn(o.lag), n = this._targets
@@ -63,7 +61,7 @@ export class Tween extends Animation {
 
   _init() {
     const targets = this._targets, kf = this.vars.keyframes, mod = this.vars.modify || {}
-    const tracks = this._tracks = []
+    const tracks = this._tracks = [] // all of them until _split keeps only the slow ones
     targets.forEach((t, i) => {
       const ad = adapterFor(t)
       const add = (k, points) => {
@@ -81,10 +79,10 @@ export class Tween extends Animation {
         const kfs = vals.map((x, j) => [x[0], parsed[j]])
         // fast path: two plain numbers written straight onto an object
         // fast path (kf null): two plain numbers, no per-step easing
-        const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._segEase
+        const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._easeEach
         tracks.push({ render: null, snap: ad.snapshot ? ad.snapshot(t, k) : null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
           mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
-          t, k, last: undefined, ad, i, orig: start })
+          t, k, last: undefined, mid: false, ad, i, orig: start, w: ad.writer ? ad.writer(t, k) : null })
       }
       for (const k in this._props) {
         const h = propHandler(k)
@@ -110,31 +108,40 @@ export class Tween extends Animation {
     this._split()
   }
 
-  // plain number → number writes on objects go to packed arrays; everything else stays a track object
+  // plain number → number writes on objects keep no object of their own: [from, to, original] in one flat array,
+  // one target (the usual case) kept as itself, the key list shared; everything else stays a track object
   _split() {
     const fast = [], slow = []
     for (const tr of this._tracks)
       (this._each == null && tr.direct && !tr.kf && !tr.mod && !tr.rnd && !tr.render ? fast : slow).push(tr)
-    this._fT = fast.map(tr => tr.t)
+    this._tracks = slow
+    const one = this._fOne = fast.every(tr => tr.t === fast[0].t)
+    this._fT = one ? fast[0] && fast[0].t : fast.map(tr => tr.t)
     this._fK = fast.map(tr => tr.k)
-    const ab = this._fAB = []
-    for (const tr of fast) ab.push(tr.a, tr.b)
-    this._slow = slow
+    this._fAB = fast.flatMap(tr => [tr.a, tr.b, tr.orig])
+  }
+
+  // every track, the fast ones rebuilt as plain track objects (overwrite and revert only: rare)
+  _all() {
+    const ab = this._fAB
+    return this._tracks.concat(this._fK.map((k, n) =>
+      ({ t: this._fOne ? this._fT : this._fT[n], k, a: ab[3 * n], b: ab[3 * n + 1], orig: ab[3 * n + 2], ad: objectAdapter, direct: 1 })))
   }
 
   _overwrite() {
     for (const t of this._targets) {
+      // still all tracks here (_split comes after)
       const keys = new Set(this._tracks.filter(x => x.t === t).map(x => x.k))
       for (const other of (REG.get(t) || []).slice()) {
         if (other === this || other._parent || !other._root || !other._tracks) continue
-        const gone = other._tracks.filter(x => x.t === t && keys.has(x.k))
+        const all = other._all(), gone = all.filter(x => x.t === t && keys.has(x.k))
         if (gone.length) {
           // kept only so revert() can still put back what that tween started from
           other._dropped = (other._dropped || []).concat(gone)
-          other._tracks = other._tracks.filter(x => !gone.includes(x))
+          other._tracks = all.filter(x => !gone.includes(x))
           other._split()
           other.vars.onInterrupt && other.vars.onInterrupt(other)
-          if (!other._tracks.length) other.kill()
+          if (!other._tracks.length && !other._fK.length) other.kill()
         }
       }
     }
@@ -142,17 +149,17 @@ export class Tween extends Animation {
 
   _render(local) {
     if (!this._tracks) this._init()
-    const each = this._each, tracks = this._slow, ease = this._ease, segEase = this._segEase
+    const each = this._each, tracks = this._tracks, ease = this._ease, segEase = this._easeEach
     // without lag every track shares one progress: ease it once
     const p0 = this._dur ? local / this._dur : local, e0 = each == null ? ease(p0) : 0
-    const fT = this._fT, fK = this._fK, ab = this._fAB
-    for (let n = 0, m = 0; n < fK.length; n++, m += 2) fT[n][fK[n]] = Math.round((ab[m] + (ab[m + 1] - ab[m]) * e0) * 1e4) / 1e4
+    const fT = this._fT, fK = this._fK, ab = this._fAB, one = this._fOne
+    for (let n = 0, m = 0; n < fK.length; n++, m += 3) (one ? fT : fT[n])[fK[n]] = Math.round((ab[m] + (ab[m + 1] - ab[m]) * e0) * 1e4) / 1e4
     for (let n = 0; n < tracks.length; n++) {
       const tr = tracks[n]
       let p = p0, e = e0
       if (each != null) { p = each ? Math.min(Math.max((local - this._offsets[tr.i]) / each, 0), 1) : 1; e = ease(p) }
       if (tr.render) { tr.render(e, p); continue }
-      let v
+      let v, mid
       if (!tr.kf) v = Math.round((tr.a + (tr.b - tr.a) * e) * 1e4) / 1e4
       else {
         const kf = tr.kf
@@ -160,12 +167,13 @@ export class Tween extends Animation {
         while (j < kf.length - 1 && e > kf[j][0]) j++
         const a0 = kf[j - 1][0], b0 = kf[j][0]
         const seg = b0 > a0 ? (e - a0) / (b0 - a0) : 1
-        v = mix(kf[j - 1][1], kf[j][1], segEase ? this._easeEach(seg) : seg)
+        v = mix(kf[j - 1][1], kf[j][1], segEase ? segEase(seg) : seg)
       }
       if (tr.mod) v = tr.mod(v, tr.t)
       if (tr.rnd) v = tr.rnd(v)
       if (tr.direct) tr.t[tr.k] = v
-      else if (v !== tr.last) { tr.last = v; tr.ad.set(tr.t, tr.k, v) }
+      // p % 1 > 0: mid-way (p is 0…1), where a transform goes 3D; reaching an end writes again even with the same value
+      else if ((mid = p % 1 > 0) !== tr.mid || v !== tr.last) { tr.last = v; tr.mid = mid; tr.w ? tr.w(v, mid) : tr.ad.set(tr.t, tr.k, v) }
     }
   }
 
@@ -182,7 +190,7 @@ export class Tween extends Animation {
   }
 
   revert() {
-    const all = (this._tracks || []).concat(this._dropped || [])
+    const all = (this._tracks ? this._all() : []).concat(this._dropped || [])
     // newest first, so the oldest snapshot of a property is the one that sticks
     for (let i = all.length; i--;) {
       const tr = all[i]
