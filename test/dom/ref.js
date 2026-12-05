@@ -6,8 +6,9 @@ export const loadRef = () => ready ||= (async () => {
   await load('/node_modules/gsap/dist/ScrollTrigger.min.js')
   await load('/node_modules/gsap/dist/ScrollToPlugin.min.js')
   await load('/node_modules/gsap/dist/SplitText.min.js')
-  gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText)
-  return { gsap, ScrollTrigger, SplitText }
+  await load('/node_modules/gsap/dist/Flip.min.js')
+  gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText, Flip)
+  return { gsap, ScrollTrigger, SplitText, Flip }
 })()
 // one frame of the browser, so scroll events and observers fire
 export const frame = () => new Promise(r => requestAnimationFrame(() => r()))

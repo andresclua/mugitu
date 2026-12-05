@@ -37,6 +37,11 @@
       "import": "./dist/split.mjs",
       "require": "./dist/split.cjs"
     },
+    "./alter": {
+      "types": "./types/alter.d.ts",
+      "import": "./dist/alter.mjs",
+      "require": "./dist/alter.cjs"
+    },
     "./pin": {
       "types": "./types/pin.d.ts",
       "import": "./dist/pin.mjs",
