@@ -54,3 +54,10 @@ scrollZone.refresh(); const off: () => void = scrollZone.onRefresh(() => {}); of
 scrollTo('#precios', { offset: { y: 80 }, duration: 1, stopOnUser: true, on: { stopped: () => {} } })
 scrollTo('max', { axis: 'x' })
 sequence({ scroll: { el: '.s', attached: true, snap: 1 / 4 } })
+
+import { split } from 'mugitu/split'
+const sp = split('.title', 'lines,words', { mask: 'lines', autoSplit: true, classes: { line: 'l l-++' }, aria: 'auto',
+  on: { split: self => tweenFrom(self.lines, { y: 20 }), revert: () => {} } })
+sp.chars.forEach(c => c.textContent); sp.revert()
+// @ts-expect-error mask takes lines, words or chars
+split('.t', 'chars', { mask: 'letters' })

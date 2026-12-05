@@ -32,6 +32,11 @@
       "import": "./dist/scroll.mjs",
       "require": "./dist/scroll.cjs"
     },
+    "./split": {
+      "types": "./types/split.d.ts",
+      "import": "./dist/split.mjs",
+      "require": "./dist/split.cjs"
+    },
     "./pin": {
       "types": "./types/pin.d.ts",
       "import": "./dist/pin.mjs",
