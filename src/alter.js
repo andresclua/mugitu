@@ -27,7 +27,7 @@ function record(el, props, cache) {
 class State {
   constructor(targets, vars = {}) {
     this.props = vars.props; this.simple = vars.simple
-    this.elementStates = []; this.idLookup = {}
+    this.clear()
     this._read(toArray(targets))
   }
   get elements() { return this.elementStates.map(s => s.element) }
@@ -35,18 +35,21 @@ class State {
     const cache = new Map()
     for (const el of els) this._put(record(el, this.props, cache))
   }
+  // one state per element; per id the visible one (two elements can share an id: data-alter-id="x"), the other in alt
   _put(s) {
+    const i = this._at.get(s.element)
+    if (i == null) { this._at.set(s.element, this.elementStates.length); this.elementStates.push(s) } else this.elementStates[i] = s
     const old = this.idLookup[s.id]
-    if (old) this.elementStates[this.elementStates.indexOf(old)] = s
-    else this.elementStates.push(s)
-    this.idLookup[s.id] = s
+    if (!old || old.element === s.element || s.isVisible || !old.isVisible) { if (old && old.element !== s.element) this.alt[s.id] = old; this.idLookup[s.id] = s }
+    else this.alt[s.id] = s
   }
+  _of(el) { const i = this._at.get(el); return i == null ? null : this.elementStates[i] }
   // merge another capture in: its elements replace the ones with the same id
   add(state) { for (const s of state.elementStates) this._put(s); return this }
   // read the same elements again
   update() { const els = this.elements; this.clear(); this._read(els); return this }
-  clear() { this.elementStates = []; this.idLookup = {}; return this }
-  getProperty(el, p) { const s = this.idLookup[el.getAttribute('data-alter-id')]; return s && s.props[p] }
+  clear() { this.elementStates = []; this.idLookup = {}; this.alt = {}; this._at = new Map(); return this }
+  getProperty(el, p) { const s = this._of(el); return s && s.props[p] }
   // this state against a later one: in both and visible in both (moved or not), only in the later (enter), only in this (leave)
   compare(later) {
     const out = { changed: [], unchanged: [], enter: [], leave: [] }
@@ -75,8 +78,8 @@ function parts(m, o) {
 // zero-length last child: crossing it forward (playing or seeking, like the reference) puts every style back; going back,
 // the tweens write their values again
 class End extends Animation {
-  constructor(fn) { super({}); this._fn = fn }
-  _render(s, _t, _f, prev) { if (s === 1 && prev !== 1) this._fn() }
+  constructor(fn, back) { super({}); this._fn = fn; this._back = back }
+  _render(s, _t, _f, prev) { if (s === 1 && prev !== 1) this._fn(); else if (s !== 1 && prev === 1) this._back() }
 }
 
 // the tweens' snapshots back, without killing them (the sequence can still be scrubbed)
@@ -87,47 +90,90 @@ const running = new WeakMap()
 
 // animate from a captured state to how things are now
 function from(state, vars = {}) {
-  const { duration = 0.5, easing = 'out1', lag, props = state.props, onComplete, ...seqVars } = vars
+  const { duration = 0.5, easing = 'out1', lag, props = state.props, onComplete, targets, scale, absolute, absoluteOnLeave, nested,
+    prune, fade, spin, zIndex, toggleClass, on = {}, simple, ...seqVars } = vars
   let els = state.elements
-  if (vars.targets) { const t = toArray(vars.targets); els = els.filter(e => t.includes(e)) }
+  if (targets) { const t = toArray(targets); els = els.filter(e => t.includes(e)) }
   // a running alter of these elements is undone first (the capture already holds where they were)
   for (const el of els) { const r = running.get(el); r && r.kill() }
-  // every read, then every write
   const now = new State(els, { props }), at = lagFn(lag || 0)
-  const plans = now.elementStates.map((b, i) => {
-    const a = state.idLookup[b.id]
-    if (!a || !a.isVisible || !b.isVisible) return null
-    const el = b.element, cs = getComputedStyle(el), o0 = own(el, cs)
-    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat)
-    const fx = b.width ? ox / b.width : 0.5, fy = b.height ? oy / b.height : 0.5
-    // where the element's box would be with no transform of its own
-    const N = b.matrix.multiply(o0.inverse())
-    let M = N.inverse().multiply(a.matrix)
+  // fade: an element that hides while another with its id shows (they stand for the same thing) fades out as that one fades in
+  const pairs = b => now.elementStates.some(x => x !== b && x.id === b.id && x.isVisible)
+  // who moves, who enters, who leaves (leave like the reference: the removed ones last to first, then the hidden ones)
+  const moving = [], enter = [], gone = [], hid = []
+  for (const b of now.elementStates) {
+    const a = state.idLookup[b.id] && state.idLookup[b.id].isVisible ? state.idLookup[b.id] : state._of(b.element)
+    if (a && a.isVisible && b.isVisible) { if (!(prune && same(a, b) && !a.element.contains(b.element.parentNode) && a.element === b.element)) moving.push([a, b]) }
+    else if (b.isVisible) enter.push(b)
+    else if (a && a.isVisible && a.element === b.element && !(fade && pairs(b))) (b.element.isConnected ? hid : gone).push(a)
+  }
+  const leave = gone.reverse().concat(hid)
+  // absolute: every target out of the flow while it runs; absoluteOnLeave: only the leaving ones, back where they were
+  const lifted = absolute ? [...moving.map(p => p[1]), ...enter, ...hid] : absoluteOnLeave ? hid : []
+  // their inline style as it is now comes back at the end (what on.enter/on.leave animate too, like the reference)
+  const kept = new Map()
+  for (const s of [...lifted, ...enter, ...leave]) kept.has(s.element) || kept.set(s.element, s.element.getAttribute('style'))
+  for (const s of lifted) {
+    Object.assign(s.element.style, { display: s.display === 'none' ? 'block' : s.display, position: 'absolute', top: '0px', left: '0px', boxSizing: 'border-box',
+      width: s.width + 'px', height: s.height + 'px', gridArea: '1 / 1 / 1 / 1', transition: 'none', margin: '0px' })
+  }
+  // the box each element sits in now, with no transform of its own (read after the writes above: one more layout)
+  const cache = new Map(), base = el => globalMatrix(el, cache).multiply(own(el).inverse())
+  const N = new Map(), A = new Map()
+  for (const [a, b] of moving) { N.set(b.element, base(b.element)); A.set(b.element, a) }
+  for (const s of lifted) N.has(s.element) || N.set(s.element, base(s.element))
+  const plans = []
+  moving.forEach(([a, b], i) => {
+    const el = b.element, cs = getComputedStyle(el), o0 = own(el, cs), n = N.get(el)
+    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), fx = b.width ? ox / b.width : 0.5, fy = b.height ? oy / b.height : 0.5
+    // nested: a moving ancestor carries the element, so it starts from where that ancestor starts (without it, like the
+    // reference, the element moves with its parent and on its own)
+    let n0 = n
+    if (nested) for (let p = el.parentElement; p; p = p.parentElement) if (A.has(p)) { n0 = A.get(p).matrix.multiply(N.get(p).inverse()).multiply(n); break }
+    let M = n0.inverse().multiply(a.matrix)
     const v = {}
-    if (vars.scale) M = M.scale(a.width / b.width || 1, a.height / b.height || 1)
+    if (scale) M = M.scale(a.width / b.width || 1, a.height / b.height || 1)
     else {
       // while the size animates, the layout must not squeeze it: min and max hold it, like the reference
       const hold = (k, x, y, K) => { if (Math.abs(x - y) > 0.01) { v[k] = [x, y]; v['min' + K] = [Math.min(x, y), Math.min(x, y)]; v['max' + K] = [Math.max(x, y), Math.max(x, y)] } }
       hold('width', a.width, b.width, 'Width'); hold('height', a.height, b.height, 'Height')
     }
-    const w = vars.scale ? b.width : a.width, h = vars.scale ? b.height : a.height
-    const p0 = parts(M, { x: fx * w, y: fy * h }), p1 = parts(o0, { x: ox, y: oy })
+    const w = scale ? b.width : a.width, h = scale ? b.height : a.height
+    const p0 = parts(M, { x: fx * w, y: fy * h }), p1 = parts(n.inverse().multiply(b.matrix), { x: ox, y: oy })
     for (const k in p0) v[k] = [p0[k], p1[k]]
-    if (a.opacity !== b.opacity) v.opacity = [a.opacity, b.opacity]
+    const turns = typeof spin === 'function' ? spin(i, el, els) : spin === true ? 1 : spin || 0
+    if (turns) v.rotate[0] -= 360 * turns
+    if (fade && a.element !== el) { v.opacity = [0, b.opacity]; plans.push([a.element, { opacity: [a.opacity, 0] }, at(i, el, els)]) }
+    else if (a.opacity !== b.opacity) v.opacity = [a.opacity, b.opacity]
     if (props) for (const k in b.props) if (a.props[k] !== b.props[k]) v[k] = [a.props[k], b.props[k]]
-    return [el, v, at(i, el, els)]
+    plans.push([el, v, at(i, el, els)])
   })
+  // lifted elements that do not move stay drawn where they are (entering) or were (leaving)
+  for (const s of lifted) {
+    if (A.has(s.element)) continue
+    const n = N.get(s.element), cs = getComputedStyle(s.element), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat)
+    const p = parts(n.inverse().multiply(s.matrix), { x: ox, y: oy }), v = {}
+    for (const k in p) v[k] = [p[k], p[k]]
+    plans.push([s.element, v, 0])
+  }
   const seq = sequence({ ...seqVars, onComplete })
   const tws = []
-  for (const p of plans) {
-    if (!p) continue
-    const [el, v, t] = p, tw = seq.tweenFromTo(el, { ...v, duration, easing }, t)._last
+  for (const [el, v, t] of plans) {
+    if (zIndex != null) v.zIndex = [zIndex, zIndex]
+    const tw = seq.tweenFromTo(el, { ...v, duration, easing }, t)._last
     // at the end, and if killed (kill(el) of the engine, complete or not): every style it wrote goes back to what it was
-    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); tw.revert() })
+    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); tw.revert() })
     running.set(el, tw)
     tws.push(tw)
   }
-  seq.add(new End(() => tws.forEach(restore)), seq.duration)
+  // what on.enter and on.leave return runs with it, from the start
+  const ee = enter.map(s => s.element), le = leave.map(s => s.element)
+  const ea = ee.length && on.enter && on.enter(ee), la = le.length && on.leave && on.leave(le)
+  ea && seq.add(ea, 0); la && seq.add(la, 0)
+  const cls = toggleClass ? els.filter(e => e.isConnected) : []
+  cls.forEach(e => e.classList.add(toggleClass))
+  const back = () => kept.forEach((v, el) => v == null ? el.removeAttribute('style') : el.setAttribute('style', v))
+  seq.add(new End(() => { tws.forEach(restore); back(); cls.forEach(e => e.classList.remove(toggleClass)) }, () => cls.forEach(e => e.classList.add(toggleClass))), seq.duration)
   return seq
 }
 

@@ -2,17 +2,25 @@ import { test, ok, eq } from './assert.js'
 import { loadRef } from './ref.js'
 import { alter } from '/src/alter.js'
 import { mapPoint } from '/src/matrix.js'
-import { engine, kill, sequence } from '/src/index.js'
+import { engine, kill, sequence, tweenFromTo } from '/src/index.js'
 
 const r2 = v => Math.round(v * 2) / 2
 const near = (a, b, msg, d = 0.5) => ok(Math.abs(a - b) <= d, `${msg}: ${a} vs ${b}`)
-const box = (el, root) => { const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width, a.height].map(r2) }
+// a hidden element measures 0 × 0 at some arbitrary place: just 'hidden'
+const box = (el, root) => { const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(); return !a.width && !a.height ? 'hidden' : [a.left - b.left, a.top - b.top, a.width, a.height].map(r2) }
 const turn = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return [Math.atan2(m.b, m.a) * 180 / Math.PI, Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)].map(v => v.toFixed(2)) }
 
 // the same html in two boxes, one animated by mugitu and one by the reference: at each progress the same rect, opacity and turn
 // for each pair of elements, and the same style attribute at the end. Returns { m, r } (the two sequences).
+// vars may be a function of an api, so on.enter/on.leave make their animation with each library: api.fade(els, from, to)
 export async function sameAlter(stage, { html, css = '', targets = '.t', change, vars = {}, at = [0, 0.25, 0.5, 0.75, 1] }) {
-  const { Flip } = await loadRef()
+  const { Flip, gsap } = await loadRef(), lists = { m: {}, r: {} }
+  const mk = (lib, v) => typeof v !== 'function' ? v : v({
+    fade: (els, a, b) => lib === 'm' ? tweenFromTo(els, { opacity: [a, b], duration: 0.5, easing: 'out1' }) : gsap.fromTo(els, { opacity: a }, { opacity: b, duration: 0.5, ease: 'power1.out' }),
+    note: (k, els) => { lists[lib][k] = els.map(e => e.style.background + (e.isConnected ? '' : '(out)')).join() }
+  })
+  const vm = mk('m', vars)
+  vars = mk('r', vars)
   stage.innerHTML = `<style>.m,.r{position:relative;width:400px;height:300px;overflow:visible}${css}</style><div class="m">${html}</div><div class="r">${html}</div>`
   const M = stage.querySelector('.m'), R = stage.querySelector('.r')
   const { lag, on, easing, ...rest } = vars, refVars = { ...rest }
@@ -23,7 +31,8 @@ export async function sameAlter(stage, { html, css = '', targets = '.t', change,
   const sm = alter.capture(M.querySelectorAll(targets), { props: vars.props, simple: vars.simple })
   const sr = Flip.getState(R.querySelectorAll(targets), { props: vars.props, simple: vars.simple })
   change(M); change(R)
-  const m = alter.from(sm, { ...vars }), r = Flip.from(sr, refVars)
+  const m = alter.from(sm, { ...vm }), r = Flip.from(sr, refVars)
+  eq(JSON.stringify(lists.m), JSON.stringify(lists.r), 'on.enter / on.leave lists')
   m.pause(); r.pause()
   const all = root => [...root.querySelectorAll(targets)]
   for (const p of at) {
@@ -34,11 +43,13 @@ export async function sameAlter(stage, { html, css = '', targets = '.t', change,
       eq(JSON.stringify(box(e, M)), JSON.stringify(box(b[i], R)), `rect of #${i} at ${p}`)
       eq(getComputedStyle(e).opacity, getComputedStyle(b[i]).opacity, `opacity of #${i} at ${p}`)
       eq(JSON.stringify(turn(e)), JSON.stringify(turn(b[i])), `turn of #${i} at ${p}`)
+      eq(e.className, b[i].className, `class of #${i} at ${p}`)
+      eq(getComputedStyle(e).zIndex, getComputedStyle(b[i]).zIndex, `z-index of #${i} at ${p}`)
     })
   }
   // the reference leaves 'translate: none; rotate: none; scale: none' on an element that had an inline transform (it would undo
   // a class's rotate): not copied, approved difference pending
-  const norm = s => (s || '').replace(/\s*\b(translate|rotate|scale): none;/g, '').trim() || null
+  const norm = s => { const t = document.createElement('i'); t.setAttribute('style', s || ''); return t.style.cssText.replace(/\s*\b(translate|rotate|scale): none;/g, '').trim() || null }
   all(M).forEach((e, i) => eq(norm(e.getAttribute('style')), norm(all(R)[i].getAttribute('style')), `style of #${i} at the end`))
   return { m, r }
 }
@@ -186,3 +197,45 @@ test('alter.from: returns a sequence you can await and nest', async stage => {
   await Promise.resolve()
   ok(done, 'awaited')
 })
+
+const ROW = n => '<div class="w" style="display:flex;gap:10px;flex-wrap:wrap;width:300px">' +
+  Array.from({ length: n }, (_, i) => `<i class="t" style="display:block;width:40px;height:40px;background:hsl(${i * 40} 70% 50%)"></i>`).join('') + '</div>'
+const leaveEnter = api => ({ on: { enter: els => (api.note('enter', els), api.fade(els, 0, 1)), leave: els => (api.note('leave', els), api.fade(els, 1, 0)) } })
+const swap = w => { const t = w.querySelectorAll('.t'); t[0].style.display = 'none'; t[3].style.display = 'none'; t[1].style.display = 'block'; t[5].remove(); t[6].remove() }
+const HIDDEN = ROW(7).replace(/(<i class="t" style="display:)block(;[^"]*"><\/i>)(<i class="t" style="display:)block/, '$1block$2$3none')
+
+test('alter.from: display none before enters and after leaves, and on.enter/on.leave get them', stage =>
+  sameAlter(stage, { html: HIDDEN, change: swap, vars: leaveEnter }))
+
+test('alter.from: elements removed and added in the same change, with absoluteOnLeave', stage =>
+  sameAlter(stage, { html: HIDDEN, change: w => { swap(w); const n = document.createElement('i'); n.className = 't'; n.style.cssText = 'display:block;width:40px;height:40px'; w.querySelector('.w').prepend(n) },
+    vars: api => ({ ...leaveEnter(api), absoluteOnLeave: true }) }))
+
+test('alter.from: absolute true keeps siblings from jumping', stage =>
+  sameAlter(stage, { html: ROW(6), change: w => { w.querySelector('.w').style.width = '120px' }, vars: { absolute: true } }))
+
+test('alter.from: fade crossfades two elements with the same data-alter-id', async stage => {
+  const pair = '<div style="display:flex"><i class="t" data-alter-id="x" data-flip-id="x" style="display:block;width:30px;height:30px;background:red"></i><i class="t" data-alter-id="x" data-flip-id="x" style="display:none;width:80px;height:30px;background:blue"></i></div>'
+  const flipIt = w => { const t = w.querySelectorAll('.t'); t[0].style.display = 'none'; t[1].style.display = 'block' }
+  for (const fade of [false, true]) await sameAlter(stage, { html: pair, change: flipIt, vars: { fade } })
+})
+
+test('alter.from: nested children of a moving parent', async stage => {
+  const html = '<div class="w" style="display:flex;gap:20px"><b class="t" style="display:block;width:100px;height:60px;padding:8px"><i class="t" style="display:block;width:20px;height:20px"></i></b><b class="t" style="display:block;width:60px;height:60px"></b></div>'
+  const move = w => { const w2 = w.querySelector('.w'); w2.style.flexDirection = 'row-reverse'; w2.querySelector('i').style.marginLeft = '40px' }
+  for (const nested of [false, true]) await sameAlter(stage, { html, change: move, vars: { nested } })
+})
+
+test('alter.from: prune leaves out what did not move', async stage => {
+  const { m, r } = await sameAlter(stage, { html: ROW(6), change: w => { w.querySelectorAll('.t')[4].style.width = '90px' }, vars: { prune: true } })
+  m.progress = 0.5; r.progress(0.5)
+  const [a, b] = [stage.querySelector('.m'), stage.querySelector('.r')].map(x => [...x.querySelectorAll('.t')].map(e => !!e.style.width || !!e.style.transform).join())
+  eq(a, b, 'which elements are written mid-way')
+})
+
+test('alter.from: spin adds whole turns', async stage => {
+  for (const spin of [true, -1]) await sameAlter(stage, { html: ROW(4), change: w => { w.querySelector('.w').style.flexDirection = 'row-reverse' }, vars: { spin } })
+})
+
+test('alter.from: zIndex and toggleClass while running', stage =>
+  sameAlter(stage, { html: ROW(4), change: w => { w.querySelector('.w').style.flexDirection = 'column' }, vars: { zIndex: 7, toggleClass: 'moving' } }))
