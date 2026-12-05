@@ -59,3 +59,38 @@ test('split: a word ends at the edge of an inner element, like the reference', a
 test('split: attributes of inner elements are kept, empty ones too', async stage => {
   for (const t of TYPES) await sameSplit(stage, '<a href="#x" class="k" style="color:red">ir</a> ya <span> </span>x<i></i>y', t)
 })
+
+const BOX = 'p{width:120px;font:16px/20px Arial;margin:0}'
+const LINES = ['lines', 'lines,words', 'lines,chars', 'lines,words,chars']
+
+test('split: lines of a wrapped paragraph', async stage => {
+  for (const t of LINES) for (const h of ['uno dos tres cuatro cinco seis', ' uno  dos ', '¡Hola, mundo! otra vez aquí'])
+    await sameSplit(stage, h, t, {}, {}, BOX)
+})
+
+test('split: an <em> that spans two lines is cut in both', async stage => {
+  for (const t of LINES) await sameSplit(stage, 'uno <em class="k">dos tres cuatro</em> cinco', t, {}, {}, BOX)
+})
+
+test('split: <br> breaks a line and goes away', async stage => {
+  for (const t of LINES) await sameSplit(stage, 'uno<br>dos tres', t, {}, {}, BOX)
+})
+
+test('split: lines read layout in one pass, with no write between reads', stage => {
+  stage.innerHTML = `<style>${BOX}</style><p>uno dos tres cuatro cinco seis</p><p>siete ocho nueve diez once doce</p>`
+  const mo = new MutationObserver(() => {}); mo.observe(stage, { childList: true, subtree: true, attributes: true, characterData: true })
+  const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')
+  let started = false, bad = 0, reads = 0
+  Object.defineProperty(HTMLElement.prototype, 'offsetTop', { configurable: true, get() {
+    const writes = mo.takeRecords().length
+    if (started && writes) bad++
+    started = true; reads++
+    return d.get.call(this)
+  } })
+  let s
+  try { s = split(stage.querySelectorAll('p'), 'lines') } finally { Object.defineProperty(HTMLElement.prototype, 'offsetTop', d); mo.disconnect() }
+  ok(reads > 0, 'measured')
+  eq(bad, 0)
+  ok(s.lines.length >= 4, `${s.lines.length} lines`)
+  s.revert()
+})
