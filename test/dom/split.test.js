@@ -44,3 +44,18 @@ test('split: empty element and no match give empty arrays', async stage => {
   eq(s.chars.length + s.words.length + s.lines.length, 0)
   s.revert()
 })
+
+test('split: <em> and <a> inside are kept', async stage => {
+  for (const t of TYPES) await sameSplit(stage, 'Hola <em>gran</em> mundo <a href="#x">ir</a>', t)
+})
+
+test('split: a word ends at the edge of an inner element, like the reference', async stage => {
+  for (const t of TYPES) {
+    const m = await sameSplit(stage, 'mu<b>ndo</b> feliz a <em>b c</em>d', t)
+    if (t !== 'chars') eq(JSON.stringify(m.words.map(w => w.textContent)), '["mu","ndo","feliz","a","b","c","d"]')
+  }
+})
+
+test('split: attributes of inner elements are kept, empty ones too', async stage => {
+  for (const t of TYPES) await sameSplit(stage, '<a href="#x" class="k" style="color:red">ir</a> ya <span> </span>x<i></i>y', t)
+})
