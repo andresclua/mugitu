@@ -20,21 +20,32 @@ const isSvg = el => typeof SVGElement !== 'undefined' && el instanceof SVGElemen
 
 function cache(el) {
   let c = caches.get(el)
-  if (!c) caches.set(el, c = { el, tf: null, tfDirty: false, d3: false, styles: {}, q: false })
+  if (!c) caches.set(el, c = { el, tf: null, tfDirty: false, d3: false, styles: {}, q: false, o: null })
   return c
 }
 
 function readTransform(el) {
-  const tf = { ...NEUTRAL }
-  const s = getComputedStyle(el).transform
-  if (!s || s === 'none') return tf
-  const m = new DOMMatrix(s)
-  tf.x = r4(m.m41); tf.y = r4(m.m42); tf.z = r4(m.m43)
-  if (m.is2D) {
-    const { a, b, c, d } = m, r = Math.atan2(b, a)
-    const c2 = c * Math.cos(r) + d * Math.sin(r), d2 = -c * Math.sin(r) + d * Math.cos(r)
-    tf.rotate = r4(r * DEG); tf.scaleX = r4(Math.hypot(a, b)); tf.scaleY = r4(d2); tf.skewX = r4(Math.atan2(c2, d2) * DEG)
+  const tf = { ...NEUTRAL, n: 1 }, cs = getComputedStyle(el), s = cs.transform
+  if (s && s !== 'none') {
+    const m = new DOMMatrix(s)
+    tf.x = r4(m.m41); tf.y = r4(m.m42); tf.z = r4(m.m43)
+    if (m.is2D) {
+      const { a, b, c, d } = m, r = Math.atan2(b, a)
+      const c2 = c * Math.cos(r) + d * Math.sin(r), d2 = -c * Math.sin(r) + d * Math.cos(r)
+      tf.rotate = r4(r * DEG); tf.scaleX = r4(Math.hypot(a, b)); tf.scaleY = r4(d2); tf.skewX = r4(Math.atan2(c2, d2) * DEG)
+    }
   }
+  // the CSS translate / rotate / scale properties (Tailwind v4…) fold in, like the reference; n = 0: the first write sets them
+  // to none. Only when there was something to fold: writing none on every element costs time and changes nothing on screen.
+  // ponytail: exact alone; with a transform too they are added on top, and only deg rotations are read
+  const [tx, ty] = cs.translate.split(' '), [sx, sy = sx] = cs.scale.split(' '), r = parseFloat(cs.rotate)
+  if (tx !== 'none') {
+    tf.n = 0
+    tx.endsWith('%') ? tf.xPercent = parseFloat(tx) : tf.x += parseFloat(tx)
+    if (ty) ty.endsWith('%') ? tf.yPercent = parseFloat(ty) : tf.y += parseFloat(ty)
+  }
+  if (sx !== 'none') { tf.n = 0; tf.scaleX *= sx; tf.scaleY *= sy }
+  if (r) { tf.n = 0; tf.rotate += r }
   return tf
 }
 
@@ -58,8 +69,13 @@ function compose(t, d3) {
 
 function write(c) {
   const el = c.el
-  if (c.tfDirty) { el.style.transform = compose(c.tf, c.d3); c.tfDirty = false }
   const s = el.style
+  if (c.tfDirty) {
+    // CSS properties folded in by readTransform: their inline values are kept (o) for revert, only on these elements
+    c.tf.n || (c.tf.n = 1, c.o = [s.translate, s.rotate, s.scale], s.translate = s.rotate = s.scale = 'none')
+    s.transform = compose(c.tf, c.d3)
+    c.tfDirty = false
+  }
   // pending styles: the keys stay (one shape per element), a written value goes back to null
   const p = c.styles
   for (const k in p) { const v = p[k]; v != null && (k[0] === '-' ? s.setProperty(k, v) : s[k] = v); p[k] = null }
@@ -184,9 +200,10 @@ export const dom = {
   },
 
   restore(el, snap) {
-    for (const [n, v] of snap.props) v ? el.style.setProperty(n, v) : el.style.removeProperty(n)
+    const c = caches.get(el), s = el.style
+    for (const [n, v] of snap.props) v ? s.setProperty(n, v) : s.removeProperty(n)
+    if (c?.o && snap.k in TF) { [s.translate, s.rotate, s.scale] = c.o; c.o = null }
     if (!el.getAttribute('style')) el.removeAttribute('style')
-    const c = caches.get(el)
     if (!c) return
     if (snap.k in TF) { c.tf = null; c.tfDirty = false }
     for (const [n] of snap.props) c.styles[camel(n)] = null

@@ -153,7 +153,8 @@ test('scroll: once, toggleClass and a zone created while already inside', async 
 
 test('scroll: fastEnd completes an animation left behind by a fast jump', async stage => {
   html(stage, TALL + '<div class="t"></div>')
-  const path = [1000, 3000, 1000, 0]
+  // small moves before the last jump: both libraries measure velocity over real time, so each needs a recent sample near 1000
+  const path = [1000, 3000, 1000, 1001, 1002, 1003, 1004, 1005, 0]
   const ref = await walk('ref', () => {
     const a = gsap.to('.t', { x: 100, duration: 1, scrollTrigger: { trigger: '.a', fastScrollEnd: true, toggleActions: 'play reverse play reverse' } })
     return { anim: a, kill: () => { a.scrollTrigger.kill(); a.kill() } }
@@ -163,6 +164,21 @@ test('scroll: fastEnd completes an animation left behind by a fast jump', async 
     return { anim: a, kill: () => { a.zone.kill(); a.kill() } }
   }, path)
   sameLog(ref, mu)
+})
+
+test('scroll: fastEnd also applies when a fast jump leaves backwards past the start, like the reference', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  const a = tweenTo('.t', { x: 100, duration: 10, scroll: { el: '.a', fastEnd: true, on: { enter: 'play', leave: 'reverse', enterBack: 'play', leaveBack: 'reverse' } } })
+  try {
+    scrollTo(0, 1000); await frame(); engine.tick(1 / 60)
+    for (let i = 0; i < 30; i++) engine.tick(1 / 60) // half a second into the tween
+    // a few small moves first, so the velocity window holds a sample near 1000 (it measures over 50 ms of real time)
+    for (let y = 1001; y <= 1006; y++) { scrollTo(0, y); await frame(); engine.tick(1 / 60) }
+    scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+    eq(a.paused, true)
+    eq(a.totalProgress, 0)
+  } finally { a.zone.kill(); a.kill() }
 })
 
 test('scroll: velocity follows a steady scroll', async stage => {

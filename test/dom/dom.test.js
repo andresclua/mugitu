@@ -239,3 +239,33 @@ test('clearProps in kebab-case clears, and clearProps autoAlpha leaves opacity, 
   await sameStyle(stage, '<i style="color:red"></i>', { backgroundColor: 'rgb(255,0,0)', clearProps: 'background-color' }, [0.5, 1.01], 'backgroundColor')
   await sameStyle(stage, '<i style="opacity:.5"></i>', { autoAlpha: 0, clearProps: 'autoAlpha' }, [0.5, 1.01], 'opacity')
 })
+
+// Tailwind v4 and modern CSS use the translate / rotate / scale properties: the reference folds them into its transform
+test('CSS translate, rotate and scale properties fold into the transform, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  const rect = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => Math.round(n * 10) / 10).join(' ') }
+  for (const css of ['translate:10px 20px', 'translate:-50% 0', 'scale:2 3', 'rotate:30deg', 'scale:1.5;translate:10px 0;rotate:5deg']) {
+    stage.innerHTML = `<style>.p{${css};position:absolute;left:0;top:0;width:100px;height:40px}</style><div class="p"></div><div class="p"></div>`
+    const [, a, b] = stage.children
+    const before = rect(a)
+    tweenTo(a, { x: 100, ...lin })
+    const g = gsap.to(b, { x: 100, duration: 1, ease: 'none', paused: true })
+    engine.tick(0.5); g.progress(0.5)
+    eq(rect(a), rect(b), `${css} mid-way`)
+    engine.tick(0.51); g.progress(1)
+    eq(rect(a), rect(b), `${css} at the end`)
+    eq(a.style.translate + a.style.rotate + a.style.scale, 'nonenonenone', css)
+  }
+})
+
+test('a tween reverted gives back the CSS translate, rotate and scale it folded', stage => {
+  stage.innerHTML = '<style>.p{scale:1.5;translate:10px 0;rotate:5deg;width:100px;height:40px}</style><div class="p"></div>'
+  const el = stage.children[1], before = el.getBoundingClientRect().toJSON()
+  const tw = tweenTo(el, { x: 100, ...lin })
+  engine.tick(0.5)
+  tw.revert()
+  engine.tick(1 / 60)
+  const after = el.getBoundingClientRect().toJSON()
+  for (const k of ['left', 'top', 'width', 'height']) near(after[k], before[k])
+  eq(el.getAttribute('style'), null)
+})
