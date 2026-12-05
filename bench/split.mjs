@@ -17,16 +17,22 @@ const server = createServer(async (req, res) => {
   try { const b = await readFile(path); res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }).end(b) } catch { res.writeHead(404).end() }
 }).listen(0)
 const port = server.address().port
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 60000 })
+const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 60000 })
+let browser = await launch()
 
-// headless Chrome now and then closes or hangs a throttled page (a pass takes ~5 s): up to two more tries with a fresh page
-const flaky = e => /Target closed|timed out/.test(e.message)
-const run = (...a) => measure(...a).catch(e => flaky(e) ? measure(...a) : Promise.reject(e)).catch(e => flaky(e) ? measure(...a) : Promise.reject(e))
-async function measure(lib, type, mask, rate) {
+// headless Chrome now and then closes or hangs a throttled page, or dies (a pass takes ~5 s): up to two more tries, with a
+// fresh page, and a fresh browser if it died
+const retry = async (e, a) => {
+  if (!/Target closed|timed out|Connection closed/.test(e.message)) throw e
+  if (!browser.connected) browser = await launch()
+  return measure(...a)
+}
+const run = (...a) => measure(...a).catch(e => retry(e, a)).catch(e => retry(e, a))
+async function measure(lib, type, mask, rate, flat) {
   const page = await browser.newPage()
   await page.setViewport({ width: 1000, height: 800 })
   page.on('pageerror', e => console.log('page error:', e.message))
-  await page.goto(`http://localhost:${port}/bench/split.html?lib=${lib}&type=${type}${mask ? '&mask=' + mask : ''}`)
+  await page.goto(`http://localhost:${port}/bench/split.html?lib=${lib}&type=${type}${mask ? '&mask=' + mask : ''}${flat ? '&flat' : ''}`)
   await page.waitForFunction(() => window.__ready)
   const cdp = await page.createCDPSession()
   await cdp.send('Emulation.setCPUThrottlingRate', { rate })
@@ -51,14 +57,17 @@ try {
   // Splitting has no lines + chars together and no mask; SplitType has no mask. Splitting's lines make no line elements (only an
   // index on each word), less work than the others: shown, not counted as a loss (the 4th list)
   const SETS = [['lines,words,chars', null, ['gsap', 'splittype']], ['words,chars', null, ['gsap', 'splittype', 'splitting']],
-    ['lines,words', null, ['gsap', 'splittype', 'splitting'], ['splitting']], ['lines,words', 'lines', ['gsap']]]
+    ['lines,words', null, ['gsap', 'splittype', 'splitting'], ['splitting']], ['lines,words', 'lines', ['gsap']],
+    // 'flat': the same work as Splitting's lines, mugitu with lineBoxes: false
+    ['lines,words', 'flat', ['splitting']]]
   // node bench/split.mjs lines,words → only the groups of that type
   const only = process.argv[2]
   for (const rate of [1, 4]) for (const [type, mask, rivals, shown = []] of SETS.filter(s => !only || s[0] === only)) {
     const libs = ['mugitu', ...rivals], runs = Object.fromEntries(libs.map(l => [l, []]))
-    for (let i = 0; i < 7; i++) for (const l of libs) runs[l].push(await run(l, type, mask, rate))
+    const flat = mask === 'flat'
+    for (let i = 0; i < 7; i++) for (const l of libs) runs[l].push(await run(l, type, flat ? null : mask, rate, flat && l === 'mugitu'))
     const m = Object.fromEntries(libs.map(l => [l, median(runs[l])]))
-    console.log(`${type}${mask ? ' mask ' + mask : ''}, CPU ×${rate}: ` + libs.map(l => `${l} ${m[l].toFixed(1)} ms`).join(' · '))
+    console.log(`${type}${flat ? ' (mugitu lineBoxes: false)' : mask ? ' mask ' + mask : ''}, CPU ×${rate}: ` + libs.map(l => `${l} ${m[l].toFixed(1)} ms`).join(' · '))
     for (const l of rivals) { const r = m.mugitu / m[l]; // within ±3 % is a tie: runs of the same code move that much
       const lost = r > 1.03 && !shown.includes(l), note = lost ? '  SLOWER' : shown.includes(l) && r > 1 ? '  (not the same work)' : r > 0.97 ? '  (tie)' : ''
       console.log(`  mugitu / ${l} = ${r.toFixed(2)}${note}`); if (lost) slower++ }

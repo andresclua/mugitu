@@ -9,6 +9,10 @@ export interface SplitVars {
   classes?: { char?: string, word?: string, line?: string }
   /** 'auto': the text goes to aria-label and the pieces are aria-hidden */
   aria?: 'auto' | 'hidden' | 'none'
+  /** CSS variables --char-index, --word-index, --line-index on the pieces (from 0, per element) and --*-total on the element */
+  index?: boolean
+  /** false: no line elements; each word carries --line-index instead (faster; no line masks) */
+  lineBoxes?: boolean
   on?: { split?: (self: Split) => { revert(): unknown } | void, revert?: (self: Split) => void }
 }
 

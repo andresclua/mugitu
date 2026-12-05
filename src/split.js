@@ -62,13 +62,23 @@ function splitEl(el, chars, words, inline, out) {
   }
 }
 
-// group an element's words into lines by where they sit (top and height of each word, read before any write). Each leaf (word,
-// space, empty element) goes to the line of the word before it; a word starts a line when it sits at or below the bottom of the
-// current one (so a raised <sup> or a bigger word does not). An inner element cut by a line break is repeated in each line, like
+// the line of each word from its [top, height] (height null when the top is the previous word's): a word starts a line when it
+// sits at or below the bottom of the current one, so a raised <sup> or a bigger word does not
+const lineOf = boxes => {
+  let k = -1, bottom = null
+  return boxes.map(([t, h]) => {
+    if (bottom == null || t >= bottom - 1) { k++; bottom = null }
+    if (h != null) bottom = bottom == null ? t + h : Math.max(bottom, t + h)
+    return k
+  })
+}
+
+// group an element's words into lines (the line of each word, from lineOf). Each leaf (word, space, empty element) goes to the
+// line of the word before it. An inner element cut by a line break is repeated in each line, like
 // the reference. <br>, like the reference: inside an inner element it stays; at the top, the first of a run ends the line, the
 // rest stay between the lines, and one with no line before it gives an empty line.
-function makeLines(el, ws, boxes, out, o) {
-  const at = new Map(ws.map((w, i) => [w, boxes[i]])), leaves = []
+function makeLines(el, ws, idx, out, o) {
+  const at = new Map(ws.map((w, i) => [w, idx[i]])), leaves = []
   const walk = (node, chain) => {
     for (const n of [...node.childNodes]) {
       if (at.has(n) || n.nodeType === 3 || (n.nodeType === 1 && !n.firstChild)) leaves.push([n, chain])
@@ -79,8 +89,8 @@ function makeLines(el, ws, boxes, out, o) {
   // empty the element in one go, so each leaf moves out of a detached tree (cheap) and not out of the page
   el.replaceChildren()
   const lines = [], kids = []
-  let line = null, bottom = null, stack = []
-  const open = () => { line = piece(null, 'line', o); lines.push(line); kids.push(line); stack = [] }
+  let line = null, cur = null, stack = []
+  const open = () => { line = piece(null, 'line', o); lines.push(line); kids.push(line); stack = []; cur = null }
   for (const [n, chain] of leaves) {
     if (n.nodeName === 'BR' && !chain.length) {
       if (line) line = null
@@ -88,10 +98,9 @@ function makeLines(el, ws, boxes, out, o) {
       else { open(); line = null }
       continue
     }
-    const b = at.get(n)
-    if (!line) { open(); bottom = null }
-    else if (b && bottom != null && b[0] >= bottom - 1) { open(); bottom = null }
-    if (b && b[1] != null) bottom = bottom == null ? b[0] + b[1] : Math.max(bottom, b[0] + b[1])
+    const k = at.get(n)
+    if (!line || (k != null && cur != null && k !== cur)) open()
+    if (k != null) cur = k
     chain.forEach((a, i) => {
       if (stack[i] && stack[i][0] === a) return
       stack.length = i
@@ -106,12 +115,23 @@ function makeLines(el, ws, boxes, out, o) {
   out.lines.push(...lines)
 }
 
+// --k-index on each piece (its place, or at[j]) and --k-total on the element
+const put = (el, list, k, at) => {
+  let n = 0
+  list.forEach((p, j) => p.style.setProperty(`--${k}-index`, n = at ? at[j] : j))
+  el.style.setProperty(`--${k}-total`, list.length && n + 1)
+}
+
 // the split that holds each element: splitting it again undoes that one first, so the new one gets the original text (like the reference)
 const current = new WeakMap()
 
 export function split(target, type = 'chars,words', vars = {}) {
   const els = toArray(target), chars = type.includes('chars'), words = type.includes('words'), lines = type.includes('lines')
-  const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, on = vars.on || {}, A = ['aria-label', 'aria-hidden']
+  const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, on = vars.on || {}, index = vars.index
+  // lineBoxes: false → no line elements, each word carries --line-index (the words stay even if not asked for)
+  const boxes = vars.lineBoxes !== false, keep = words || (lines && !boxes)
+  // with CSS variables on the element, its style comes back on revert too
+  const A = ['aria-label', 'aria-hidden'].concat(index || !boxes ? ['style'] : [])
   for (const el of els) { const prev = current.get(el); prev && prev() }
   const saved = els.map(el => [el, el.innerHTML, A.map(a => el.getAttribute(a))])
   let ret = null, timer = null, ro = null
@@ -124,7 +144,8 @@ export function split(target, type = 'chars,words', vars = {}) {
   const undo = () => {
     ret && ret.revert && ret.revert(); ret = null
     on.revert && on.revert(self)
-    for (const [el, html, at] of saved) { el.innerHTML = html; A.forEach((a, i) => at[i] == null ? el.removeAttribute(a) : el.setAttribute(a, at[i])) }
+    // (a style changed through el.style syncs late: read before removing, or Chrome leaves style="")
+    for (const [el, html, at] of saved) { el.innerHTML = html; A.forEach((a, i) => at[i] == null ? (el.getAttribute(a), el.removeAttribute(a)) : el.setAttribute(a, at[i])) }
     for (const k of ['chars', 'words', 'lines', 'masks']) self[k].length = 0
   }
   const run = () => {
@@ -134,9 +155,10 @@ export function split(target, type = 'chars,words', vars = {}) {
       current.set(el, take)
       if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
       else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
-      const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {} }
+      const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {}, c0: self.chars.length }
       splitEl(el, chars, words || lines, chars && !words && !lines, o)
-      if (words) self.words.push(...o.words)
+      o.c1 = self.chars.length
+      if (keep) self.words.push(...o.words)
       return o
     })
     if (lines) {
@@ -144,10 +166,21 @@ export function split(target, type = 'chars,words', vars = {}) {
       // the height only when the top changes (about once a line): a word at the previous one's top is on its line
       const tops = per.map(o => { let q; return o.words.map(w => { const t = w.offsetTop, b = [t, t === q ? null : w.offsetHeight]; q = t; return b }) })
       per.forEach((o, i) => {
-        makeLines(els[i], o.words, tops[i], self, o)
+        const idx = lineOf(tops[i]), el = els[i]
+        if (!boxes) return put(el, o.words, 'line', idx)
+        o.l0 = self.lines.length
+        makeLines(el, o.words, idx, self, o)
+        o.l1 = self.lines.length
         if (!words) for (const w of o.words) w.replaceWith(...w.childNodes)
       })
     }
+    // index: CSS variables counted per element, like Splitting, to animate with CSS alone
+    if (index) per.forEach((o, i) => {
+      const el = els[i]
+      chars && put(el, self.chars.slice(o.c0, o.c1), 'char')
+      keep && put(el, o.words, 'word')
+      lines && boxes && put(el, self.lines.slice(o.l0, o.l1), 'line')
+    })
     // mask: only for a kind that was split
     if (mask && type.includes(mask)) self.masks.push(...self[mask].map(p => masked(p, vars)))
     ret = on.split ? on.split(self) : null

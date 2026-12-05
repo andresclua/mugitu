@@ -59,5 +59,6 @@ import { split } from 'mugitu/split'
 const sp = split('.title', 'lines,words', { mask: 'lines', autoSplit: true, classes: { line: 'l l-++' }, aria: 'auto',
   on: { split: self => tweenFrom(self.lines, { y: 20 }), revert: () => {} } })
 sp.chars.forEach(c => c.textContent); sp.revert()
+split('.t', 'lines', { index: true, lineBoxes: false })
 // @ts-expect-error mask takes lines, words or chars
 split('.t', 'chars', { mask: 'letters' })

@@ -258,3 +258,36 @@ test('split: revert reverts what on.split returned and stops autoSplit', async s
   await frame(); await frame(); ticks(15)
   eq(splits, 1)
 })
+
+const cssVar = (e, k) => e.style.getPropertyValue(k)
+
+test('split: index puts --char-index, --word-index and --line-index on the pieces, counted per element, and totals on it', stage => {
+  stage.innerHTML = `<style>${BOX}</style><p>uno dos tres cuatro cinco seis</p><p>ab cd</p>`
+  const [a, b] = stage.querySelectorAll('p'), s = split([a, b], 'lines,words,chars', { index: true })
+  const wa = s.words.filter(w => a.contains(w)), wb = s.words.filter(w => b.contains(w))
+  eq(wa.map(w => cssVar(w, '--word-index')).join(), wa.map((_, i) => i).join())
+  eq(wb.map(w => cssVar(w, '--word-index')).join(), '0,1')
+  eq(s.chars.filter(c => b.contains(c)).map(c => cssVar(c, '--char-index')).join(), '0,1,2,3')
+  const la = s.lines.filter(l => a.contains(l))
+  ok(la.length > 1, 'wraps')
+  eq(la.map(l => cssVar(l, '--line-index')).join(), la.map((_, i) => i).join())
+  eq(cssVar(a, '--word-total'), String(wa.length)); eq(cssVar(b, '--char-total'), '4'); eq(cssVar(a, '--line-total'), String(la.length))
+  s.revert()
+  eq(a.getAttribute('style'), null)
+})
+
+test('split: lineBoxes false makes no line elements, and each word carries the line it sits on', stage => {
+  const html = 'uno dos <em>tres cuatro</em> cinco seis siete'
+  stage.innerHTML = `<style>${BOX}</style><p>${html}</p><p>${html}</p>`
+  const [a, b] = stage.querySelectorAll('p')
+  const boxed = split(a, 'lines,words'), flat = split(b, 'lines', { lineBoxes: false })
+  const want = boxed.words.map(w => boxed.lines.findIndex(l => l.contains(w)))
+  ok(Math.max(...want) > 0, 'wraps')
+  eq(flat.lines.length, 0)
+  eq(b.querySelectorAll('div[style*="display: block"]').length, 0)
+  eq(flat.words.map(w => cssVar(w, '--line-index')).join(), want.join())
+  eq(cssVar(b, '--line-total'), String(boxed.lines.length))
+  eq(b.offsetHeight, a.offsetHeight)
+  boxed.revert(); flat.revert()
+  eq(b.innerHTML, html)
+})

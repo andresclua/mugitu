@@ -8,7 +8,7 @@
 <body>
 <script type="module">
 // ?lib=mugitu|gsap|splittype|splitting&type=lines,words,chars&mask=lines: 50 paragraphs of 600 characters
-const q = new URLSearchParams(location.search), lib = q.get('lib'), type = q.get('type'), mask = q.get('mask') || undefined
+const q = new URLSearchParams(location.search), lib = q.get('lib'), type = q.get('type'), mask = q.get('mask') || undefined, flat = q.has('flat')
 const WORDS = 'la animación en la web tiene que ser ligera rápida y precisa para que cada página se sienta viva sin pagar de más'.split(' ')
 const text = i => { let s = '', k = i; while (s.length < 600) s += WORDS[k++ % WORDS.length] + (k % 9 ? ' ' : ', ') ; return s.trim() }
 const ps = []
@@ -30,7 +30,8 @@ if (lib === 'gsap') {
   make = () => Splitting({ target: ps, by, force: true })
 } else {
   const { split } = await import('/dist/split.mjs')
-  make = () => split(ps, type, { mask })
+  // flat: lines with no line elements, only --line-index on each word (Splitting's way)
+  make = () => split(ps, type, flat ? { lineBoxes: false } : { mask })
 }
 // the last split is reverted with the library's own revert (Splitting has none), then the original is put back: all outside the measure
 let last
