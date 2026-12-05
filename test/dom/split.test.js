@@ -1,6 +1,8 @@
 import { test, ok, eq } from './assert.js'
 import { loadRef } from './ref.js'
 import { split } from '/src/split.js'
+import { engine, scope, tweenFrom } from '/src/index.js'
+import { frame } from './ref.js'
 
 // the same html split by mugitu and by the reference: the same DOM, the same pieces
 export async function sameSplit(stage, html, type, vars = {}, refVars = vars, css = '') {
@@ -8,12 +10,13 @@ export async function sameSplit(stage, html, type, vars = {}, refVars = vars, cs
   stage.innerHTML = `<style>${css}</style><p class="m">${html}</p><p class="r">${html}</p>`
   const a = stage.querySelector('.m'), b = stage.querySelector('.r')
   const m = split(a, type, vars), r = SplitText.create(b, { type, ...refVars })
+  const copy = { chars: [...m.chars], words: [...m.words], lines: [...m.lines], masks: [...m.masks] } // revert empties the arrays
   try {
     eq(a.innerHTML, b.innerHTML)
     for (const at of ['aria-label', 'aria-hidden', 'style']) eq(a.getAttribute(at), b.getAttribute(at))
     for (const k of ['chars', 'words', 'lines']) eq(JSON.stringify(m[k].map(e => e.textContent)), JSON.stringify(r[k].map(e => e.textContent)))
   } finally { m.revert(); r.revert() }
-  return m
+  return copy
 }
 
 const TYPES = ['chars', 'words', 'chars,words']
@@ -125,4 +128,100 @@ test('split: revert gives back aria attributes the element had', stage => {
   stage.innerHTML = '<p aria-label="mine" aria-hidden="false">a b</p>'
   const p = stage.firstChild, before = p.outerHTML
   for (const aria of ['auto', 'hidden', 'none']) { split(p, 'words', { aria }).revert(); eq(p.outerHTML, before) }
+})
+
+const ticks = n => { for (let i = 0; i < n; i++) engine.tick(1 / 60) }
+
+test('split: revert gives back the original HTML and attributes, and empties the arrays', stage => {
+  stage.innerHTML = '<p class="x" style="color:red" aria-hidden="false">uno <em>dos</em> tres</p>'
+  const p = stage.firstChild, before = p.outerHTML
+  const s = split(p, 'lines,words,chars', { mask: 'lines', classes: { word: 'w++' } })
+  s.revert()
+  eq(p.outerHTML, before)
+  eq(s.chars.length + s.words.length + s.lines.length + s.masks.length, 0)
+})
+
+test('split: scope().revert() undoes a split made inside', stage => {
+  stage.innerHTML = '<p>uno dos</p>'
+  const p = stage.firstChild, before = p.outerHTML
+  const sc = scope(() => split(p, 'words'))
+  ok(p.innerHTML !== 'uno dos')
+  sc.revert()
+  eq(p.outerHTML, before)
+})
+
+test('split: splitting twice without revert splits the original text', stage => {
+  stage.innerHTML = '<p>uno <em>dos</em></p>'
+  const p = stage.firstChild, before = p.outerHTML
+  const a = split(p, 'chars'), b = split(p, 'words')
+  eq(JSON.stringify(b.words.map(w => w.innerHTML)), '["uno","dos"]')
+  eq(a.chars.length, 0) // the first one was reverted, like the reference
+  b.revert()
+  eq(p.outerHTML, before)
+})
+
+test('split: autoSplit splits again 0.2 s after the width changes and reverts what on.split returned', async stage => {
+  const { SplitText } = await loadRef()
+  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres cuatro cinco seis siete</p>`
+  const p = stage.querySelector('p')
+  let splits = 0, reverts = 0, first = null
+  const s = split(p, 'lines', { autoSplit: true, on: {
+    split: self => { splits++; const tw = tweenFrom(self.lines, { y: 20, duration: 10 }); first ||= tw; return tw },
+    revert: () => reverts++ } })
+  const n0 = s.lines.length
+  ticks(30)
+  let reverted = 0
+  const rv = first.revert.bind(first); first.revert = () => (reverted++, rv())
+  await frame(); await frame() // the observer's first look (after the frame's layout): the width it starts from
+  p.style.width = '120px'
+  await frame(); await frame() // the observer sees it
+  ticks(6) // 0.1 s: still waiting
+  eq(splits, 1)
+  ticks(9) // past 0.2 s
+  eq(splits, 2); eq(reverts, 1)
+  eq(reverted, 1) // what on.split returned was reverted
+  ok(s.lines.length > n0, `${n0} → ${s.lines.length} lines`)
+  // the same lines as the reference at the new width
+  const q = p.cloneNode(true); stage.append(q); q.innerHTML = 'uno dos tres cuatro cinco seis siete'
+  const r = SplitText.create(q, { type: 'lines' })
+  eq(JSON.stringify(s.lines.map(l => l.textContent)), JSON.stringify(r.lines.map(l => l.textContent)))
+  r.revert(); s.revert()
+  eq(reverts, 2) // revert() calls on.revert too
+})
+
+test('split: autoSplit ignores a change in height only', async stage => {
+  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres cuatro cinco</p><i style="display:block;height:10px"></i>`
+  let splits = 0
+  const s = split(stage.querySelector('p'), 'lines', { autoSplit: true, on: { split: () => { splits++ } } })
+  stage.querySelector('i').style.height = '80px'
+  stage.querySelector('p').style.paddingTop = '10px'
+  await frame(); await frame(); ticks(30)
+  eq(splits, 1)
+  s.revert()
+})
+
+test('split: autoSplit splits again when a font loads', async stage => {
+  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres</p>`
+  let splits = 0
+  const s = split(stage.querySelector('p'), 'lines', { autoSplit: true, on: { split: () => { splits++ } } })
+  const f = new FontFace('mugitu-test-' + Math.random().toString(36).slice(2), "local('Arial')")
+  document.fonts.add(f); await f.load()
+  await frame(); await frame(); ticks(15)
+  eq(splits, 2)
+  s.revert(); document.fonts.delete(f)
+})
+
+test('split: revert reverts what on.split returned and stops autoSplit', async stage => {
+  stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres cuatro cinco</p>`
+  const p = stage.querySelector('p')
+  let tw, splits = 0
+  const s = split(p, 'words', { autoSplit: true, on: { split: self => { splits++; return tw = tweenFrom(self.words, { y: 20, duration: 10 }) } } })
+  ticks(30)
+  let reverted = 0
+  const rv = tw.revert.bind(tw); tw.revert = () => (reverted++, rv())
+  s.revert()
+  eq(reverted, 1)
+  p.style.width = '100px'
+  await frame(); await frame(); ticks(15)
+  eq(splits, 1)
 })

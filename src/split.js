@@ -1,5 +1,6 @@
 import { toArray } from './targets.js'
 import { track } from './engine.js'
+import { wait } from './control.js'
 
 // graphemes, so a compound emoji (👩‍👩‍👧) or an accent written apart (e + ◌́) is one char; made on first use, not at import
 let seg
@@ -84,34 +85,56 @@ function makeLines(el, ws, tops, out, o) {
   out.lines.push(...lines)
 }
 
+// the split that holds each element: splitting it again undoes that one first, so the new one gets the original text (like the reference)
+const current = new WeakMap()
+
 export function split(target, type = 'chars,words', vars = {}) {
   const els = toArray(target), chars = type.includes('chars'), words = type.includes('words'), lines = type.includes('lines')
-  const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, A = ['aria-label', 'aria-hidden']
+  const aria = vars.aria || 'auto', classes = vars.classes || {}, mask = vars.mask, on = vars.on || {}, A = ['aria-label', 'aria-hidden']
+  for (const el of els) { const prev = current.get(el); prev && prev.revert() }
   const saved = els.map(el => [el, el.innerHTML, A.map(a => el.getAttribute(a))])
-  const self = { chars: [], words: [], lines: [], masks: [], elements: els,
-    revert() {
-      for (const [el, html, at] of saved) { el.innerHTML = html; A.forEach((a, i) => at[i] == null ? el.removeAttribute(a) : el.setAttribute(a, at[i])) }
-    } }
-  // lines need words to measure: made anyway, and taken apart again if words were not asked for
-  const per = els.map(el => {
-    if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
-    else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
-    const o = { chars: self.chars, words: [], aria, classes, n: {} }
-    splitEl(el, chars, words || lines, chars && !words && !lines, o)
-    if (words) self.words.push(...o.words)
-    return o
-  })
-  if (lines) {
-    // every read first (one layout for all the elements), then the writes
-    const tops = per.map(o => o.words.map(w => w.offsetTop))
-    per.forEach((o, i) => {
-      makeLines(els[i], o.words, tops[i], self, o)
-      if (!words) for (const w of o.words) w.replaceWith(...w.childNodes)
-    })
+  let ret = null, timer = null, ro = null
+  const self = { chars: [], words: [], lines: [], masks: [], elements: els, revert: () => { stop(); undo(); for (const el of els) current.get(el) === self && current.delete(el) } }
+  // undo the pieces: what on.split returned, on.revert, then the element as it was
+  const undo = () => {
+    ret && ret.revert && ret.revert(); ret = null
+    on.revert && on.revert(self)
+    for (const [el, html, at] of saved) { el.innerHTML = html; A.forEach((a, i) => at[i] == null ? el.removeAttribute(a) : el.setAttribute(a, at[i])) }
+    for (const k of ['chars', 'words', 'lines', 'masks']) self[k].length = 0
   }
-  // mask: only for a kind that was split
-  const kind = mask && self[mask]
-  if (kind && type.includes(mask)) self.masks = kind.map(p => masked(p, vars))
+  const run = () => {
+    // lines need words to measure: made anyway, and taken apart again if words were not asked for
+    const per = els.map(el => {
+      current.set(el, self)
+      if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
+      else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
+      const o = { chars: self.chars, words: [], aria, classes, n: {} }
+      splitEl(el, chars, words || lines, chars && !words && !lines, o)
+      if (words) self.words.push(...o.words)
+      return o
+    })
+    if (lines) {
+      // every read first (one layout for all the elements), then the writes
+      const tops = per.map(o => o.words.map(w => w.offsetTop))
+      per.forEach((o, i) => {
+        makeLines(els[i], o.words, tops[i], self, o)
+        if (!words) for (const w of o.words) w.replaceWith(...w.childNodes)
+      })
+    }
+    // mask: only for a kind that was split
+    if (mask && type.includes(mask)) self.masks.push(...self[mask].map(p => masked(p, vars)))
+    ret = on.split ? on.split(self) : null
+  }
+  // autoSplit: again 0.2 s after the last change of width (not height) or font load, like the reference
+  const again = () => { timer && timer.kill(); timer = wait(0.2, () => { timer = null; undo(); run() }) }
+  const stop = () => { timer && timer.kill(); ro && ro.disconnect(); ro && document.fonts && document.fonts.removeEventListener('loadingdone', again) }
+  run()
+  if (vars.autoSplit && typeof ResizeObserver !== 'undefined') {
+    const w = new Map()
+    ro = new ResizeObserver(es => { for (const e of es) { const x = e.contentRect.width; w.has(e.target) && w.get(e.target) !== x && again(); w.set(e.target, x) } })
+    els.forEach(el => ro.observe(el))
+    document.fonts && document.fonts.addEventListener('loadingdone', again)
+  }
   track(self)
   return self
 }
