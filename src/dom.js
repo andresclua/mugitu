@@ -1,5 +1,5 @@
 // DOM and SVG elements: one composed transform, batched writes (one per element per frame), unit conversion.
-import { addFlusher, inTick } from './engine.js'
+import { addFlusher, inTick, engine } from './engine.js'
 import { parse, r4 } from './parse.js'
 
 const TF = { x: 'px', y: 'px', z: 'px', xPercent: '%', yPercent: '%', rotate: 'deg', rotateX: 'deg', rotateY: 'deg',
@@ -91,6 +91,8 @@ function queue(c) {
 
 // pixels per one unit, for converting between px, %, em, rem, vw, vh; NaN when it can't be measured
 function pxPer(el, k, unit) {
+  // the layout it measures includes what a seek has queued so far
+  if (unit !== 'px' && unit) engine.flush()
   switch (unit) {
     case 'px': case '': return 1
     case 'vw': return innerWidth / 100
@@ -120,7 +122,7 @@ export const dom = {
     if (k in TF) return tfOf(el)[k === 'scale' ? 'scaleX' : k]
     const p = cache(el).styles[k]
     if (p != null) return p
-    if (k === 'autoAlpha') return parseFloat(getComputedStyle(el).opacity)
+    if (k === 'autoAlpha') { const o = cache(el).styles.opacity; return parseFloat(o != null ? o : getComputedStyle(el).opacity) }
     if (k.startsWith('--')) return getComputedStyle(el).getPropertyValue(k).trim() || '0'
     if (attrMode(el, k)) { const a = el.getAttribute(k); return a == null ? '0' : a }
     if (k in el.style) return getComputedStyle(el)[k]

@@ -187,7 +187,9 @@ function from(state, vars = {}, to) {
     const tw = seq.tweenFromTo(el, { ...v, duration, easing }, t)._last
     // at the end, and if killed (kill(el) of the engine, complete or not): every style it wrote goes back to what it was
     // (fromTo and to keep where they got to, like the reference)
-    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); to || (tw.revert(), kept.has(el) && put(el, kept.get(el))) })
+    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); to || (tw.revert(), kept.has(el) && put(el, kept.get(el)))
+      // out of this alter for good: its end and a scrub back leave the element to whoever has it now
+      kept.delete(el); for (let i = fixed.length; i--;) fixed[i][0] === el && fixed.splice(i, 1) })
     tw._seq = seq
     running.set(el, tw)
     tws.push(tw)
@@ -198,7 +200,7 @@ function from(state, vars = {}, to) {
   ea && seq.add(ea, 0); la && seq.add(la, 0)
   const cls = toggleClass ? els.filter(e => e.isConnected) : []
   cls.forEach(e => e.classList.add(toggleClass))
-  seq.add(new End(() => { to || (tws.forEach(restore), kept.forEach((v, el) => put(el, v))); cls.forEach(e => e.classList.remove(toggleClass)) },
+  seq.add(new End(() => { to || (tws.forEach(tw => tw._parent && restore(tw)), kept.forEach((v, el) => put(el, v))); cls.forEach(e => e.classList.remove(toggleClass)) },
     () => { hold(); cls.forEach(e => e.classList.add(toggleClass)) }), seq.duration)
   return seq
 }

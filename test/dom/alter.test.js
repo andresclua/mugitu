@@ -455,3 +455,28 @@ test('alter.capture: simple reads each element from its rect only (no computed t
   try { alter.capture(els, { simple: true }) } finally { window.getComputedStyle = real }
   ok(n <= els.length, `${n} reads for ${els.length} elements`)
 })
+
+test('alter.from: a new alter over a running one keeps its styles when the old one reaches its end', stage => {
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], w = stage.querySelector('.w')
+  const s1 = alter.capture(els); toList(stage)
+  const q1 = alter.from(s1, { duration: 1, absolute: true })
+  for (let i = 0; i < 24; i++) engine.tick(1 / 60) // 0.4 s
+  const s2 = alter.capture(els); w.style.gridTemplateColumns = 'repeat(2,50px)'
+  const q2 = alter.from(s2, { duration: 1, absolute: true })
+  for (let i = 0; i < 39; i++) engine.tick(1 / 60) // to 1.05 s: the first one's end has gone by
+  els.forEach((e, i) => eq(e.style.position, 'absolute', `#${i} still lifted by the second`))
+  q2.progress = 1
+  els.forEach((e, i) => eq(e.style.position, '', `#${i} back at the second one's end`))
+  q1.kill(); q2.kill()
+})
+
+test('alter.from: an element killed out of an alter gets no min/max back when it is scrubbed back', stage => {
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], s = alter.capture(els); toList(stage)
+  const q = alter.from(s); q.pause(); q.progress = 0.5
+  kill(els[0]); q.progress = 1; q.progress = 0.5
+  eq(els[0].style.minWidth, '')
+  ok(els[1].style.minWidth, 'the others are held again')
+  q.kill()
+})

@@ -294,3 +294,17 @@ test('fromTo with both ends reads only the transform it keeps (no restyle betwee
   eq(n, 1) // the transform's other parts are kept: read once; width and opacity are given
   eq(b.style.cssText, 'width: 20px; height: 20px;')
 })
+
+test('a tween that starts inside a seek reads what the seek wrote before it (autoAlpha, % of a parent)', async stage => {
+  stage.innerHTML = '<div id="p" style="width:100px"><i id="c" style="display:block;width:10px;height:5px"></i></div>'
+  const { sequence } = await import('/src/index.js'), p = stage.querySelector('#p'), c = stage.querySelector('#c')
+  const a = sequence({ paused: true }).tweenTo(c, { opacity: 0.2, duration: 1, easing: 'linear' }, 0).tweenTo(c, { autoAlpha: 1, duration: 1, easing: 'linear' }, 1)
+  a.progress = 1; a.progress = 0.75
+  near(+getComputedStyle(c).opacity, 0.6, 0.01, 'opacity') // the reference: 0.6
+  a.kill()
+  c.removeAttribute('style'); c.style.cssText = 'display:block;width:10px;height:5px'
+  const b = sequence({ paused: true }).tweenTo(p, { width: 300, duration: 1, easing: 'linear' }, 0).tweenTo(c, { width: '50%', duration: 1, easing: 'linear' }, 1)
+  b.progress = 1; b.progress = 0.75
+  near(parseFloat(getComputedStyle(c).width), 80, 0.5, 'width') // the reference: 80px
+  b.kill()
+})
