@@ -137,9 +137,12 @@ export class Tween extends Animation {
 
   _overwrite() {
     for (const t of this._targets) {
+      // alone on t: nothing to overwrite (and no scan of all the tracks for each target: targets² with many)
+      const regs = REG.get(t)
+      if (!regs || regs.length < 2) continue
       // still all tracks here (_split comes after)
       const keys = new Set(this._tracks.filter(x => x.t === t).flatMap(K))
-      for (const other of (REG.get(t) || []).slice()) {
+      for (const other of regs.slice()) {
         if (other === this || other._parent || !other._root || !other._tracks) continue
         const all = other._all(), gone = all.filter(x => x.t === t && K(x).some(k => keys.has(k)))
         if (gone.length) {

@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>text bench</title>
+<style>body { margin: 0; font: 12px sans-serif } .d { display: inline-block; width: 190px; margin: 2px }</style>
+<body>
+<script type="module">
+// ?lib=mugitu|gsap|anime &kind=write|scramble: 300 elements writing a new sentence over theirs, or scrambling to it
+const q = new URLSearchParams(location.search), lib = q.get('lib'), kind = q.get('kind')
+const FROM = 'Hello world, this is the old line', TO = 'Goodbye moon, here comes a new one'
+const els = []
+for (let i = 0; i < 300; i++) { const d = document.createElement('div'); d.className = 'd'; d.textContent = FROM; document.body.append(d); els.push(d) }
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+let start, seek, stop
+const reset = () => els.forEach(e => { e.textContent = FROM; e.removeAttribute('aria-label') })
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/TextPlugin.min.js'); await load('/node_modules/gsap/dist/ScrambleTextPlugin.min.js'); gsap.registerPlugin(TextPlugin, ScrambleTextPlugin)
+  let t
+  start = () => { t = gsap.to(els, kind === 'write' ? { text: TO, duration: 1, ease: 'none', paused: true } : { scrambleText: TO, duration: 1, ease: 'none', paused: true }); t.progress(0.001) }
+  seek = p => t.progress(p); stop = () => { t && t.revert(); reset() }
+} else if (lib === 'anime') {
+  const { animate, scrambleText } = await import('/vendor/anime.js')
+  let t
+  start = () => { t = animate(els, { innerHTML: scrambleText({ text: TO, duration: 1000 }), duration: 1000, ease: 'linear', autoplay: false }); t.seek(1) }
+  seek = p => t.seek(p * 1000); stop = () => { t && t.revert(); reset() }
+} else {
+  const src = q.has('src'), { tweenTo } = await import(src ? '/src/index.js' : '/dist/index.mjs')
+  await import(src ? '/src/text.js' : '/dist/text.mjs')
+  let t
+  start = () => { t = tweenTo(els, { [kind]: TO, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
+  seek = p => { t.progress = p }; stop = () => { t && t.revert(); reset() }
+}
+window.__start = () => {
+  stop(); document.body.offsetHeight
+  const t = performance.now()
+  start()
+  document.body.offsetHeight
+  return performance.now() - t
+}
+window.__frame = () => {
+  stop(); start()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  const t = performance.now()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  return (performance.now() - t) / 20
+}
+window.__ready = true
+</script>
