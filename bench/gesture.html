@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>gesture bench</title>
+<style>body { margin: 0 } .d { position: absolute; width: 40px; height: 40px; background: #888 }</style>
+<body>
+<script type="module">
+// ?lib=mugitu|gsap|usegesture|hammer: 100 observers, one per element. Every library hands out each event at once (mugitu
+// perFrame: false, the reference debounce: false: the others have no batching), so all do the same work; each handler adds
+// the delta to a counter. One fake clock, moved 1/60 s a frame, is read by every library; the bench times with the real one
+const pnow = performance.now.bind(performance)
+let clock = pnow()
+performance.now = () => clock; Date.now = () => clock
+const lib = new URLSearchParams(location.search).get('lib'), N = 100, els = []
+for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'd'; d.style.left = (i % 20) * 48 + 'px'; d.style.top = (i / 20 | 0) * 48 + 'px'; document.body.append(d); els.push(d) }
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+const ev = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }))
+const wheel = el => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 10, bubbles: true, cancelable: true }))
+let sum = 0, make, render = () => {}, kill
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/Observer.min.js')
+  gsap.registerPlugin(Observer); gsap.ticker.lagSmoothing(0)
+  let os = []
+  make = () => { os = els.map(e => Observer.create({ target: e, type: 'wheel,pointer', debounce: false, onChange: s => { sum += s.deltaY }, onDrag: s => { sum += s.deltaX } })) }
+  render = () => { clock += 1000 / 60; gsap.ticker.tick() }
+  kill = () => os.forEach(o => o.kill())
+} else if (lib === 'usegesture') {
+  const { Gesture } = await import('/vendor/usegesture.js')
+  let gs = []
+  make = () => { gs = els.map(e => new Gesture(e, { onWheel: s => { sum += s.delta[1] }, onDrag: s => { sum += s.delta[0] } }, { drag: { pointer: { capture: false } } })) }
+  render = () => { clock += 1000 / 60 }
+  kill = () => gs.forEach(g => g.destroy())
+} else if (lib === 'hammer') {
+  const Hammer = (await import('/vendor/hammer.js')).default
+  let hs = []
+  make = () => { hs = els.map(e => { const h = new Hammer(e); h.get('pan').set({ direction: Hammer.DIRECTION_ALL, threshold: 0 }); h.on('pan', s => { sum += s.deltaX }); return h }) }
+  render = () => { clock += 1000 / 60 }
+  kill = () => hs.forEach(h => h.destroy())
+} else {
+  const { engine } = await import('/dist/index.mjs'), { gesture } = await import('/dist/gesture.mjs')
+  engine.manual = true
+  let gs = []
+  make = () => { gs = els.map(e => gesture({ target: e, input: 'wheel pointer', perFrame: false, on: { change: g => { sum += g.dy }, drag: g => { sum += g.dx } } })) }
+  render = () => { clock += 1000 / 60; engine.tick(1 / 60) }
+  kill = () => gs.forEach(g => g.kill())
+}
+const press = () => { for (const e of els) { const r = e.getBoundingClientRect(); ev(e, 'pointerdown', r.left + 5, r.top + 5) } }
+// start: make the 100 observers
+window.__start = () => { kill(); const t = pnow(); make(); const ms = pnow() - t; return ms }
+// a frame with 20 wheel events on each of the 100 elements, and the render
+window.__wheel = () => {
+  kill(); make(); for (let i = 0; i < 5; i++) { for (const e of els) wheel(e); render() }
+  const t = pnow()
+  for (let f = 0; f < 20; f++) { for (let i = 0; i < 20; i++) for (const e of els) wheel(e); render() }
+  return (pnow() - t) / 20
+}
+// a frame of dragging: the 100 pressed, one move each frame, the render
+window.__drag = () => {
+  kill(); make(); press(); for (let i = 1; i <= 10; i++) { ev(document, 'pointermove', 10 + i * 6, 10); render() }
+  const t = pnow()
+  for (let i = 11; i <= 110; i++) { ev(document, 'pointermove', 10 + i * 2, 10); render() }
+  const ms = (pnow() - t) / 100
+  ev(document, 'pointerup', 230, 10); return ms
+}
+window.__sum = () => sum
+window.__ready = true
+</script>
