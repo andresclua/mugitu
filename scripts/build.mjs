@@ -5,7 +5,7 @@ import { readFile, writeFile, readdir, rm } from 'node:fs/promises'
 const cacheFile = new URL('./mangle-cache.json', import.meta.url)
 const mangleCache = JSON.parse(await readFile(cacheFile, 'utf8').catch(() => '{}'))
 const common = { bundle: true, minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
-const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling']
+const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling', 'drag']
 
 await rm('dist', { recursive: true, force: true }) // old chunk hashes would pile up
 

@@ -6,12 +6,16 @@ import { REG, createTween } from './tween.js'
 
 const tweensOf = t => (REG.get(t) || []).slice()
 
+// modules that also stop on kill(el) (drag) add a function here
+export const killers = []
 export function kill(targets, { complete } = {}) {
-  for (const t of toArray(targets))
+  for (const t of toArray(targets)) {
+    for (const f of killers) f(t)
     for (const tw of tweensOf(t)) {
       if (complete) tw._setTotal(tw.totalDuration, true)
       tw.kill()
     }
+  }
 }
 
 export const isAnimating = targets => toArray(targets).some(t => tweensOf(t).some(tw => tw._root && !tw._paused))

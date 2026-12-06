@@ -96,3 +96,7 @@ import type { Tween } from 'mugitu'
 const fl: Tween = fling('.c', { x: { velocity: 'auto', min: 0, max: 900, land: (v: number) => Math.round(v / 300) * 300 }, decay: 200, duration: { min: 0.3, max: 3 }, onComplete: () => {} })
 fling('.c', { y: { velocity: -500, land: [0, 300, 600] }, duration: 1 })
 const tk = track('.c', 'x,y'); const vx: number = velocity('.c', 'x'); tk.kill()
+
+import { drag } from 'mugitu/drag'
+const dg = drag('.knob', { axis: 'x', handle: '.grip', cursor: { idle: 'grab', active: 'grabbing' }, raise: true, threshold: 2, nativeScroll: true, on: { drag() { return this.x > 100 ? false : undefined }, click(e) { e?.preventDefault() } } })
+const one = drag.get('.knob'); one && one.disable().enable().kill()

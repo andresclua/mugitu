@@ -1,0 +1,145 @@
+import { test, ok, eq } from './assert.js'
+import { loadRef, frame } from './ref.js'
+import { kill, engine } from '/src/index.js'
+import { drag } from '/src/drag.js'
+
+const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`)
+export const pe = (el, type, x, y, o = {}) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y, ...o }))
+// a frame for the reference, a tick for mugitu (manual engine in tests)
+export const step = async () => { await frame(); engine.tick(1 / 60) }
+// one press, the moves, and (unless up: false) the release, on mugitu's and the reference's element
+async function gesture(els, pts, up = true) {
+  for (const el of els) pe(el, 'pointerdown', ...pts[0])
+  for (const p of pts.slice(1)) { pe(document, 'pointermove', ...p); await step() }
+  if (up) { pe(document, 'pointerup', ...pts[pts.length - 1]); await step() }
+}
+const LOG = ['press', 'start', 'drag', 'move', 'release', 'end', 'click']
+const REF = { press: 'onPress', start: 'onDragStart', drag: 'onDrag', move: 'onMove', release: 'onRelease', end: 'onDragEnd', click: 'onClick' }
+const logger = (log, ref) => Object.fromEntries(LOG.map(n => ref ? [REF[n], () => { log.push(n) }] : [n, () => { log.push(n) }]))
+
+// two copies side by side: mugitu's .m and the reference's .r, each in its own parent
+function two(stage, css = '', parent = '') {
+  stage.innerHTML = ['m', 'r'].map((c, i) => `<div style="position:absolute;left:${100 + i * 300}px;top:100px;width:200px;height:200px;${parent}"><div class="${c}" style="width:50px;height:50px;${css}"><a href="#x">a</a></div></div>`).join('')
+  return [stage.querySelector('.m'), stage.querySelector('.r')]
+}
+
+test('drag: follows the pointer on each axis, like the reference', async stage => {
+  const { Draggable } = await loadRef()
+  for (const [axis, type] of [['x', 'x'], ['y', 'y'], ['xy', 'x,y']]) {
+    const [m, r] = two(stage), a = drag(m, { axis }), b = Draggable.create(r, { type })[0]
+    for (const el of [m, r]) pe(el, 'pointerdown', 120, 120)
+    for (const [x, y] of [[125, 122], [160, 150], [90, 200]]) { pe(document, 'pointermove', x, y); await step(); near(a.x, b.x, 1e-6, `${axis} x`); near(a.y, b.y, 1e-6, `${axis} y`) }
+    pe(document, 'pointerup', 90, 200); await step()
+    a.kill(); b.kill()
+  }
+})
+
+test('drag: rotate turns around the center and keeps counting past a turn', async stage => {
+  stage.innerHTML = '<div class="m" style="position:absolute;left:200px;top:200px;width:100px;height:100px"></div>'
+  const m = stage.firstChild, r = m.getBoundingClientRect(), cx = r.x + 50, cy = r.y + 50, a = drag(m, { axis: 'rotate' })
+  const seq = [[cx + 40, cy], [cx + 40, cy + 40], [cx, cy + 40], [cx - 40, cy], [cx, cy - 40], [cx + 40, cy]], got = []
+  pe(m, 'pointerdown', ...seq[0])
+  for (const p of seq.slice(1)) { pe(document, 'pointermove', ...p); await step(); got.push(+a.rotate.toFixed(3)) }
+  pe(document, 'pointerup', ...seq[5])
+  eq(JSON.stringify(got), JSON.stringify([45, 90, 180, 270, 360]))
+  a.kill()
+})
+
+test('drag: inside a rotated and scaled parent the element stays under the pointer', async stage => {
+  const { Draggable } = await loadRef()
+  const [m, r] = two(stage, '', 'transform:rotate(45deg) scale(0.5)'), a = drag(m), b = Draggable.create(r)[0]
+  const rm = m.getBoundingClientRect()
+  pe(m, 'pointerdown', rm.x + 5, rm.y + 25); pe(r, 'pointerdown', rm.x + 5, rm.y + 25)
+  for (const dx of [50, 100]) { pe(document, 'pointermove', rm.x + 5 + dx, rm.y + 25); await step() }
+  near(a.x, b.x, 1e-3, 'x'); near(a.y, b.y, 1e-3, 'y')
+  const r1 = m.getBoundingClientRect()
+  near(r1.x - rm.x, 100, 0.5, 'moved with the pointer'); near(r1.y - rm.y, 0, 0.5, 'not across it')
+  pe(document, 'pointerup', 0, 0); a.kill(); b.kill()
+})
+
+test('drag: under 2 px is a click; the callbacks in the reference order', async stage => {
+  const { Draggable } = await loadRef()
+  const [m, r] = two(stage), lm = [], lr = []
+  const a = drag(m, { on: logger(lm) }), b = Draggable.create(r, logger(lr, true))[0]
+  // a click: 1.9 px, and 1.5 px on both axes
+  pe(m, 'pointerdown', 120, 120); pe(r, 'pointerdown', 120, 120)
+  pe(document, 'pointermove', 121.9, 120); pe(document, 'pointermove', 121.5, 121.5); await step()
+  pe(document, 'pointerup', 121.5, 121.5); await step()
+  eq(lm.join(), lr.join(), 'click'); eq(lm.join(), 'press,release,click'); eq(a.x, 0)
+  lm.length = lr.length = 0
+  await new Promise(r => setTimeout(r, 300)) // (the reference ignores a press right after a release)
+  // a drag: 2.1 px starts it, the x right away the pointer's
+  pe(m, 'pointerdown', 120, 120); pe(r, 'pointerdown', 120, 120)
+  pe(document, 'pointermove', 122.1, 120); near(a.x, 2.1, 1e-9, 'no jump'); pe(document, 'pointermove', 150, 130); await step()
+  pe(document, 'pointerup', 150, 130); await step()
+  eq(lm.join(), lr.join(), 'drag'); eq(lm.join(), 'press,move,start,move,drag,release,end')
+  a.kill(); b.kill()
+})
+
+test('drag: the click after a drag stops in the capture phase; a plain click goes through', async stage => {
+  const [m] = two(stage), a = drag(m), link = m.querySelector('a')
+  let n = 0; link.addEventListener('click', e => { n++; e.preventDefault() })
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120)
+  link.click(); eq(n, 0, 'stopped after a drag')
+  pe(m, 'pointerdown', 160, 120); pe(document, 'pointerup', 160, 120)
+  link.click(); eq(n, 1, 'a click goes through')
+  a.kill()
+})
+
+test('drag: false from on.move or on.drag undoes that move', async stage => {
+  const [m] = two(stage)
+  let block = 'move'
+  const a = drag(m, { on: { move() { return block === 'move' && this.pointer.x > 150 ? false : undefined }, drag() { return block === 'drag' && this.x > 50 ? false : undefined } } })
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 140, 120); await step(); eq(a.x, 20)
+  pe(document, 'pointermove', 170, 120); await step(); eq(a.x, 20, 'move refused')
+  block = 'drag'; pe(document, 'pointermove', 180, 120); await step()
+  eq(a.x, 20, 'drag refused'); ok(/translate\(20px/.test(m.style.transform), m.style.transform)
+  pe(document, 'pointermove', 160, 120); await step(); eq(a.x, 40)
+  pe(document, 'pointerup', 160, 120); a.kill()
+})
+
+test('drag: the element is written in the engine flush, not in the event', async stage => {
+  const [m] = two(stage), a = drag(m)
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120)
+  eq(m.style.transform, '', 'nothing in the event')
+  engine.tick(1 / 60); ok(/translate\(40px/.test(m.style.transform), m.style.transform)
+  pe(document, 'pointerup', 160, 120); a.kill()
+})
+
+test('drag: handle, cursor, raise and touch-action like the reference', async stage => {
+  const { Draggable } = await loadRef()
+  const [m, r] = two(stage)
+  for (const [axis, type] of [['xy', 'x,y'], ['x', 'x'], ['y', 'y'], ['rotate', 'rotation']]) {
+    const a = drag(m, { axis }), b = Draggable.create(r, { type })[0]
+    eq(m.style.touchAction, r.style.touchAction, axis); a.kill(); b.kill()
+  }
+  eq(drag(m, { axis: 'x', nativeScroll: false }).kill() ?? m.style.touchAction, '', 'killed: touch-action back')
+  const a = drag(m), b = Draggable.create(r)[0]
+  eq(m.style.cursor, 'grab'); pe(m, 'pointerdown', 120, 120); pe(r, 'pointerdown', 120, 120)
+  eq(m.style.cursor, r.style.cursor, 'active cursor'); ok(+m.style.zIndex >= 1000, 'raised')
+  const z = +m.style.zIndex; pe(document, 'pointerup', 120, 120); pe(m, 'pointerdown', 120, 120); eq(+m.style.zIndex, z + 1, 'raised above the last')
+  pe(document, 'pointerup', 120, 120); a.kill(); b.kill()
+  const c = drag(m, { raise: false, cursor: { idle: 'move', active: 'crosshair' } }); m.style.zIndex = ''
+  eq(m.style.cursor, 'move'); pe(m, 'pointerdown', 120, 120); eq(m.style.cursor, 'crosshair'); eq(m.style.zIndex, '')
+  pe(document, 'pointerup', 120, 120); c.kill()
+  const d = drag(m, { cursor: false }); eq(m.style.cursor, ''); d.kill()
+  // handle: pressing it drags the element; pressing the element elsewhere does not
+  stage.innerHTML = '<div class="k" style="position:absolute;left:100px;top:100px;width:100px;height:100px"><div class="h" style="width:20px;height:20px"></div></div>'
+  const k = stage.querySelector('.k'), h = stage.querySelector('.h'), e = drag(k, { handle: '.h' })
+  eq(h.style.touchAction, 'none'); eq(k.style.touchAction, '')
+  pe(k, 'pointerdown', 180, 180); pe(document, 'pointermove', 200, 180); await step(); pe(document, 'pointerup', 200, 180); eq(e.x, 0, 'not from the element')
+  pe(h, 'pointerdown', 110, 110); pe(document, 'pointermove', 130, 110); await step(); pe(document, 'pointerup', 130, 110); eq(e.x, 20, 'from the handle')
+  e.kill()
+})
+
+test('drag: enable, disable, drag.get, kill and kill(el)', async stage => {
+  const [m] = two(stage), a = drag(m)
+  eq(drag.get(m), a)
+  a.disable(); eq(m.style.touchAction, ''); eq(m.style.cursor, '')
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120); eq(a.x, 0, 'disabled')
+  a.enable(); eq(m.style.cursor, 'grab')
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120); eq(a.x, 40, 'enabled')
+  kill(m); eq(drag.get(m), undefined, 'kill(el) kills the drag'); eq(m.style.cursor, '')
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 180, 120); await step(); pe(document, 'pointerup', 180, 120); eq(a.x, 40, 'no listeners left')
+  const many = drag([m, m.parentNode.nextSibling.firstChild]); ok(Array.isArray(many) && many.length === 2, 'one per element'); many.forEach(d => d.kill())
+})

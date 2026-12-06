@@ -35,6 +35,8 @@ const cases = [
   { name: '  text (adds)', minus: 'core', of: 'core + text', budget: 2.5 },
   { name: 'core + fling', code: `${CORE}; export * from '${root}fling.mjs'` },
   { name: '  fling (adds)', minus: 'core', of: 'core + fling', budget: 1.2 },
+  { name: 'core + fling + drag', code: `${CORE}; export * from '${root}fling.mjs'; export * from '${root}drag.mjs'` },
+  { name: '  drag (adds)', minus: 'core + fling', of: 'core + fling + drag', budget: 5 },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 
