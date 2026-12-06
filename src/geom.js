@@ -6,6 +6,8 @@ const ARGS = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 }
 
 // SVG arc (endpoint form) → cubics of at most 90° each (SVG 1.1, F.6.5)
 function arc(out, x0, y0, rx, ry, phi, large, sweep, x, y) {
+  // an arc that ends where it starts is left out (SVG F.6.2)
+  if (x0 === x && y0 === y) return
   if (!rx || !ry) return out.push(x0, y0, x, y, x, y)
   const r = phi * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r)
   const dx = (x0 - x) / 2, dy = (y0 - y) / 2, x1 = cos * dx + sin * dy, y1 = -sin * dx + cos * dy
@@ -41,6 +43,8 @@ export function parse(d) {
     if (/[a-zA-Z]/.test(tk[i])) cmd = tk[i++]
     else if (!cmd) { i++; continue }
     const lo = cmd.toLowerCase(), rel = cmd !== cmd.toUpperCase() ? 1 : 0, n = ARGS[lo]
+    // arc flags may be written together ("0 1080 0"): each is one digit
+    if (lo === 'a') for (const j of [i + 3, i + 4]) { const f = tk[j]; f && f.length > 1 && /^[01]/.test(f) && tk.splice(j, 1, f[0], f.slice(1)) }
     const a = tk.slice(i, i + n).map(Number); i += n
     if (a.length < n) break
     const X = v => v + rel * x, Y = v => v + rel * y
@@ -69,7 +73,8 @@ export function parse(d) {
     }
     prev = lo
   }
-  return raw
+  // a lone moveto draws nothing
+  return raw.filter(s => s.length > 2)
 }
 
 const r = (v, d) => +v.toFixed(d)

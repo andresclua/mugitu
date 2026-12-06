@@ -44,7 +44,7 @@ if (lib === 'gsap') {
   const src = q.has('src'), { tweenFromTo, tweenTo } = await import(src ? '/src/index.js' : '/dist/index.mjs')
   await import(src ? '/src/svg.js' : '/dist/svg.mjs')
   let t
-  start = () => { t = kind === 'trace' ? tweenFromTo(paths, { trace: 0 }, { trace: 1, duration: 1, easing: 'linear' }) : tweenTo(el, { morph: B, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
+  start = () => { t = kind === 'trace' ? tweenFromTo(paths, { trace: [0, 1], duration: 1, easing: 'linear' }) : tweenTo(el, { morph: B, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
   seek = p => { t.progress = p }; stop = () => { t && t.revert(); reset() }
 }
 // the start: make + first frame + the layout it leaves

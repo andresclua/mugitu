@@ -40,3 +40,16 @@ test('geom: split at 0.5 halves a cubic', () => {
   near(l[6], m.x); near(l[7], m.y); near(r[0], m.x); near(r[1], m.y)
   near(cubicAt(l, 1).x, cubicAt(r, 0).x)
 })
+
+test('geom: arc flags written together (0 1080 0) parse like the browser', () => {
+  const a = parse('M10 50a40 40 0 1080 0a40 40 0 10-80 0z'), b = parse('M10 50a40 40 0 1 0 80 0a40 40 0 1 0 -80 0z')
+  assert.equal(a.length, 1); assert.equal(a[0].length, b[0].length)
+  a[0].forEach((v, i) => near(v, b[0][i], 1e-9))
+})
+
+test('geom: an arc that ends where it starts is left out, and a lone moveto makes no subpath', () => {
+  const s = stringify(parse('M10 10A5 5 0 0 1 10 10L20 20'))
+  assert.ok(!/NaN/.test(s), s)
+  const r = parse('M0 0M10 10L20 20')
+  assert.equal(r.length, 1); assert.equal(r[0][0], 10)
+})

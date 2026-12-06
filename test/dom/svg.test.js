@@ -198,7 +198,9 @@ test('morph: different numbers of subpaths (a ring to a circle)', async stage =>
 test('morph: startPoint auto picks the rotation with the least travel; reverse only without fill', () => {
   const [A, B] = svg.match(STAR, CIRC), k = B.startPoint
   ok(Number.isInteger(k), 'startPoint is the chosen rotation')
-  const cost = (a, b) => { let c = 0; for (let i = 0; i < a.length; i += 6) c += (a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2; return c }
+  // (travel with the two centres laid on each other)
+  const ctr = s => { let x = 0, y = 0, n = 0; for (let i = 0; i < s.length; i += 6) { x += s[i]; y += s[i + 1]; n++ } return [x / n, y / n] }
+  const cost = (a, b) => { const [ax, ay] = ctr(a), [bx, by] = ctr(b); let c = 0; for (let i = 0; i < a.length; i += 6) c += (a[i] - b[i] - ax + bx) ** 2 + (a[i + 1] - b[i + 1] - ay + by) ** 2; return c }
   // the same B rotated by every other start: none costs less
   const b = B[0], best = cost(A[0], b), n = (b.length - 2) / 6
   for (let j = 1; j < n; j++) {
@@ -387,3 +389,35 @@ test('even without the import throws a clear error', () => {
   } finally { if (h) svg._even = h }
 })
 
+
+// ---- review fixes
+test('morph: tweenFrom starts at the target and ends with the element\'s own d', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path class="m" d="${CIRC}"/><path class="r" d="${CIRC}"/></svg>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenFrom(m, { morph: STAR, duration: 1, easing: 'linear' }), b = gsap.from(r, { morphSVG: STAR, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0, 0.5]) { a.progress = p; b.progress(p); nearBox(bbox(m), bbox(r), p ? 3 : 0.5, `p${p}`) }
+  a.progress = 1; eq(m.getAttribute('d'), CIRC, 'p1')
+  a.revert(); eq(m.getAttribute('d'), CIRC, 'revert')
+})
+
+test('trace live: the drawn part follows a new length', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200" viewBox="0 0 300 200"><path class="m" d="M10 10 L110 10" vector-effect="non-scaling-stroke" stroke="black"/><path class="r" d="M10 10 L110 10" vector-effect="non-scaling-stroke" stroke="black"/></svg>`
+  const s = stage.querySelector('svg'), m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenFromTo(m, { trace: [0, 1], duration: 1, easing: 'linear' }), b = gsap.fromTo(r, { drawSVG: 0 }, { drawSVG: '100%', duration: 1, ease: 'none', paused: true })
+  a.pause(); a.progress = 0.5; b.progress(0.5)
+  s.setAttribute('width', 600); s.setAttribute('height', 400)
+  a.progress = 1; b.progress(1)
+  eq(getComputedStyle(m).strokeDasharray, getComputedStyle(r).strokeDasharray, 'p1 after resize')
+})
+
+test('morph: shapes of about the same size pair by position, like the reference', async stage => {
+  const A = 'M10 50 A10 10 0 1 1 10.01 50 Z M70 50 A10.2 10.2 0 1 1 70.01 50 Z', B = 'M10 120 A10.2 10.2 0 1 1 10.01 120 Z M70 120 A10 10 0 1 1 70.01 120 Z'
+  const { a, b, m, r } = await sameMorph(stage, { from: A, to: B })
+  a.progress = 0.5; b.progress(0.5)
+  const xs = el => parse(el.getAttribute('d')).map(s => Math.round(box(s)[0])).sort((p, q) => p - q)
+  const box = s => { let x = Infinity; for (let i = 0; i < s.length; i += 2) x = Math.min(x, s[i]); return [x] }
+  eq(xs(m).join(), xs(r).join(), 'each circle goes straight down')
+})

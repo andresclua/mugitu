@@ -59,7 +59,8 @@ function draw(st, s, e, L, wrap, m) {
 registerProp('trace', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const st = t.style, orig = [st.strokeDasharray, st.strokeDashoffset], cs = getComputedStyle(t), nss = cs.vectorEffect === 'non-scaling-stroke', m = {}
-  let L = length(t, cs)
+  let L = length(t, cs), k = 1
+  const L0 = L
   const many = Array.isArray(v), from = tw._mode === 'from', now = traced(t, cs, L)
   // (a plain stroke reads a pixel past its end, but animates from and to its length, like the reference)
   const cur = { s: now.start, e: Math.min(now.end, L), wrap: true }
@@ -69,7 +70,7 @@ registerProp('trace', (t, v, tw, i) => {
   const idle = !from && !many && st.strokeDasharray === '' && cs.strokeDasharray === 'none' && b.s === 0 && b.e === L
   return {
     t, k: 'trace', i,
-    render(e) { if (idle) return; if (live) L = length(t, cs); draw(st, a.s + (b.s - a.s) * e, a.e + (b.e - a.e) * e, L, flags.wrap, m) },
+    render(e) { if (idle) return; if (live) k = (L = length(t, cs)) / L0; draw(st, (a.s + (b.s - a.s) * e) * k, (a.e + (b.e - a.e) * e) * k, L, flags.wrap, m) },
     revert() { st.strokeDasharray = orig[0]; st.strokeDashoffset = orig[1]; m.o = m.d = null; t.getAttribute('style') === '' && t.removeAttribute('style') }
   }
 })
@@ -91,7 +92,8 @@ function box(raw) {
 function info(s) {
   const k = s.length
   if (s.closed && k > 8 && Math.hypot(s[k - 2] - s[k - 8], s[k - 1] - s[k - 7]) < 0.1) { const c = s.closed; s = s.slice(0, -6); s.closed = c }
-  const [x, y, w, h] = box([s])
+  // the box of its anchors, like the reference
+  const [x, y, w, h] = box([s.filter((_, i) => i % 6 < 2)])
   return { s, cx: x + w / 2, cy: y + h / 2, size: w * h, n: (s.length - 2) / 6 }
 }
 // a subpath that is only a point (it grows from there): as many segments as its partner
@@ -111,20 +113,23 @@ function grow(s, n) {
 
 const rev = s => { const o = [s[s.length - 2], s[s.length - 1]]; for (let i = s.length - 8; i >= 0; i -= 6) o.push(s[i + 4], s[i + 5], s[i + 2], s[i + 3], s[i], s[i + 1]); o.closed = s.closed; return o }
 const rot = (s, k) => { if (!k) return s; const body = s.slice(2 + k * 6).concat(s.slice(2, 2 + k * 6)), o = [body[body.length - 2], body[body.length - 1], ...body]; o.closed = s.closed; return o }
-// the travel of a's anchors to b's when b starts at its anchor k (closed: b's last anchor is its first); stops past best
-const cost = (a, b, k, n, best) => { let c = 0; for (let i = 0, j = k * 6, e = n * 6; i <= e && c < best; i += 6, j += 6) { k && j >= e && (j -= e); const x = a[i] - b[j], y = a[i + 1] - b[j + 1]; c += x * x + y * y } return c }
+// the travel of a's anchors to b's when b starts at its anchor k (closed: b's last anchor is its first), the shapes' centres
+// laid on each other (o: the centre of a minus the centre of b), so a shape that only moves does not turn; stops past best
+const cost = (a, b, k, n, best, ox, oy) => { let c = 0; for (let i = 0, j = k * 6, e = n * 6; i <= e && c < best; i += 6, j += 6) { k && j >= e && (j -= e); const x = a[i] - b[j] - ox, y = a[i + 1] - b[j + 1] - oy; c += x * x + y * y } return c }
 
 // two shapes made the same: the same subpaths, paired (pair), with the same segments, b turned to start where travel is least
 function match(a, b, o = {}) {
   const { pair = D.pair, startPoint = 'auto', fill } = o
   let A = toRaw(a).map(info), B = toRaw(b).map(info)
   const key = pair === 'complexity' ? 'n' : 'size'
-  A.sort((p, q) => q[key] - p[key]); B.sort((p, q) => q[key] - p[key])
+  // by size, biggest first; sizes within 10 % of each other go by position (left, then top), like the reference
+  const by = (p, q) => key === 'size' && Math.abs(q.size - p.size) < (p.size + q.size) / 20 ? p.cx - q.cx || p.cy - q.cy : q[key] - p[key]
+  A.sort(by); B.sort(by)
   if (pair === 'position') { const left = B.slice(); B = A.map(x => { let j = 0, d = Infinity; left.forEach((y, k) => { const e = Math.hypot(x.cx - y.cx, x.cy - y.cy); if (e < d) { d = e; j = k } }); return left.splice(j, 1)[0] }).filter(Boolean).concat(left) }
   const ra = [], rb = []
   let first
   for (let i = 0; i < Math.max(A.length, B.length); i++) {
-    const p = A[i], q = B[i]
+    const p = A[i], q = B[i], ox = p && q ? p.cx - q.cx : 0, oy = p && q ? p.cy - q.cy : 0
     let x = p ? p.s : dot(q, q.n, q.s.closed), y = q ? q.s : dot(p, p.n, p.s.closed)
     let n = Math.max((x.length - 2) / 6, (y.length - 2) / 6)
     if (o.even) {
@@ -138,7 +143,7 @@ function match(a, b, o = {}) {
       let best = Infinity
       for (const r of fill === 'none' || !y.closed ? [0, 1] : [0]) {
         const yy = r ? rev(y) : y
-        for (let j = 0; j < (y.closed ? n : 1); j++) { const c = cost(x, yy, j, n, best); if (c < best) { best = c; k = j; back = !!r } }
+        for (let j = 0; j < (y.closed ? n : 1); j++) { const c = cost(x, yy, j, n, best, ox, oy); if (c < best) { best = c; k = j; back = !!r } }
       }
     } else if (typeof sp === 'number') k = Math.abs(sp) % n
     y = rot(back ? rev(y) : y, k)
@@ -191,8 +196,9 @@ const str = (raw, d) => { const f = 10 ** d; return raw.map(s => { const o = [];
 registerProp('morph', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const o = { ...D, ...(v && v.to ? v : { to: v }) }, orig = t.getAttribute('d'), to = o.to
-  const end = isD(to) ? to : $(to).tagName.toLowerCase() === 'path' ? $(to).getAttribute('d') : stringify(shapeToRaw($(to)), 5)
-  const [A, B] = match(orig, to, { ...o, fill: getComputedStyle(t).fill })
+  const back = tw._mode === 'from', goal = isD(to) ? to : $(to).tagName.toLowerCase() === 'path' ? $(to).getAttribute('d') : stringify(shapeToRaw($(to)), 5)
+  // tweenFrom: from the target to the element's own shape
+  const end = back ? orig : goal, [A, B] = match(back ? goal : orig, end, { ...o, fill: getComputedStyle(t).fill })
   const cur = A.map(s => { const c = s.slice(); c.closed = s.closed; return c })
   const turn = o.mode === 'rotational' && rotational(A, B, o)
   return {
