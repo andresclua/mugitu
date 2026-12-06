@@ -1,18 +1,25 @@
 // mugitu/path: along (move along a stroke). Importing it registers the key.
 import { registerProp, registerOption } from './plugins.js'
-import { adapterFor } from './adapters.js'
 import { parse, shapeToRaw, measure, pointAt } from './geom.js'
 import { globalMatrix, size } from './matrix.js'
 
 const $ = v => typeof v === 'string' ? document.querySelector(v) : v
-const toRaw = v => Array.isArray(v) ? v : typeof v === 'string' && /^\s*[Mm]/.test(v) ? parse(v) : shapeToRaw($(v))
+const isD = v => typeof v === 'string' && /^\s*[Mm]/.test(v)
+const toRaw = v => Array.isArray(v) ? v : isD(v) ? parse(v) : shapeToRaw($(v))
 const KEYS = ['x', 'y', 'rotate']
 
 // the track that moves t along raw. x and y are the path's points (plus offset), or with alignTo: an element, the points
 // laid on the screen where that element draws them, t's pivot on them; 'self': the path starts where t is. span picks the
 // part (past 1 it goes round, start > end backwards); face turns t with the path (true, or that many degrees more)
-function track(t, raw, o, tw, i) {
-  const ad = adapterFor(t), m = measure(raw, o.samples), { start = 0, end = 1 } = o.span || {}, { x: ox = 0, y: oy = 0 } = o.offset || {}
+// the last path read and measured: many targets on one path read it once
+let last = {}
+const read = (v, n) => {
+  const d = v && v.getAttribute ? v.tagName + v.getAttribute('d') + v.getAttribute('points') : v
+  return typeof d === 'string' && last.d === d && last.n === n ? last : (last = { d, n, raw: toRaw(v) })
+}
+
+function track(t, raw, o, tw, i, ad, m = measure(raw, o.samples)) {
+  const { start = 0, end = 1 } = o.span || {}, { x: ox = 0, y: oy = 0 } = o.offset || {}
   const snap = KEYS.map(k => ad.snapshot ? ad.snapshot(t, k) : ad.get(t, k)), al = o.alignTo, face = o.face === true ? 0 : o.face
   const x0 = parseFloat(ad.get(t, 'x')) || 0, y0 = parseFloat(ad.get(t, 'y')) || 0
   let C, turn = 0, px = 0, py = 0
@@ -38,10 +45,12 @@ function track(t, raw, o, tw, i) {
   }
 }
 
-registerProp('along', (t, v, tw, i) => {
+// (ad: the tween's adapter for t, how x, y and rotate are read and written)
+registerProp('along', (t, v, tw, i, ad) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const o = v && typeof v === 'object' && !v.nodeType && !Array.isArray(v) ? v : { path: v }
-  return track(t, toRaw(o.path), o, tw, i)
+  const r = read(isD(o.path) ? o.path : $(o.path), o.samples)
+  return track(t, r.raw, o, tw, i, ad, r.m ||= measure(r.raw, o.samples))
 })
 
 // ---- bend: keyframes joined by a curve through them
@@ -84,8 +93,8 @@ registerOption('bend', (tw, c) => {
   }
   for (const k in pr) if (nums(pr[k])) {
     const s = curve1(pr[k], c), n = pr[k].length - 1, key = 'bend:' + k
-    registerProp(key, (t, _, tw2, i) => {
-      const ad = adapterFor(t), orig = ad.get(t, k)
+    registerProp(key, (t, _, tw2, i, ad) => {
+      const orig = ad.get(t, k)
       return {
         t, k, i,
         render(e) {

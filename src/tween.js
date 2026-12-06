@@ -90,7 +90,7 @@ export class Tween extends Animation {
       }
       for (const k in this._props) {
         const h = propHandler(k)
-        if (h) { tracks.push(h(t, this._props[k], this, i)); continue }
+        if (h) { tracks.push(h(t, this._props[k], this, i, ad)); continue }
         let v = this._props[k]
         if (typeof v === 'function' && !Array.isArray(v)) v = v(i, t, targets)
         if (Array.isArray(v)) add(k, v.map((x, j) => [j / (v.length - 1 || 1), x]))
