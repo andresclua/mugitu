@@ -59,9 +59,14 @@ window.__lframe = () => {
   tw.forEach(x => x.kill()); return ms
 }
 // world: a frame of 300 boxes falling and piling up (frames 30 to 150), and a stack of 10 for 2 s
-const frames = (els, a, b) => { const k = world(els); for (let i = 0; i < a; i++) render(); const t = pnow(); for (let f = a; f < b; f++) render(); const ms = (pnow() - t) / (b - a); k(); return ms }
-window.__world = () => frames(boxes(N, grid), 30, 150)
-window.__stack = () => frames(boxes(10, stack), 0, 80) // until mugitu's stack sleeps (frame ~80)
-window.__rest = () => frames(boxes(10, stack), 150, 270) // resting: mugitu's bodies sleep, matter's keep stepping
+// timed frames a…b, over reps fresh worlds (a short window is under the timer's 0.1 ms step)
+const frames = (mk, a, b, reps = 1) => {
+  let ms = 0
+  for (let r = 0; r < reps; r++) { const k = world(mk()); for (let i = 0; i < a; i++) render(); const t = pnow(); for (let f = a; f < b; f++) render(); ms += pnow() - t; k() }
+  return ms / (b - a) / reps
+}
+window.__world = () => frames(() => boxes(N, grid), 30, 150)
+window.__stack = () => frames(() => boxes(10, stack), 0, 80, 8) // until mugitu's stack sleeps (frame ~80)
+window.__rest = () => frames(() => boxes(10, stack), 150, 270, 8) // resting: mugitu's bodies sleep, matter's keep stepping
 window.__ready = true
 </script>
