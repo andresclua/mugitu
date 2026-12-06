@@ -85,3 +85,136 @@ test('gesture: kill(el) and scope() stop it', async stage => {
   s.revert(); wheel(t, 100); await step()
   eq(got.join(), '', 'no callbacks after kill(el) or revert')
 })
+
+const pe = (el, type, x, y, o = {}) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y, ...o }))
+// press at the first point, move through the rest one frame each, release at the last
+async function stroke(t, pts, o) {
+  pe(t, 'pointerdown', ...pts[0], o)
+  for (const p of pts.slice(1)) { pe(t, 'pointermove', ...p, o); await step() }
+  pe(t, 'pointerup', ...pts[pts.length - 1], o); await step()
+}
+
+test('gesture: pointer press, start, drag, release, end and move, in the reference\'s order', async stage => {
+  const t = box(stage)
+  await same({ target: t, input: 'pointer' }, async () => {
+    await stroke(t, [[50, 50], [50, 60], [50, 70], [60, 80], [40, 90]])
+    pe(t, 'pointermove', 45, 95); await step() // a move with no press
+    pe(t, 'pointerdown', 50, 50); pe(t, 'pointermove', 51, 50); pe(t, 'pointerup', 51, 50); await step() // no frame between
+    await stroke(t, [[50, 50], [70, 70]], { pointerType: 'touch' })
+  })
+})
+
+test('gesture: a press with no move, then a click', async stage => {
+  const t = box(stage)
+  await same({ target: t, input: 'pointer' }, async () => {
+    pe(t, 'pointerdown', 50, 50); pe(t, 'pointerup', 50, 50); t.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 })); await step()
+    await stroke(t, [[50, 50], [80, 50]]); t.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 80, clientY: 50 })); await step()
+  })
+})
+
+test('gesture: dragThreshold holds start until the press moved that far', async stage => {
+  const t = box(stage), got = []
+  const g = gesture({ target: t, input: 'pointer', dragThreshold: 10, on: { start: () => got.push('start'), drag: s => got.push('drag ' + s.dx) } })
+  await stroke(t, [[50, 50], [56, 50], [62, 50], [64, 50]])
+  eq(got.join(), 'start,drag 6,drag 2', 'starts once 12 px away')
+  g.kill()
+})
+
+test('gesture: lock keeps the first axis of a drag', async stage => {
+  const t = box(stage)
+  await same({ target: t, input: 'pointer', lock: true }, async () => {
+    await stroke(t, [[50, 50], [70, 55], [70, 95], [90, 95]])
+    await stroke(t, [[50, 50], [52, 80], [90, 80]])
+  })
+})
+
+test('gesture: enter and leave on the target', async stage => {
+  const t = box(stage)
+  await same({ target: t, input: 'pointer' }, async () => {
+    pe(t, 'pointerenter', 10, 10, { buttons: 0, bubbles: false }); await step()
+    pe(t, 'pointerleave', 400, 400, { buttons: 0, bubbles: false }); await step()
+  })
+})
+
+test('gesture: wheel and pointer together on one target', async stage => {
+  const t = box(stage)
+  await same({ target: t, input: 'wheel,pointer' }, async () => {
+    pe(t, 'pointerdown', 50, 50); pe(t, 'pointermove', 60, 50); wheel(t, 30); await step()
+    pe(t, 'pointerup', 60, 50); await step()
+  })
+})
+
+test('gesture: rest fires restDelay after the last event', async stage => {
+  const t = box(stage), got = []
+  const g = gesture({ target: t, input: 'wheel pointer', restDelay: 0.25, on: { rest: () => got.push(engine.time) } })
+  const t0 = engine.time
+  wheel(t, 10); await step()
+  for (let i = 0; i < 9; i++) engine.tick(1 / 60) // 0.17 s
+  eq(got.length, 0, 'not yet')
+  for (let i = 0; i < 9; i++) engine.tick(1 / 60) // 0.32 s
+  eq(got.length, 1, 'once')
+  ok(got[0] - t0 >= 0.25 && got[0] - t0 < 0.27, `at 0.25 s: ${got[0] - t0}`)
+  await stroke(t, [[50, 50], [60, 50]])
+  for (let i = 0; i < 20; i++) engine.tick(1 / 60)
+  eq(got.length, 2, 'also after a drag')
+  g.kill()
+})
+
+test('gesture: vx/vy close to the reference while dragging, 0 after it stops', async stage => {
+  const { Observer } = await loadRef()
+  const t = box(stage), a = gesture({ target: t, input: 'pointer' }), b = Observer.create({ target: t, type: 'pointer' })
+  pe(t, 'pointerdown', 50, 50)
+  const t0 = performance.now()
+  for (let i = 1; i <= 12; i++) { await frame(); const x = 50 + (performance.now() - t0) * 0.6; pe(t, 'pointermove', x, 50 + (x - 50) / 2); engine.tick(1 / 60) }
+  await frame() // (the reference updates its velocity in its own frame)
+  ok(Math.abs(a.vx - b.velocityX) <= 0.15 * Math.abs(b.velocityX), `vx ${a.vx} vs ${b.velocityX}`)
+  ok(Math.abs(a.vy - b.velocityY) <= 0.15 * Math.abs(b.velocityY), `vy ${a.vy} vs ${b.velocityY}`)
+  for (let i = 0; i < 18; i++) engine.tick(1 / 60)
+  ok(a.vx > 0, `still falling at 0.3 s: ${a.vx}`)
+  for (let i = 0; i < 14; i++) engine.tick(1 / 60)
+  eq(a.vx, 0, 'vx 0 after half a second'); eq(a.vy, 0, 'vy 0')
+  pe(t, 'pointerup', 200, 125); a.kill(); b.kill()
+})
+
+test('gesture: prevent makes the listeners active and cancels the event', async stage => {
+  const t = box(stage)
+  for (const prevent of [true, false]) {
+    const g = gesture({ target: t, input: 'wheel pointer', prevent })
+    const mv = new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 1, clientX: 60, clientY: 50 })
+    const wv = new WheelEvent('wheel', { deltaY: 10, bubbles: true, cancelable: true })
+    pe(t, 'pointerdown', 50, 50); t.dispatchEvent(mv); t.dispatchEvent(wv); pe(t, 'pointerup', 60, 50)
+    eq(mv.defaultPrevented, prevent, 'move'); eq(wv.defaultPrevented, prevent, 'wheel')
+    g.kill()
+  }
+})
+
+test('gesture: ignore and filter skip events', async stage => {
+  stage.innerHTML = '<div style="width:300px;height:300px"><div class="no" style="width:50px;height:50px"></div></div>'
+  const t = stage.firstChild, no = t.firstChild
+  await same({ target: t, input: 'pointer', ignore: '.no' }, async () => {
+    await stroke(no, [[10, 10], [30, 10]])
+    await stroke(t, [[100, 100], [120, 100]])
+  })
+  const got = []
+  const g = gesture({ target: t, input: 'pointer wheel', filter: (e, isPointer) => !isPointer, on: { press: () => got.push('press'), wheel: () => got.push('wheel') } })
+  await stroke(t, [[100, 100], [120, 100]]); wheel(t, 10); await step()
+  eq(got.join(), 'wheel', 'filter drops the pointer'); g.kill()
+})
+
+test('gesture: disable while pressed, then enable', async stage => {
+  const t = box(stage), got = []
+  const g = gesture({ target: t, input: 'pointer', on: Object.fromEntries(['press', 'release', 'end', 'click', 'drag'].map(n => [n, () => got.push(n)])) })
+  pe(t, 'pointerdown', 50, 50); pe(t, 'pointermove', 60, 50); await step()
+  g.disable(); eq(g.pressed, false, 'not pressed'); eq(g.dragging, false, 'not dragging')
+  pe(document, 'pointerup', 60, 50); await step()
+  g.enable(); await stroke(t, [[50, 50], [55, 50]])
+  eq(got.join(), 'press,drag,press,drag,end,release', 'nothing late, the next press is clean')
+  g.kill()
+})
+
+test('gesture: kill inside a callback', async stage => {
+  const t = box(stage), got = []
+  gesture({ target: t, input: 'wheel', on: { down: g => { got.push('down'); g.kill() }, changeY: () => got.push('changeY'), wheel: () => got.push('wheel') } })
+  wheel(t, 10); await step(); wheel(t, 10); await step()
+  eq(got.join(), 'down', 'nothing after kill')
+})

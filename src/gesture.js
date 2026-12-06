@@ -15,7 +15,8 @@ export class Gesture {
     this.dx = this.dy = this.vx = this.vy = this._px = this._py = 0
     this._sx = this._sy = 1 // the last sense of each axis; the first one counts as positive
     this.pressed = this.dragging = this.enabled = false
-    this._s = [sampler(), sampler()]
+    this._lx = this._ly = 0
+    this._s = [sampler(1), sampler(1)]
     const opt = { passive: !o.prevent }, h = this._h = [], inp = o.input
     if (/wheel/.test(inp)) h.push([t, 'wheel', e => {
       if (!this._ok(e)) return
@@ -27,6 +28,37 @@ export class Gesture {
       const [x, y] = this._pos()
       this._add((x - this._x) * o.scrollScale, (y - this._y) * o.scrollScale); this._x = x; this._y = y
     }, opt])
+    const pt = /pointer/.test(inp), tc = /touch/.test(inp)
+    if (pt || tc) {
+      const mine = e => pt || e.pointerType !== 'mouse'
+      const move = e => {
+        if (this.pressed ? e.pointerId !== this._id : e.currentTarget !== t || !mine(e) || !this._ok(e)) return
+        o.prevent && e.preventDefault()
+        let x = e.clientX - this._lx, y = e.clientY - this._ly
+        this._lx = e.clientX; this._ly = e.clientY
+        if (this.pressed) {
+          if (o.lock && !this._lk && (x || y)) { this._lk = Math.abs(x) >= Math.abs(y) ? 'x' : 'y'; this._lkn = 1 }
+          if (this._lk === 'x') y = 0; else if (this._lk === 'y') x = 0
+          if (!this.dragging && Math.hypot(e.clientX - this._ox, e.clientY - this._oy) >= o.dragThreshold) this.dragging = true
+        }
+        this._m = 1; this._mt = engine.time; this._add(x, y)
+      }
+      h.push([t, 'pointerdown', e => {
+        if (this.pressed || !mine(e) || !this._ok(e)) return
+        this.pressed = true; this._id = e.pointerId; this._st = this._lk = this._z = this.dx = this.dy = 0
+        this._lx = this._ox = e.clientX; this._ly = this._oy = e.clientY
+        this._call('press')
+        this._job ||= engine.add(this._tick ||= () => this._frame(), 'read')
+      }, opt], [t, 'pointermove', move, opt], [document, 'pointermove', move, opt])
+      for (const type of ['pointerup', 'pointercancel']) h.push([document, type, e => {
+        if (!this.pressed || e.pointerId !== this._id) return
+        if (this._p) { this._p = 0; this._flush() }
+        this.pressed = false
+        if (this.dragging) { this.dragging = false; this._call('end') }
+        this._call('release')
+      }, opt])
+      h.push([t, 'click', () => this._call('click'), opt], [t, 'pointerenter', () => this._call('enter'), opt], [t, 'pointerleave', () => this._call('leave'), opt])
+    }
     all.add(this)
     track({ revert: () => this.kill() })
     this.enable()
@@ -41,6 +73,7 @@ export class Gesture {
   }
 
   _add(x, y) {
+    if (this._z) this._z = this.dx = this.dy = 0 // a change shows its deltas until the next event
     this.dx += x; this.dy += y; this._px += x; this._py += y
     this._t = engine.time; this._r = 1
     if (this.o.perFrame) this._p = 1
@@ -59,16 +92,26 @@ export class Gesture {
       if (dx) { this._call(dx < 0 ? 'left' : 'right'); this._call('changeX'); if (sign(dx) !== this._sx) { this._sx = sign(dx); this._call('turnX') } }
       if (dy) { this._call(dy < 0 ? 'up' : 'down'); this._call('changeY'); if (sign(dy) !== this._sy) { this._sy = sign(dy); this._call('turnY') } }
     }
+    if (this._m) {
+      this._m = 0; this._call('move')
+      if (this.dragging) {
+        if (!this._st) { this._st = 1; this._call('start') }
+        this._call('drag')
+        if (this._lkn) { this._lkn = 0; this._call('lock') }
+      }
+    }
     if (this._w) { this._w = 0; this._call('wheel') }
-    if (ch) this.dx = this.dy = 0
+    if (ch) this._z = 1
   }
 
   // once per engine frame while there is something to do: the pending flush, the velocity and the rest timer
   _frame() {
     if (this._p) { this._p = 0; this._flush() }
+    if (this._dead) return
     const [a, b] = this._s, now = engine.time
     a.add(this._px, now); b.add(this._py, now)
-    this.vx = a.v(now); this.vy = b.v(now)
+    const still = now - (this._mt ?? this._t) > 0.5 // 0 after half a second without movement, as measured
+    this.vx = still ? 0 : a.v(now); this.vy = still ? 0 : b.v(now)
     if (this._r && now - this._t >= this.o.restDelay) { this._r = 0; this._call('rest') }
     if (!this._p && !this._r && !this.vx && !this.vy && !this.pressed) { this._job(); this._job = 0 }
   }
