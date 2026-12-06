@@ -82,3 +82,4 @@ svg.defaults({ decimals: 1, mode: 'rotational' })
 import 'mugitu/path'
 tweenTo('.a', { along: '#route' })
 tweenTo('.a', { along: { path: 'M0 0 L10 10', span: { start: 0.2, end: 1.5 }, offset: { x: 2 }, samples: 12 } })
+tweenTo('.a', { along: { path: '#r', alignTo: '#r', pivot: { x: 0.5, y: 0.5 }, face: 90 } })

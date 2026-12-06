@@ -54,3 +54,37 @@ test('along: revert and kill(el) put x and y back', async stage => {
   kill(m); ok(m.style.transform !== before, 'kill leaves it where it is')
   a.revert(); eq(m.style.transform, before)
 })
+
+// ---- alignTo, pivot, face: compared on screen (the two twins sit at the same place)
+async function onScreen(stage, { along, ref, at = [0, 0.3, 0.5, 0.8, 1], rot = false }) {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div style="height:60px"></div><div style="position:relative;padding:30px"><svg xmlns="${NS}" width="600" height="440" viewBox="0 0 300 220" style="margin-left:40px"><path id="p" d="${P}" fill="none" stroke="#000"/></svg>` +
+    `<div class="m" style="position:absolute;left:5px;top:12px;width:24px;height:12px;background:blue"></div><div class="r" style="position:absolute;left:5px;top:12px;width:24px;height:12px;background:red"></div></div>`
+  scrollTo(0, 25)
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { along, duration: 1, easing: 'linear' }), b = gsap.to(r, { motionPath: ref, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  const c = el => { const q = el.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width, q.height] }
+  for (const p of at) {
+    a.progress = p; b.progress(p)
+    const u = c(m), v = c(r)
+    for (let k = 0; k < (rot ? 4 : 2); k++) ok(Math.abs(u[k] - v[k]) <= 0.6, `${['cx', 'cy', 'w', 'h'][k]} at ${p}: ${u[k]} vs ${v[k]}`)
+  }
+  scrollTo(0, 0)
+}
+
+test('along alignTo: the element\'s pivot sits on the path on screen, like the reference', async stage => {
+  await onScreen(stage, { along: { path: '#p', alignTo: '#p', pivot: { x: 0.5, y: 0.5 } }, ref: { path: '#p', align: '#p', alignOrigin: [0.5, 0.5] } })
+  await onScreen(stage, { along: { path: '#p', alignTo: '#p' }, ref: { path: '#p', align: '#p' } })
+})
+
+test('along alignTo \'self\' and pivot { x: 0, y: 0 }', async stage => {
+  await onScreen(stage, { along: { path: '#p', alignTo: 'self' }, ref: { path: '#p', align: 'self' } })
+  await onScreen(stage, { along: { path: '#p', alignTo: 'self', pivot: { x: 0.5, y: 0.5 } }, ref: { path: '#p', align: 'self', alignOrigin: [0.5, 0.5] } })
+})
+
+test('along face: true and face: 90, like the reference', async stage => {
+  await same(stage, { along: { path: '#p', face: true }, ref: { path: '#p', autoRotate: true }, keys: ['x', 'y', 'rotate'] })
+  await same(stage, { along: { path: '#p', face: 90 }, ref: { path: '#p', autoRotate: 90 }, keys: ['x', 'y', 'rotate'] })
+  await onScreen(stage, { along: { path: '#p', alignTo: '#p', pivot: { x: 0.5, y: 0.5 }, face: true }, ref: { path: '#p', align: '#p', alignOrigin: [0.5, 0.5], autoRotate: true }, rot: true })
+})
