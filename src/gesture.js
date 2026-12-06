@@ -6,12 +6,14 @@ import { sampler } from './fling.js'
 
 const all = new Set()
 const sign = v => v < 0 ? -1 : 1
+const rt = () => performance.now() / 1000 // velocity runs on the real clock: the engine's stops while it sleeps
 
 export class Gesture {
   constructor(o) {
     this.o = o = { input: 'wheel touch pointer', threshold: 0, dragThreshold: 0, wheelScale: 1, scrollScale: 1, perFrame: true, restDelay: 0.25, ...o }
     this.on = o.on || {}
     const t = this.target = typeof o.target === 'string' ? document.querySelector(o.target) : o.target || window
+    if (!t) throw new Error(`gesture: no element matches '${o.target}'`)
     this.dx = this.dy = this._px = this._py = 0
     this._sx = this._sy = 1 // the last sense of each axis; the first one counts as positive
     this.pressed = this.dragging = this.enabled = false
@@ -62,7 +64,7 @@ export class Gesture {
       }
       // the move in the capture phase, as the reference does: a child that stops it does not stop the drag
       this._d = [['pointermove', move, { ...opt, capture: true }], ['pointerup', up, opt], ['pointercancel', up, opt]]
-      h.push([t, 'click', () => this._call('click'), opt], [t, 'pointerenter', () => this._call('enter'), opt], [t, 'pointerleave', () => this._call('leave'), opt])
+      for (const [type, n] of [['click', 'click'], ['pointerenter', 'enter'], ['pointerleave', 'leave']]) h.push([t, type, e => this._ok(e) && this._call(n), opt])
     }
     all.add(this)
     track({ revert: () => this.kill() })
@@ -72,7 +74,7 @@ export class Gesture {
   // px per second, from the samples of the moves; 0 half a second after the last movement, as measured
   get vx() { return this._v(0) }
   get vy() { return this._v(1) }
-  _v(i) { const now = engine.time; return now - (this._t ?? -1) > 0.5 ? 0 : this._s[i].v(now) }
+  _v(i) { const now = rt(); return now - (this._mt ?? -1) > 0.5 ? 0 : this._s[i].v(now) }
 
   _doc(on) { if (this._d) for (const [type, fn, opt] of this._d) document[on ? 'addEventListener' : 'removeEventListener'](type, fn, opt) }
 
@@ -87,7 +89,7 @@ export class Gesture {
   _add(x, y) {
     if (this._z) this._z = this.dx = this.dy = 0 // a change shows its deltas until the next event
     this.dx += x; this.dy += y; this._px += x; this._py += y
-    this._t = engine.time; this._r = !!this.on.rest
+    this._t = engine.time; this._mt = rt(); this._r = !!this.on.rest
     if (this.o.perFrame) this._p = 1
     else this._flush()
     if (this._p || this._r) this._job ||= engine.add(this._tick ||= () => this._frame(), 'read')
@@ -97,7 +99,7 @@ export class Gesture {
 
   // the measured order: change, then per axis its sense, changeX/Y and turnX/Y, then wheel; a change resets the deltas
   _flush() {
-    const { dx, dy } = this, t = this.o.threshold, now = engine.time
+    const { dx, dy } = this, t = this.o.threshold, now = rt()
     this._s[0].add(this._px, now); this._s[1].add(this._py, now) // sampled when handed out, as the reference does
     const ch = (dx || dy) && (Math.abs(dx) >= t || Math.abs(dy) >= t)
     if (ch) {
@@ -122,7 +124,7 @@ export class Gesture {
     if (this._p) { this._p = 0; this._flush() }
     if (this._dead) return
     if (this._r && engine.time - this._t >= this.o.restDelay) { this._r = 0; this._call('rest') }
-    if (!this._p && !this._r) { this._job(); this._job = 0 }
+    if (!this._p && !this._r && this._job) { this._job(); this._job = 0 } // (a callback may have disabled it)
   }
 
   enable() {

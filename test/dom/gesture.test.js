@@ -162,17 +162,19 @@ test('gesture: rest fires restDelay after the last event', async stage => {
 
 test('gesture: vx/vy close to the reference while dragging, 0 after it stops', async stage => {
   const { Observer } = await loadRef()
-  const t = box(stage), a = gesture({ target: t, input: 'pointer' }), b = Observer.create({ target: t, type: 'pointer' })
+  const t = box(stage), v = {}
+  const a = gesture({ target: t, input: 'pointer', on: { drag: g => { v.mx = g.vx; v.my = g.vy } } })
+  const b = Observer.create({ target: t, type: 'pointer', onDrag: s => { v.rx = s.velocityX; v.ry = s.velocityY } })
   pe(t, 'pointerdown', 50, 50)
   const t0 = performance.now()
   for (let i = 1; i <= 12; i++) { await frame(); const x = 50 + (performance.now() - t0) * 0.6; pe(t, 'pointermove', x, 50 + (x - 50) / 2); engine.tick(1 / 60) }
-  await frame() // (the reference updates its velocity in its own frame)
-  ok(Math.abs(a.vx - b.velocityX) <= 0.25 * Math.abs(b.velocityX), `vx ${a.vx} vs ${b.velocityX}`)
-  ok(Math.abs(a.vy - b.velocityY) <= 0.25 * Math.abs(b.velocityY), `vy ${a.vy} vs ${b.velocityY}`)
-  for (let i = 0; i < 18; i++) engine.tick(1 / 60)
-  ok(a.vx > 0, `still falling at 0.3 s: ${a.vx}`)
-  for (let i = 0; i < 14; i++) engine.tick(1 / 60)
-  eq(a.vx, 0, 'vx 0 after half a second'); eq(a.vy, 0, 'vy 0')
+  await frame() // (the reference hands out its moves in its own frame)
+  // each read where it is handed out: inside drag
+  ok(Math.abs(v.mx - v.rx) <= 0.25 * Math.abs(v.rx), `vx ${v.mx} vs ${v.rx}`)
+  ok(Math.abs(v.my - v.ry) <= 0.25 * Math.abs(v.ry), `vy ${v.my} vs ${v.ry}`)
+  const wait = ms => new Promise(r => setTimeout(r, ms)) // (velocity runs on the real clock)
+  await wait(250); ok(a.vx > 0, `still falling at 0.25 s: ${a.vx}`)
+  await wait(350); eq(a.vx, 0, 'vx 0 after half a second'); eq(a.vy, 0, 'vy 0')
   pe(t, 'pointerup', 200, 125); a.kill(); b.kill()
 })
 
@@ -248,4 +250,44 @@ test('gesture: a drag still hears moves a child stops, like the reference', asyn
     pe(t, 'pointerdown', 100, 100); pe(s, 'pointermove', 110, 100); await step(); pe(s, 'pointerup', 110, 100); await step()
   })
   s.removeEventListener('pointermove', stop)
+})
+
+test('fix: kill or disable inside a callback run by the engine frame does not throw', async stage => {
+  const t = box(stage)
+  const a = gesture({ target: t, input: 'wheel', restDelay: 0.05, on: { rest: g => g.kill() } })
+  const b = gesture({ target: t, input: 'wheel', on: { change: g => g.disable() } })
+  wheel(t, 10)
+  for (let i = 0; i < 10; i++) engine.tick(1 / 60)
+  ok(!a.enabled && !b.enabled, 'both stopped'); b.kill()
+})
+
+test('fix: velocity is 0 on a release after holding still, even while the engine sleeps', async stage => {
+  const t = box(stage), got = []
+  const g = gesture({ target: t, input: 'pointer', on: { release: s => got.push(s.vx) } })
+  pe(t, 'pointerdown', 50, 50); const t0 = performance.now()
+  for (let i = 1; i <= 10; i++) { await frame(); pe(t, 'pointermove', 50 + (performance.now() - t0) * 0.6, 50); engine.tick(1 / 60) }
+  await new Promise(r => setTimeout(r, 600)) // held still; no engine tick
+  pe(t, 'pointerup', 200, 50)
+  eq(got[0], 0, 'still: 0'); g.kill()
+})
+
+test('fix: two moves in one moment never give an infinite velocity', async stage => {
+  const t = box(stage), got = []
+  const g = gesture({ target: t, input: 'pointer', perFrame: false, on: { drag: s => got.push(s.vx) } })
+  pe(t, 'pointerdown', 50, 50); pe(t, 'pointermove', 60, 50); pe(t, 'pointermove', 70, 50); pe(t, 'pointerup', 70, 50)
+  ok(got.every(Number.isFinite), `finite: ${got}`); g.kill()
+})
+
+test('fix: click on an ignored child is skipped', async stage => {
+  stage.innerHTML = '<div style="width:300px;height:300px"><div class="no" style="width:50px;height:50px"></div></div>'
+  const t = stage.firstChild, no = t.firstChild
+  await same({ target: t, input: 'pointer', ignore: '.no' }, async () => {
+    pe(no, 'pointerdown', 10, 10); pe(no, 'pointerup', 10, 10); no.dispatchEvent(new MouseEvent('click', { bubbles: true })); await step()
+  })
+})
+
+test('fix: a target selector that matches nothing says so', async () => {
+  let msg = ''
+  try { gesture({ target: '.nothing-here' }) } catch (e) { msg = e.message }
+  ok(msg.includes('.nothing-here'), msg)
 })

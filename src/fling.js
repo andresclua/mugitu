@@ -19,10 +19,11 @@ export function sampler(cut = 0.3) {
   return {
     add(x, t = now()) {
       if (s.length && s[s.length - 1] === x) return
+      if (s[s.length - 2] === t) { s[s.length - 1] = x; return } // one sample per moment
       s.push(t, x)
       while (s.length > 4 && t - s[2] > 0.05) { s.shift(); s.shift() }
     },
-    v(t = now(), x = s[s.length - 1]) { const d = t - s[0]; return s.length < 4 || d > cut ? 0 : (x - s[1]) / d }
+    v(t = now(), x = s[s.length - 1]) { const d = t - s[0]; return s.length < 4 || d > cut || d <= 0 ? 0 : (x - s[1]) / d }
   }
 }
 
