@@ -339,3 +339,12 @@ test('drag: edgeScroll scrolls the nearest scroller by the distance to its edge 
   pe(w, 'pointerdown', 120, 120); pe(document, 'pointermove', 120, innerHeight - 5); for (let i = 0; i < 3; i++) engine.tick(1 / 60)
   eq(scrollY - y0, 39, 'the window scrolls'); pe(document, 'pointerup', 120, innerHeight - 5); a.kill(); scrollTo(0, 0)
 })
+
+test('drag: each drag follows its own pointer (two fingers, two drags)', async stage => {
+  const [m, r] = two(stage), a = drag(m), b = drag(r)
+  pe(m, 'pointerdown', 120, 120, { pointerId: 1 }); pe(r, 'pointerdown', 420, 120, { pointerId: 2 })
+  pe(document, 'pointermove', 460, 120, { pointerId: 2 }); await step()
+  eq(a.x, 0, 'the first stays'); eq(b.x, 40, 'the second moves')
+  pe(document, 'pointerup', 460, 120, { pointerId: 2 }); ok(a.pressed && !b.pressed, 'only the second released')
+  pe(document, 'pointerup', 120, 120, { pointerId: 1 }); a.kill(); b.kill()
+})

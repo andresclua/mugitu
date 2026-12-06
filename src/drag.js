@@ -30,7 +30,7 @@ class Drag {
     this.dragging = this.pressed = false
     this._s = { x: this.x, y: this.y, r: this.rotate }
     this._vx = this._vy = this._vr = sampler()
-    this._p = e => this._press(e); this._m = e => this._move(e); this._u = e => this._release(e)
+    this._p = e => this._press(e); this._m = e => e.pointerId === this._id && this._move(e); this._u = e => e.pointerId === this._id && this._release(e)
     // after a drag, the click that follows is stopped before it reaches anything inside
     this._c = e => { if (this._eat) { this._eat = false; e.stopPropagation(); e.preventDefault() } }
     this._cm = e => { this.o.contextMenu || e.preventDefault() }
@@ -127,6 +127,8 @@ class Drag {
       this._a = Math.atan2(e.clientY - this._s.cy, e.clientX - this._s.cx)
     }
     this.pointer = { x: e.clientX, y: e.clientY }
+    // only this pointer's moves and release count (another finger may drag something else)
+    this._id = e.pointerId
     try { forced || this.handle.setPointerCapture(e.pointerId) } catch {}
     DOC.addEventListener('pointermove', this._m)
     DOC.addEventListener('pointerup', this._u)
