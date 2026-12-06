@@ -14,7 +14,9 @@
     "./dist/svg.*",
     "./dist/svg-even.*",
     "./src/svg.js",
-    "./src/svg-even.js"
+    "./src/svg-even.js",
+    "./dist/path.*",
+    "./src/path.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -55,6 +57,11 @@
       "types": "./types/svg.d.ts",
       "import": "./dist/svg-even.mjs",
       "require": "./dist/svg-even.cjs"
+    },
+    "./path": {
+      "types": "./types/path.d.ts",
+      "import": "./dist/path.mjs",
+      "require": "./dist/path.cjs"
     },
     "./pin": {
       "types": "./types/pin.d.ts",

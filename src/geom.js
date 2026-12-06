@@ -103,9 +103,8 @@ export function split(s, t, o = 0) {
   return [[x0, y0, ax, ay, dx, dy, fx, fy], [fx, fy, ex, ey, cx, cy, x3, y3]]
 }
 
-const N = 24 // samples per cubic for its length table
-// lengths: total, and per subpath the running length at each segment's end; _s keeps each segment's table
-export function measure(raw) {
+// lengths: total, and per subpath the running length at each segment's end; _s keeps each segment's table (N samples a cubic)
+export function measure(raw, N = 24) {
   let total = 0
   const segs = [], _s = []
   raw.forEach((s, k) => {
@@ -131,6 +130,7 @@ function locate(m, at) {
   while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid].at + s[mid].len < at) lo = mid + 1; else hi = mid }
   const g = s[lo], l = Math.min(Math.max(at - g.at, 0), g.len), tbl = g.tbl
   let j = 1
+  const N = tbl.length - 1
   while (j < N && tbl[j] < l) j++
   const span = tbl[j] - tbl[j - 1]
   return { g, t: (j - 1 + (span ? (l - tbl[j - 1]) / span : 0)) / N }

@@ -29,6 +29,9 @@ function rounder(round, k) {
   return v => typeof v === 'number' ? f(v) : String(v).replace(/-?\d*\.?\d+/g, n => f(+n))
 }
 
+// the keys a track writes: its own, or a module track's list (along: x, y…)
+const K = x => x.ks || [x.k]
+
 export class Tween extends Animation {
   constructor(targets, vars, mode, ctx = {}) {
     const o = { ...GLOBAL, ...ctx.defaults }, props = {}
@@ -90,7 +93,7 @@ export class Tween extends Animation {
       }
       for (const k in this._props) {
         const h = propHandler(k)
-        if (h) { tracks.push(h(t, this._props[k], this, i)); continue }
+        if (h) { tracks.push(h(t, this._props[k], this, i, ad)); continue }
         let v = this._props[k]
         if (typeof v === 'function' && !Array.isArray(v)) v = v(i, t, targets)
         if (Array.isArray(v)) add(k, v.map((x, j) => [j / (v.length - 1 || 1), x]))
@@ -135,10 +138,10 @@ export class Tween extends Animation {
   _overwrite() {
     for (const t of this._targets) {
       // still all tracks here (_split comes after)
-      const keys = new Set(this._tracks.filter(x => x.t === t).map(x => x.k))
+      const keys = new Set(this._tracks.filter(x => x.t === t).flatMap(K))
       for (const other of (REG.get(t) || []).slice()) {
         if (other === this || other._parent || !other._root || !other._tracks) continue
-        const all = other._all(), gone = all.filter(x => x.t === t && keys.has(x.k))
+        const all = other._all(), gone = all.filter(x => x.t === t && K(x).some(k => keys.has(k)))
         if (gone.length) {
           // kept only so revert() can still put back what that tween started from
           other._dropped = (other._dropped || []).concat(gone)
@@ -193,7 +196,8 @@ export class Tween extends Animation {
     return super.kill()
   }
 
-  revert() {
+  // put back what the tracks started from (revert without the kill)
+  _undo() {
     const all = (this._tracks ? this._all() : []).concat(this._dropped || [])
     // newest first, so the oldest snapshot of a property is the one that sticks
     for (let i = all.length; i--;) {
@@ -202,8 +206,9 @@ export class Tween extends Animation {
       else if (tr.snap) tr.ad.restore(tr.t, tr.snap)
       else tr.ad.set(tr.t, tr.k, tr.orig)
     }
-    return this.kill()
   }
+
+  revert() { this._undo(); return this.kill() }
 
   invalidate() { this._tracks = null; return this }
 }

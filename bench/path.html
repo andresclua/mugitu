@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>path bench</title>
+<style>body { margin: 0 } .d { position: absolute; left: 0; top: 0; width: 8px; height: 8px; background: #333 }</style>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800"><path id="p" fill="none" stroke="#ccc" d="M20 400 C120 100 300 100 400 400 S700 700 800 400 A150 150 0 0 1 950 250 Q980 600 500 750 T40 600 Z"/></svg>
+<script type="module">
+// ?lib=mugitu|gsap|anime: 300 elements along one curved path, turning with it (face / autoRotate / rotate)
+const q = new URLSearchParams(location.search), lib = q.get('lib')
+const els = []
+for (let i = 0; i < 300; i++) { const d = document.createElement('div'); d.className = 'd'; document.body.append(d); els.push(d) }
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+let start, seek, stop
+const reset = () => els.forEach(e => e.removeAttribute('style'))
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/MotionPathPlugin.min.js'); gsap.registerPlugin(MotionPathPlugin)
+  let t
+  start = () => { t = gsap.to(els, { motionPath: { path: '#p', autoRotate: true }, duration: 1, ease: 'none', paused: true }); t.progress(0.001) }
+  seek = p => t.progress(p); stop = () => { t && t.revert(); reset() }
+} else if (lib === 'anime') {
+  const { animate, svg } = await import('/vendor/anime.js')
+  let t
+  start = () => { t = animate(els, { ...svg.createMotionPath('#p'), duration: 1000, ease: 'linear', autoplay: false }); t.seek(1) }
+  seek = p => t.seek(p * 1000); stop = () => { t && t.revert(); reset() }
+} else {
+  const src = q.has('src'), { tweenTo } = await import(src ? '/src/index.js' : '/dist/index.mjs')
+  await import(src ? '/src/path.js' : '/dist/path.mjs')
+  let t
+  start = () => { t = tweenTo(els, { along: { path: '#p', face: true }, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
+  seek = p => { t.progress = p }; stop = () => { t && t.revert(); reset() }
+}
+window.__start = () => {
+  stop(); document.body.offsetHeight
+  const t = performance.now()
+  start()
+  document.body.offsetHeight
+  return performance.now() - t
+}
+window.__frame = () => {
+  stop(); start()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  const t = performance.now()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  return (performance.now() - t) / 20
+}
+window.__ready = true
+</script>
