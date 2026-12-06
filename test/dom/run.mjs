@@ -28,6 +28,7 @@ try {
   page.on('pageerror', e => { console.log('page error:', e.message); failed++ })
   await page.goto(`http://localhost:${port}/test/dom/index.html?files=${files.join(',')}`)
   const results = await page.waitForFunction(() => window.__results, { timeout: 120000 }).then(h => h.jsonValue())
+    .catch(async e => { console.log('stopped in: ' + await page.evaluate(() => window.__current).catch(() => '?')); throw e })
   for (const r of results) {
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.file} › ${r.name}${r.ok ? '' : `\n     ${r.error}`}`)
     if (!r.ok) failed++

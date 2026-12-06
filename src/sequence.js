@@ -33,9 +33,9 @@ export class Sequence extends Animation {
   }
 
   _time(pos) {
+    if (typeof pos === 'number') return pos
     const end = this._end(), last = this._last, labels = this.labels
     if (pos == null) return end
-    if (typeof pos === 'number') return pos
     const s = String(pos).trim()
     if (s in labels) return labels[s]
     if (NUM.test(s)) return +s
@@ -62,9 +62,11 @@ export class Sequence extends Animation {
     child._start = R(this._time(pos) + (child._delay || 0))
     child._parent = this
     child._root = false
-    this.children = this.children.concat(child).sort((a, b) => a._start - b._start)
+    // in order already (the usual case): no sort
+    const ch = this.children, n = ch.length
+    this.children = n && ch[n - 1]._start > child._start ? ch.concat(child).sort((a, b) => a._start - b._start) : ch.concat(child)
     this._last = child
-    this._dur = this._end()
+    this._dur = this._end() // every child again: one added earlier may have grown since
     return this
   }
 

@@ -65,11 +65,14 @@ export class Tween extends Animation {
     targets.forEach((t, i) => {
       const ad = adapterFor(t)
       const add = (k, points) => {
-        const start = ad.get(t, k)
-        let prev = start
-        const vals = points.map(([at, v]) => {
+        // the value now, read only when needed (null or relative points, revert without a snapshot): a read after another
+        // tween's write makes the browser restyle, once per tween
+        let start, got = 0, prev
+        const S = () => got ? start : (got = 1, start = ad.get(t, k))
+        const vals = points.map(([at, v], j) => {
           if (typeof v === 'function') v = v(i, t, targets)
-          if (v == null) v = start
+          if (v == null) v = S()
+          if (!j) prev = typeof v === 'string' && /^[+\-*]=/.test(v) ? S() : v
           const r = relative(v, parseFloat(prev))
           if (r != null) v = typeof prev === 'string' ? prev.replace(/-?\d*\.?\d+/, r) : r
           prev = v
@@ -80,9 +83,10 @@ export class Tween extends Animation {
         // fast path: two plain numbers written straight onto an object
         // fast path (kf null): two plain numbers, no per-step easing
         const num = kfs.length === 2 && parsed[0].num && parsed[1].num && !this._easeEach
-        tracks.push({ render: null, snap: ad.snapshot ? ad.snapshot(t, k) : null, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
+        const snap = ad.snapshot ? ad.snapshot(t, k) : null
+        tracks.push({ render: null, snap, kf: num ? null : kfs, a: num ? parsed[0].nums[0] : 0, b: num ? parsed[1].nums[0] : 0,
           mod: mod[k] || null, rnd: rounder(this.vars.round, k), direct: ad === objectAdapter && k.indexOf('.') < 0,
-          t, k, last: undefined, mid: false, ad, i, orig: start, w: ad.writer ? ad.writer(t, k) : null })
+          t, k, last: undefined, mid: false, ad, i, orig: snap ? start : S(), w: ad.writer ? ad.writer(t, k) : null })
       }
       for (const k in this._props) {
         const h = propHandler(k)

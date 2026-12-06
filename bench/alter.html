@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>alter bench</title>
+<style>
+  body { margin: 0 }
+  .w { display: grid; grid-template-columns: repeat(10, 80px); gap: 8px; width: 900px }
+  .w.list { grid-template-columns: 400px }
+  .c { height: 40px; background: #ccc; border-radius: 6px }
+  .w.list .c { height: 24px }
+</style>
+<body>
+<div class="w"></div>
+<script type="module">
+// ?lib=mugitu|gsap|fliptoolkit|autoanimate: 300 cards that go from a grid to a list (and back between runs, outside the measure)
+// &simple: position and scale from the rects only ({ simple, scale }), the work flip-toolkit does
+const q0 = new URLSearchParams(location.search), lib = q0.get('lib'), w = document.querySelector('.w'), S = q0.has('simple') ? { simple: true, scale: true } : {}
+for (let i = 0; i < 300; i++) w.append(Object.assign(document.createElement('div'), { className: 'c' }))
+const cards = [...w.children]
+cards.forEach((c, i) => c.dataset.flipId = c.dataset.alterId = 'c' + i)
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+// start(): capture, change, start the animation; returns what seek(p) moves (null: the library runs it alone)
+let start, seek, stop
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/Flip.min.js'); gsap.registerPlugin(Flip)
+  let tl
+  start = () => { const s = Flip.getState(cards, S); w.classList.toggle('list'); tl = Flip.from(s, { duration: 1, ...S }); tl.pause() }
+  seek = p => tl.progress(p); stop = () => tl && tl.progress(1).kill() // at its end first: Flip puts every style back there, a kill alone leaves them
+} else if (lib === 'fliptoolkit') {
+  const { Flipper } = await import('/vendor/flip-toolkit.js')
+  const f = new Flipper({ element: w })
+  cards.forEach(c => f.addFlipped({ element: c, flipId: c.dataset.flipId }))
+  start = () => { f.recordBeforeUpdate(); w.classList.toggle('list'); f.update() }
+  stop = () => { cards.forEach(c => { c.style.transform = ''; c.style.transformOrigin = '' }) }
+} else if (lib === 'autoanimate') {
+  const { default: autoAnimate } = await import('/vendor/auto-animate.js')
+  const ctl = autoAnimate(w, { duration: 1000 })
+  // it reacts to child changes (MutationObserver), not to a class: the cards are put in reverse order
+  start = () => { w.append(...cards.slice().reverse()); cards.reverse() }
+  stop = () => document.getAnimations().forEach(a => a.cancel())
+} else {
+  const { alter } = await import(location.search.includes('src') ? '/src/alter.js' : '/dist/alter.mjs')
+  let q
+  start = () => { const s = alter.capture(cards, S); w.classList.toggle('list'); q = alter.from(s, { duration: 1, ...S }); q.pause() }
+  seek = p => { q.progress = p }; stop = () => { if (q) { q.progress = 1; q.kill() } }
+}
+// the start: capture + change + the animation's first state + the layout it leaves (a microtask more, for auto-animate's observer)
+window.__start = async () => {
+  stop && stop(); document.body.offsetHeight
+  const t = performance.now()
+  start()
+  await null
+  document.body.offsetHeight
+  return performance.now() - t
+}
+// a frame halfway: 20 seeks between 0.3 and 0.7, each with the style it leaves; ms per frame (only the libraries one can seek).
+// After 20 frames untimed: a running animation's frame, not the first ones after it is made
+window.__frame = () => {
+  stop(); start()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  const t = performance.now()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  return (performance.now() - t) / 20
+}
+window.__seekable = !!seek; window.__seek = seek
+window.__ready = true
+</script>

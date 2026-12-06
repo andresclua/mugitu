@@ -37,12 +37,13 @@ export function globalMatrix(el, cache) {
     m = new DOMMatrix([c.a, c.b, c.c, c.d, c.e + scrollX, c.f + scrollY])
   } else {
     const op = el.offsetParent, P = op && op !== document.body ? globalMatrix(op, cache) : new DOMMatrix()
-    const cs = getComputedStyle(el), o = own(el, cs), r = el.getBoundingClientRect()
-    const [w, h] = size(el, cs), L = new DOMMatrix([P.a, P.b, P.c, P.d, 0, 0]).multiply(o)
-    let mx = Infinity, my = Infinity
-    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { const q = L.transformPoint({ x, y }); mx = Math.min(mx, q.x); my = Math.min(my, q.y) }
+    const cs = getComputedStyle(el), o = own(el, cs), r = el.getBoundingClientRect(), L = new DOMMatrix([P.a, P.b, P.c, P.d, 0, 0]).multiply(o)
+    // nothing turns the box: its corner is the rect's (no size to read)
+    let mx = L.isIdentity ? 0 : Infinity, my = mx
+    if (mx) { const [w, h] = size(el, cs); for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { const q = L.transformPoint({ x, y }); mx = Math.min(mx, q.x); my = Math.min(my, q.y) } }
     const v = new DOMMatrix([P.a, P.b, P.c, P.d, 0, 0]).inverse().transformPoint({ x: r.left + scrollX - P.e - mx, y: r.top + scrollY - P.f - my })
     m = P.translate(v.x, v.y).multiply(o)
+    m._o = o // its own part, so a caller need not read it again
   }
   cache && cache.set(el, m)
   return m

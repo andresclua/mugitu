@@ -3,6 +3,7 @@ import { globalMatrix, size, own, mapPoint } from './matrix.js'
 import { sequence } from './sequence.js'
 import { Animation } from './animation.js'
 import { lagFn } from './lag.js'
+import { engine, batch } from './engine.js'
 import { tweenTo, set } from './tween.js'
 
 // every captured element gets an id, so two different elements that stand for the same thing pair up (data-alter-id="x")
@@ -12,13 +13,18 @@ const idOf = el => el.getAttribute('data-alter-id') || (el.setAttribute('data-al
 const NUMS = ['opacity', 'width', 'height', 'zIndex']
 
 // what one element looks like now: reads only (a capture of many elements is one layout)
-function record(el, props, cache) {
+function record(el, props, cache, simple) {
   const cs = getComputedStyle(el), visible = el.isConnected && cs.display !== 'none', r = el.getBoundingClientRect()
-  const [width, height] = visible ? size(el, cs) : [0, 0]
+  // simple: the rect is the box (no transform anywhere is followed), and the box with no transform of its own
+  let m = new DOMMatrix()
+  if (simple && visible) m = new DOMMatrix([1, 0, 0, 1, r.left + scrollX, r.top + scrollY]), m._o = new DOMMatrix(), cache && cache.set(el, m)
+  else if (visible) m = globalMatrix(el, cache)
+  // nothing turns or scales it on the way to the page: the rect is its exact size
+  const [width, height] = !visible ? [0, 0] : m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 ? [r.width, r.height] : size(el, cs)
   const s = {
     element: el, id: idOf(el), isVisible: visible, display: cs.display, position: cs.position, width, height, opacity: +cs.opacity,
     bounds: { left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height },
-    matrix: visible ? globalMatrix(el, cache) : new DOMMatrix(), parent: el.parentNode, props: {}
+    matrix: m, parent: el.parentNode, props: {}
   }
   // like the reference: the inline value first, else the computed one; a number for opacity, width, height and zIndex
   if (props) for (let p of props.split(',')) { p = p.trim(); const v = el.style[p] || cs[p]; s.props[p] = NUMS.includes(p) ? parseFloat(v) || 0 : v }
@@ -33,8 +39,8 @@ class State {
   }
   get elements() { return this.elementStates.map(s => s.element) }
   _read(els) {
-    const cache = new Map()
-    for (const el of els) this._put(record(el, this.props, cache))
+    const cache = this._cache = new Map()
+    for (const el of els) this._put(record(el, this.props, cache, this.simple))
   }
   // one state per element; per id the visible one (two elements can share an id: data-alter-id="x"), the other in alt
   _put(s) {
@@ -80,11 +86,14 @@ function parts(m, o) {
 // the tweens write their values again
 class End extends Animation {
   constructor(fn, back) { super({}); this._fn = fn; this._back = back }
-  _render(s, _t, _f, prev) { if (s === 1 && prev !== 1) this._fn(); else if (s !== 1 && prev === 1) this._back() }
+  // (a seek queues its writes: they land first, then the styles go back over them)
+  _render(s, _t, _f, prev) { if (s === 1 && prev !== 1) engine.flush(), this._fn(); else if (s !== 1 && prev === 1) this._back() }
 }
 
 // the tweens' snapshots back, without killing them (the sequence can still be scrubbed)
 const restore = tw => { for (const tr of tw._all ? tw._all() : []) tr.snap && tr.ad.restore(tr.t, tr.snap) }
+
+const put = (el, v) => v == null ? el.removeAttribute('style') : el.setAttribute('style', v)
 
 // the alter each element is in, so a new one takes over from where it is
 const running = new WeakMap()
@@ -101,7 +110,7 @@ function from(state, vars = {}, to) {
   if (targets) { const t = toArray(targets); els = els.filter(e => t.includes(e)) }
   // a running alter of these elements is undone first (the capture already holds where they were)
   for (const el of els) { const r = running.get(el); r && r.kill() }
-  const now = new State(els, { props }), at = lagFn(lag || 0)
+  const now = new State(els, { props, simple }), at = lagFn(lag || 0)
   // fade: an element that hides while another with its id shows (they stand for the same thing) fades out as that one fades in
   const pairs = b => now.elementStates.some(x => x !== b && x.id === b.id && x.isVisible)
   // who moves, who enters, who leaves (leave like the reference: the removed ones last to first, then the hidden ones)
@@ -121,15 +130,20 @@ function from(state, vars = {}, to) {
   const kept = new Map()
   for (const s of [...lifted, ...enter, ...leave]) kept.has(s.element) || kept.set(s.element, s.element.getAttribute('style'))
   lifted.forEach(lift)
+  const up = new Set(lifted.map(s => s.element))
   // the box each element sits in now, with no transform of its own (read after the writes above: one more layout)
-  const cache = new Map(), base = el => globalMatrix(el, cache).multiply(own(el).inverse())
+  // (nothing lifted: the layout is the one `now` read)
+  const cache = lifted.length ? new Map() : now._cache, base = el => { const m = globalMatrix(el, cache); return m.multiply((m._o || own(el)).inverse()) }
   const N = new Map(), A = new Map()
   for (const [a, b] of moving) { N.set(b.element, base(b.element)); A.set(b.element, a) }
   for (const s of lifted) N.has(s.element) || N.set(s.element, base(s.element))
-  const plans = []
+  const plans = [], fixed = [], hold = () => fixed.forEach(([el, f]) => Object.assign(el.style, f))
   moving.forEach(([a, b], i) => {
-    const el = b.element, cs = getComputedStyle(el), o0 = own(el, cs), n = N.get(el)
-    const [cw, ch] = size(el, cs), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), fx = cw ? ox / cw : 0.5, fy = ch ? oy / ch : 0.5
+    const el = b.element, n = N.get(el), { width: cw, height: ch } = now._of(el)
+    // the origin only matters when something turns or scales (a move alone is the same about any point)
+    const lin = m => m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1
+    const [ox, oy] = scale || lin(a.matrix) || lin(b.matrix) || lin(n) ? getComputedStyle(el).transformOrigin.split(' ').map(parseFloat) : [cw / 2, ch / 2]
+    const fx = cw ? ox / cw : 0.5, fy = ch ? oy / ch : 0.5
     // nested: a moving ancestor carries the element, so it starts from where that ancestor starts (without it, like the
     // reference, the element moves with its parent and on its own)
     let n0 = n
@@ -139,14 +153,18 @@ function from(state, vars = {}, to) {
     if (scale) M = M.scale(a.width / b.width || 1, a.height / b.height || 1)
     else {
       // while the size animates, the layout must not squeeze it: min and max hold it, like the reference
-      const hold = (k, x, y, K) => { if (Math.abs(x - y) > 0.01) { v[k] = [x, y]; v['min' + K] = [Math.min(x, y), Math.min(x, y)]; v['max' + K] = [Math.max(x, y), Math.max(x, y)] } }
+      // (written once, not tweened: they do not change)
+      const f = {}, hold = (k, x, y, K) => { if (Math.abs(x - y) > 0.01) { v[k] = [x, y]; f['min' + K] = Math.min(x, y) + 'px'; f['max' + K] = Math.max(x, y) + 'px' } }
       hold('width', a.width, b.width, 'Width'); hold('height', a.height, b.height, 'Height')
+      if (f.minWidth || f.minHeight) { fixed.push([el, f]); kept.has(el) || kept.set(el, el.getAttribute('style')) }
     }
     const w = scale ? b.width : a.width, h = scale ? b.height : a.height
     const p0 = parts(M, { x: fx * w, y: fy * h }), p1 = parts(n.inverse().multiply(b.matrix), { x: fx * b.width, y: fy * b.height })
-    for (const k in p0) v[k] = [p0[k], p1[k]]
+    // a part that does not change is already what the element has: no track (fewer writes per frame, like the reference)
+    // (a lifted one is not: it needs the parts that keep it in place)
+    for (const k in p0) if (up.has(el) || Math.abs(p0[k] - p1[k]) > 1e-6) v[k] = [p0[k], p1[k]]
     const turns = typeof spin === 'function' ? spin(i, el, els) : spin === true ? 1 : spin || 0
-    if (turns) v.rotate[0] -= 360 * turns
+    if (turns) v.rotate = [(v.rotate ? v.rotate[0] : p0.rotate) - 360 * turns, p1.rotate]
     if (fade && a.element !== el) { v.opacity = [0, b.opacity]; plans.push([a.element, { opacity: [a.opacity, 0] }, at(i, el, els)]) }
     else if (a.opacity !== b.opacity) v.opacity = [a.opacity, b.opacity]
     if (props) for (const k in b.props) if (a.props[k] !== b.props[k]) v[k] = [a.props[k], b.props[k]]
@@ -162,24 +180,26 @@ function from(state, vars = {}, to) {
   }
   const seq = sequence({ ...seqVars, onComplete })
   const tws = []
-  for (const [el, v, t] of plans) {
+  // every tween reads before any writes (a write between two reads makes the browser restyle each time)
+  hold()
+  batch(() => { for (const [el, v, t] of plans) {
     if (zIndex != null) v.zIndex = [zIndex, zIndex]
     const tw = seq.tweenFromTo(el, { ...v, duration, easing }, t)._last
     // at the end, and if killed (kill(el) of the engine, complete or not): every style it wrote goes back to what it was
     // (fromTo and to keep where they got to, like the reference)
-    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); to || tw.revert() })
+    tw.addCleanup(() => { running.get(el) === tw && running.delete(el); toggleClass && el.classList.remove(toggleClass); to || (tw.revert(), kept.has(el) && put(el, kept.get(el))) })
     tw._seq = seq
     running.set(el, tw)
     tws.push(tw)
-  }
+  } })
   // what on.enter and on.leave return runs with it, from the start
   const ee = enter.map(s => s.element), le = leave.map(s => s.element)
   const ea = ee.length && on.enter && on.enter(ee), la = le.length && on.leave && on.leave(le)
   ea && seq.add(ea, 0); la && seq.add(la, 0)
   const cls = toggleClass ? els.filter(e => e.isConnected) : []
   cls.forEach(e => e.classList.add(toggleClass))
-  const back = () => kept.forEach((v, el) => v == null ? el.removeAttribute('style') : el.setAttribute('style', v))
-  seq.add(new End(() => { to || (tws.forEach(restore), back()); cls.forEach(e => e.classList.remove(toggleClass)) }, () => cls.forEach(e => e.classList.add(toggleClass))), seq.duration)
+  seq.add(new End(() => { to || (tws.forEach(restore), kept.forEach((v, el) => put(el, v))); cls.forEach(e => e.classList.remove(toggleClass)) },
+    () => { hold(); cls.forEach(e => e.classList.add(toggleClass)) }), seq.duration)
   return seq
 }
 

@@ -429,3 +429,29 @@ test('alter.group: run returns a sequence with every action\'s animation', stage
     b.add({ getState: () => Flip.getState(els.slice(3)), animate: s => Flip.from(s.state, { duration: 2 }) })
     b.run(); return b.timeline
   } }))
+
+test('alter.from: min/max that hold the size go away on kill and at the end, and come back when scrubbed back', stage => {
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], s = alter.capture(els); toList(stage)
+  const q = alter.from(s); q.pause(); q.progress = 0.5
+  ok(els[0].style.minWidth, 'held while it runs')
+  q.progress = 1
+  eq(els[0].style.minWidth, '', 'gone at the end')
+  q.progress = 0.5
+  ok(els[0].style.minWidth, 'back when scrubbed back')
+  kill(els[0])
+  eq(els[0].style.minWidth, '', 'gone on kill')
+  q.kill()
+})
+
+test('alter.from: simple with scale, like the reference', stage =>
+  sameAlter(stage, { html: SIX, change: toList, vars: { simple: true, scale: true } }))
+
+test('alter.capture: simple reads each element from its rect only (no computed transform)', stage => {
+  stage.innerHTML = SIX
+  const els = [...stage.querySelectorAll('.t')], real = window.getComputedStyle
+  let n = 0
+  window.getComputedStyle = (...a) => (n++, real(...a))
+  try { alter.capture(els, { simple: true }) } finally { window.getComputedStyle = real }
+  ok(n <= els.length, `${n} reads for ${els.length} elements`)
+})

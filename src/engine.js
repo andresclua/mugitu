@@ -47,6 +47,13 @@ export const engine = {
 
 export const inTick = () => ticking
 
+// a seek renders every child, then writes once: one transform per element instead of one per part
+export function batch(fn) {
+  if (ticking) return fn()
+  ticking = true
+  try { fn() } finally { ticking = false; engine.flush() }
+}
+
 function tick(dt) {
   ticking = true
   try { step(dt) } finally { ticking = false }
