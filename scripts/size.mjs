@@ -31,6 +31,8 @@ const cases = [
   { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.9 },
   { name: 'core + svg + path', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}path.mjs'` },
   { name: '  path (adds over svg)', minus: 'core + svg', of: 'core + svg + path' },
+  { name: 'core + text', code: `${CORE}; import '${root}text.mjs'` },
+  { name: '  text (adds)', minus: 'core', of: 'core + text', budget: 2.5 },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 

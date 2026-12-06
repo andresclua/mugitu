@@ -63,6 +63,10 @@ export type TweenVars = TweenOptions & {
   morph?: import('./svg.js').MorphValue
   /** needs `import 'mugitu/path'` */
   along?: import('./path.js').AlongValue
+  /** needs `import 'mugitu/text'` */
+  write?: import('./text.js').WriteValue
+  /** needs `import 'mugitu/text'` */
+  scramble?: import('./text.js').ScrambleValue
   [prop: string]: unknown
 }
 

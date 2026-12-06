@@ -1,0 +1,86 @@
+import { test, ok, eq } from './assert.js'
+import { loadRef } from './ref.js'
+import { tweenTo, kill } from '/src/index.js'
+import '/src/text.js'
+
+const AT = [0, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 1]
+// mugitu's animated copy (inside its aria-hidden span) against the reference's element, at the same progresses
+const copy = el => el.firstElementChild && el.firstElementChild.getAttribute('aria-hidden') ? el.firstElementChild : el
+async function same(stage, { from, write, ref, at = AT, html = false, refDur }) {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">${from}</div><div class="r">${from}</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { write, duration: 1, easing: 'linear' }), b = gsap.to(r, { text: ref, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of at) {
+    a.progress = p; b.progress(p)
+    const u = html ? copy(m).innerHTML : copy(m).textContent, v = html ? r.innerHTML : r.textContent
+    eq(JSON.stringify([...u].map(c => c.charCodeAt(0) > 126 ? c.charCodeAt(0) : c).join('|')), JSON.stringify([...v].map(c => c.charCodeAt(0) > 126 ? c.charCodeAt(0) : c).join('|')), `at ${p}`)
+  }
+  if (refDur) eq(a.duration, b.duration(), 'duration')
+  return { a, b, m, r }
+}
+
+test('write: char by char over the old text, like the reference', async stage => {
+  await same(stage, { from: 'Hello world', write: 'Goodbye moon', ref: 'Goodbye moon' })
+  await same(stage, { from: 'Hello world', write: 'Bye', ref: 'Bye' })
+  await same(stage, { from: '', write: 'Goodbye moon', ref: 'Goodbye moon' })
+})
+
+test('write: by word and by a text of its own (the middle steps like the reference)', async stage => {
+  await same(stage, { from: 'Hello big world', write: { value: 'Goodbye small moon', by: 'word' }, ref: { value: 'Goodbye small moon', delimiter: ' ' }, at: [0.25, 0.5] })
+  await same(stage, { from: 'a-b-c', write: { value: 'x-y', by: '-' }, ref: { value: 'x-y', delimiter: '-' }, at: [0.25, 0.5] })
+})
+
+test('write: by word ends on the value itself, no delimiter left at either end', async stage => {
+  stage.innerHTML = `<div class="m">a-b-c</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: { value: 'x-y', by: '-' }, duration: 1 }); a.pause()
+  a.progress = 0; eq(copy(m).textContent, 'a-b-c'); a.progress = 1; eq(copy(m).textContent, 'x-y')
+})
+
+test('write: pad, spaces, reverse and diff, like the reference', async stage => {
+  await same(stage, { from: 'Hello world', write: { value: 'Bye', pad: true }, ref: { value: 'Bye', padSpace: true } })
+  await same(stage, { from: 'Hello world', write: { value: 'Bye', pad: '·' }, ref: { value: 'Bye', padSpace: true, fillChar: '·' } })
+  await same(stage, { from: 'a', write: { value: 'a  b   c', spaces: 'keep' }, ref: { value: 'a  b   c', preserveSpaces: true }, html: true })
+  await same(stage, { from: 'a', write: 'a  b   c', ref: 'a  b   c', html: true })
+  await same(stage, { from: 'Hello world', write: { value: 'Goodbye moon', reverse: true }, ref: { value: 'Goodbye moon', rtl: true } })
+  await same(stage, { from: 'Hello world', write: { value: 'Bye', reverse: true }, ref: { value: 'Bye', rtl: true } })
+  for (const [x, y] of [['abcd', 'abcX'], ['abcd', 'Xbcd'], ['abcdef', 'abc'], ['abcd', 'abcdef'], ['Hello world', 'Hellx wxrld'], ['abcd', 'wxyz']])
+    await same(stage, { from: x, write: { value: y, diff: true }, ref: { value: y, type: 'diff' } })
+})
+
+test('write: classes on the done and pending parts, like the reference', stage =>
+  same(stage, { from: 'Hello world', write: { value: 'Bye', classes: { done: 'n', pending: 'o' } }, ref: { value: 'Bye', newClass: 'n', oldClass: 'o' }, html: true, at: [0, 0.01, 0.25, 0.5, 0.96, 1] }))
+
+test('write: rate gives the duration, like the reference speed', async stage => {
+  for (const [s, mx] of [[1], [5], [20], [1, 2]]) {
+    const v = 'Goodbye moon' + (mx ? ' xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' : '')
+    await same(stage, { from: 'Hello world', write: { value: v, rate: { perChar: 0.05 / s, max: mx } }, ref: { value: v, speed: s, maxDuration: mx }, at: [0], refDur: true })
+  }
+})
+
+test('write: a compound emoji or a flag is one step', stage =>
+  same(stage, { from: 'ab', write: 'x👩‍👩‍👧🇪🇸y', ref: 'x👩‍👩‍👧🇪🇸y' }))
+
+test('write: text with < & and <script> is written as text', stage => {
+  stage.innerHTML = `<div class="m">x</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: 'a < b & <script>window.__x = 1</script><i>c</i>', duration: 1 }); a.pause(); a.progress = 1
+  eq(copy(m).textContent, 'a < b & <script>window.__x = 1</script><i>c</i>')
+  ok(!m.querySelector('script, i') && !window.__x, 'no elements made')
+})
+
+test('write: aria-label holds the final text, the copy is aria-hidden; revert and kill(el) put things back', stage => {
+  stage.innerHTML = `<div class="m" aria-label="old">Hello <b>world</b></div>`
+  const m = stage.querySelector('.m'), before = m.innerHTML
+  const a = tweenTo(m, { write: 'Goodbye  moon', duration: 1 }); a.pause(); a.progress = 0.5
+  eq(m.getAttribute('aria-label'), 'Goodbye moon')
+  eq(m.children.length, 1); eq(m.firstElementChild.getAttribute('aria-hidden'), 'true')
+  kill(m); ok(m.innerHTML !== before, 'kill leaves it where it is')
+  a.revert(); eq(m.innerHTML, before); eq(m.getAttribute('aria-label'), 'old')
+})
+
+test('write: going back steps back to the old text', stage => {
+  stage.innerHTML = `<div class="m">Hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: 'Bye', duration: 1, easing: 'linear' }); a.pause()
+  a.progress = 1; a.progress = 0.4; eq(copy(m).textContent, 'Byllo'); a.progress = 0; eq(copy(m).textContent, 'Hello')
+})
