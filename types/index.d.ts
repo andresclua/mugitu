@@ -67,6 +67,8 @@ export type TweenVars = TweenOptions & {
   write?: import('./text.js').WriteValue
   /** needs `import 'mugitu/text'` */
   scramble?: import('./text.js').ScrambleValue
+  /** needs `import 'mugitu/physics/launch'` */
+  launch?: import('./physics.js').LaunchValue
   [prop: string]: unknown
 }
 

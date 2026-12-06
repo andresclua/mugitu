@@ -112,3 +112,19 @@ const gs = gesture({ target: window, input: 'wheel touch', threshold: 10, dragTh
 const gd: boolean = gs.dragging || gs.pressed; gs.disable().enable().kill()
 // @ts-expect-error input is a string
 gesture({ input: 3 })
+
+import { physics } from 'mugitu/physics'
+import 'mugitu/physics/launch' // launch: its own import
+import { bridge } from 'mugitu/physics/bridge'
+const wd = physics({ stage: '.stage', bodies: '.box', statics: '.floor', gravity: { y: 1800 }, air: 0.01, bounce: 0.4, friction: 0.5, inset: 2, pointer: { grab: true, push: 60 }, debug: true, on: { hit: h => { h.speed }, rest: () => {} } })
+sequence().add(wd.drop('.box')).add(wd.home('.box', { easing: 'out3', lag: 0.02 }))
+wd.push('.box', { x: 300, spin: 90 }); const lk = wd.link([100, 0], '.box', { length: 120, rigid: true }); wd.unlink(lk)
+wd.sensor('.cup', { on: { change: n => { n.toFixed() } } }); wd.refresh(); wd.pause(); wd.play(); wd.kill()
+const n1: number = wd.bodies.length; physics.get('.stage')?.wake()
+physics({ stage: { width: 800, height: 600 }, map: { x: 'pos.x', rotate: 'angle' }, scale: 2 })
+drag('.box', { world: wd })
+const br = bridge({ step: dt => { dt.toFixed() }, pairs: [[{}, '.box' as unknown as Element]], read: () => ({ x: 0, y: 0, rotate: 0 }), scale: 1, map: { x: 'x' } }); br.pause(); br.play(); br.kill()
+tweenTo('.ball', { launch: { speed: 800, angle: -60, gravity: 980, air: 0.1 }, duration: 2 })
+tweenTo('.ball', { launch: { x: { speed: 300, air: 0.2 }, rotate: { speed: 360, accel: -180 } }, duration: 2 })
+// @ts-expect-error speed is a number
+tweenTo('.ball', { launch: { speed: 'fast' } })

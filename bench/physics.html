@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>physics bench</title>
+<style>body { margin: 0 } #st { position: relative; width: 1000px; height: 800px } .d { position: absolute; width: 20px; height: 20px; background: #888 }</style>
+<body><div id="st"></div>
+<script type="module">
+// ?lib=mugitu|gsap|matter. launch: 300 elements thrown (mugitu's launch, the reference's Physics2D). world: 300 boxes falling
+// into a 1000×800 stage and piling up (mugitu's world, matter-js with the same boxes and walls, its step 1/120 s like
+// mugitu's, writing each element's transform), and a stack of 10 settling. One fake clock, moved 1/60 s a frame; the
+// bench times with the real one
+const pnow = performance.now.bind(performance)
+let clock = pnow()
+performance.now = () => clock; Date.now = () => clock
+const lib = new URLSearchParams(location.search).get('lib'), st = document.getElementById('st'), N = 300
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+const boxes = (n, at) => { st.innerHTML = ''; return Array.from({ length: n }, (_, i) => { const d = document.createElement('div'); d.className = 'd'; const [x, y] = at(i); d.style.left = x + 'px'; d.style.top = y + 'px'; st.append(d); return d }) }
+const grid = i => [100 + (i % 30) * 26, 20 + (i / 30 | 0) * 26]
+const stack = i => [490, 780 - 20 * (i + 1)]
+let render, launchAll, world, M, mu
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/Physics2DPlugin.min.js')
+  gsap.registerPlugin(Physics2DPlugin); gsap.ticker.lagSmoothing(0)
+  render = () => { clock += 1000 / 60; gsap.ticker.tick() }
+  launchAll = els => els.map((e, i) => gsap.to(e, { physics2D: { velocity: 300 + i, angle: -60 - i % 30, gravity: 980 }, duration: 3 }))
+} else {
+  mu = await import('/dist/index.mjs')
+  mu.engine.manual = true
+  render = () => { clock += 1000 / 60; mu.engine.tick(1 / 60) }
+  if (lib === 'matter') {
+    await load('/node_modules/matter-js/build/matter.min.js'); M = window.Matter
+    world = els => {
+      const eng = M.Engine.create(), s = st.getBoundingClientRect(), T = 600
+      eng.gravity.scale = 0.001 * 2200 / 1000 // the same 2200 px/s²
+      const bs = els.map(e => { const r = e.getBoundingClientRect(); return M.Bodies.rectangle(r.left - s.left + 10, r.top - s.top + 10, 20, 20) })
+      const o = bs.map(b => [b.position.x, b.position.y])
+      M.Composite.add(eng.world, [...bs, ...[[500, 800 + T / 2, 1000 + 2 * T, T], [500, -T / 2, 1000 + 2 * T, T], [-T / 2, 400, T, 800 + 2 * T], [1000 + T / 2, 400, T, 800 + 2 * T]].map(([x, y, w, h]) => M.Bodies.rectangle(x, y, w, h, { isStatic: true }))])
+      const job = mu.engine.add(() => {
+        M.Engine.update(eng, 1000 / 120); M.Engine.update(eng, 1000 / 120)
+        bs.forEach((b, i) => { els[i].style.transform = `translate(${b.position.x - o[i][0]}px,${b.position.y - o[i][1]}px) rotate(${b.angle}rad)` })
+      })
+      return () => { job(); M.Engine.clear(eng) }
+    }
+  } else {
+    await import('/dist/launch.mjs')
+    const { physics } = await import('/dist/physics.mjs')
+    launchAll = els => els.map((e, i) => mu.tweenTo(e, { launch: { speed: 300 + i, angle: -60 - i % 30, gravity: 980 }, duration: 3 }))
+    world = els => { const W = physics({ stage: st, bodies: els }); return W.kill }
+  }
+}
+// launch: start 300, and a frame of 300 flying
+window.__lstart = () => { // 10 starts with their first frame (the reference sets a tween up on its first frame), timed together
+  const els = boxes(N, grid); let ms = 0
+  for (let r = 0; r < 10; r++) { const t = pnow(), tw = launchAll(els); render(); ms += pnow() - t; tw.forEach(x => x.kill()) }
+  return ms / 10
+}
+window.__lframe = () => {
+  const els = boxes(N, grid), tw = launchAll(els); for (let i = 0; i < 5; i++) render()
+  const t = pnow(); for (let f = 0; f < 60; f++) render(); const ms = (pnow() - t) / 60
+  tw.forEach(x => x.kill()); return ms
+}
+// world: a frame of 300 boxes falling and piling up (frames 30 to 150), and a stack of 10 for 2 s
+const frames = (els, a, b) => { const k = world(els); for (let i = 0; i < a; i++) render(); const t = pnow(); for (let f = a; f < b; f++) render(); const ms = (pnow() - t) / (b - a); k(); return ms }
+window.__world = () => frames(boxes(N, grid), 30, 150)
+window.__stack = () => frames(boxes(10, stack), 0, 80) // until mugitu's stack sleeps (frame ~80)
+window.__rest = () => frames(boxes(10, stack), 150, 270) // resting: mugitu's bodies sleep, matter's keep stepping
+window.__ready = true
+</script>
