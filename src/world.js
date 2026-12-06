@@ -202,7 +202,7 @@ export function physics(o = {}) {
     root.addEventListener('pointerdown', e => {
       if (!P.grab || e.button) return
       const [px, py] = local(e)
-      held = bodies.find(b => !b.static && !b.sensor && (b.el ? b.el.contains(e.target) : hit(b, px, py)))
+      held = bodies.find(b => !b.static && !b.sensor && (b.el ? b.el.contains(e.target) && (P.grab === true || b.el.matches(P.grab)) : hit(b, px, py))) // grab: true or a selector
       if (!held) return
       e.preventDefault(); W.wake(); pid = e.pointerId
       const c = Math.cos(held.angle), s = Math.sin(held.angle), dx = px - held.x, dy = py - held.y
