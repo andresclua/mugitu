@@ -9,7 +9,7 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 const BUDGET = { interpolate: 1, toArray: 0.3 }
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 9.75 },
+  { name: 'core', code: CORE, budget: 9.8 },
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
@@ -28,7 +28,7 @@ const cases = [
   { name: 'core + svg + even', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}svg-even.mjs'` },
   { name: '  svg-even (adds)', minus: 'core + svg', of: 'core + svg + even', budget: 2 },
   { name: 'core + path', code: `${CORE}; import '${root}path.mjs'` },
-  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.8 },
+  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.9 },
   { name: 'core + svg + path', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}path.mjs'` },
   { name: '  path (adds over svg)', minus: 'core + svg', of: 'core + svg + path' },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))

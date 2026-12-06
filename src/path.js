@@ -14,13 +14,16 @@ const KEYS = ['x', 'y', 'rotate']
 // the last path read and measured: many targets on one path read it once
 let last = {}
 const read = (v, n) => {
-  const d = v && v.getAttribute ? v.tagName + v.getAttribute('d') + v.getAttribute('points') : v
+  const d = v && v.getAttribute ? v.outerHTML : v
   return typeof d === 'string' && last.d === d && last.n === n ? last : (last = { d, n, raw: toRaw(v) })
 }
 
 function track(t, raw, o, tw, i, ad, m = measure(raw, o.samples)) {
   const { start = 0, end = 1 } = o.span || {}, { x: ox = 0, y: oy = 0 } = o.offset || {}
-  const snap = KEYS.map(k => ad.snapshot ? ad.snapshot(t, k) : ad.get(t, k)), al = o.alignTo, face = o.face === true ? 0 : o.face
+  const al = o.alignTo, face = o.face === true ? 0 : o.face, { x = 0, y = 0 } = o.pivot || {}
+  // what it writes (overwrite sees these), face round the pivot: its transformOrigin too
+  const ks = face == null ? KEYS.slice(0, 2) : al && al !== 'self' ? [...KEYS, 'transformOrigin'] : KEYS
+  const snap = ks.map(k => ad.snapshot ? ad.snapshot(t, k) : ad.get(t, k))
   const x0 = parseFloat(ad.get(t, 'x')) || 0, y0 = parseFloat(ad.get(t, 'y')) || 0
   let C, turn = 0, px = 0, py = 0
   if (al === 'self') { px = raw[0][0]; py = raw[0][1] }
@@ -28,20 +31,23 @@ function track(t, raw, o, tw, i, ad, m = measure(raw, o.samples)) {
     // the path's units → t's own box (t's own place included, so the result adds to where t is)
     C = globalMatrix(t).inverse().multiply(globalMatrix($(al)))
     turn = Math.atan2(C.b, C.a) * 180 / Math.PI
-    const { x = 0, y = 0 } = o.pivot || {}, [w, h] = t.getBBox ? [t.getBBox().width, t.getBBox().height] : size(t)
-    px = w * x; py = h * y
+    const b = t.getBBox ? t.getBBox() : { x: 0, y: 0 }, [w, h] = t.getBBox ? [b.width, b.height] : size(t)
+    px = b.x + w * x; py = b.y + h * y
+    ks[3] && ad.set(t, 'transformOrigin', `${x * 100}% ${y * 100}%`)
   }
   return {
-    t, k: 'along', i,
+    t, k: 'along', ks, i,
     render(e) {
+      // an easing past the ends stays at them
+      e = e < 0 ? 0 : e > 1 ? 1 : e
       let f = start + (end - start) * e
-      // round the loop, but an end that lands on a whole number stays there (1 is the end, not the start)
-      f = f - Math.floor(f) || (f && e ? 1 : 0)
+      // round the loop; a whole number is the end (1) when going forward and not at the start, or backward at it
+      f = f - Math.floor(f) || +((end > start) === (e > 0))
       const q = pointAt(raw, f, m), c = C ? C.transformPoint(q) : q, base = al ? 1 : 0
       ad.set(t, 'x', base * x0 + c.x - px + ox); ad.set(t, 'y', base * y0 + c.y - py + oy)
       face != null && ad.set(t, 'rotate', q.angle + turn + face)
     },
-    revert() { KEYS.forEach((k, j) => ad.snapshot ? ad.restore(t, snap[j]) : ad.set(t, k, snap[j])) }
+    revert() { ks.forEach((k, j) => ad.snapshot ? ad.restore(t, snap[j]) : ad.set(t, k, snap[j])) }
   }
 }
 
@@ -81,33 +87,37 @@ function curve1(v, c) {
 // with bend, numeric arrays become curves: x and y together go along the path through their points (relative: each
 // point counts from the one before), any other array follows its 1D curve
 const nums = v => Array.isArray(v) && v.length > 2 && v.every(n => typeof n === 'number')
-registerOption('relative', () => {})
+// the 1D track: v is { s: the curve, n: its pieces }
+const bend1 = k => (t, { s, n }, tw, i, ad) => {
+  const orig = ad.get(t, k)
+  return {
+    t, k, i,
+    render(e) {
+      const j = Math.max(0, Math.min(n - 1, Math.floor(e * n))), u = e * n - j, o = j * 6 + 1, w = 1 - u
+      ad.set(t, k, w * w * w * s[o] + 3 * w * w * u * s[o + 2] + 3 * w * u * u * s[o + 4] + u * u * u * s[o + 6])
+    },
+    revert() { ad.set(t, k, orig) }
+  }
+}
+// relative is no option of its own (a property may be called so): bend reads it, a true/false one, from the props
 registerOption('bend', (tw, c) => {
-  const pr = tw._props
+  const pr = tw._props, rel = pr && pr.relative
+  if (typeof rel === 'boolean') delete pr.relative
   if (!c || !pr) return
   if (nums(pr.x) && nums(pr.y) && pr.x.length === pr.y.length) {
     let x = 0, y = 0
-    const P = pr.x.map((v, i) => tw.vars.relative ? [x += v, y += pr.y[i]] : [v, pr.y[i]])
+    const P = pr.x.map((v, i) => rel ? [x += v, y += pr.y[i]] : [v, pr.y[i]])
     pr.along = { path: curve(P, c) }
     delete pr.x; delete pr.y
   }
   for (const k in pr) if (nums(pr[k])) {
-    const s = curve1(pr[k], c), n = pr[k].length - 1, key = 'bend:' + k
-    registerProp(key, (t, _, tw2, i, ad) => {
-      const orig = ad.get(t, k)
-      return {
-        t, k, i,
-        render(e) {
-          const j = Math.min(n - 1, Math.floor(e * n)), u = e * n - j, o = j * 6 + 1, w = 1 - u
-          ad.set(t, k, w * w * w * s[o] + 3 * w * w * u * s[o + 2] + 3 * w * u * u * s[o + 4] + u * u * u * s[o + 6])
-        },
-        revert() { ad.set(t, k, orig) }
-      }
-    })
-    pr[key] = 1
+    const key = 'bend:' + k
+    registerProp(key, bend1(k))
+    pr[key] = { s: curve1(pr[k], c), n: pr[k].length - 1 }
     delete pr[k]
   }
-  tw._tracks && tw.invalidate()
+  // drawn already (from, fromTo): undo that first frame, then draw the curves' first one
+  if (tw._tracks) { tw._undo(); tw.invalidate()._render(0) }
 })
 
 export const path = { _track: track }
