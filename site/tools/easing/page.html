@@ -1,0 +1,40 @@
+<!--{"title":"Easing editor · mugitu","description":"Every mugitu easing curve drawn from the library itself, and an editor for cubic-bezier, spring, back, elastic and steps with code to copy."}-->
+<link rel="stylesheet" href="/tools/easing/easing.css">
+<header class="doc-h"><p class="crumb"><a href="/docs/easing">docs / easing</a> / tool</p><h1>Easing</h1>
+<p class="lead">Shape a curve, watch it move, copy the code. Every curve on this page is drawn by the library's own easing functions.</p></header>
+
+<section class="ed" aria-labelledby="ed-h">
+  <h2 id="ed-h">Editor</h2>
+  <div class="ed-grid">
+    <div>
+      <div class="modes" role="radiogroup" aria-label="Curve type">
+        <label><input type="radio" name="mode" value="bezier" checked> cubic-bezier</label>
+        <label><input type="radio" name="mode" value="spring"> spring</label>
+        <label><input type="radio" name="mode" value="back"> back</label>
+        <label><input type="radio" name="mode" value="elastic"> elastic</label>
+        <label><input type="radio" name="mode" value="steps"> steps</label>
+      </div>
+      <svg id="plot" viewBox="-20 -80 340 460" role="img" aria-label="Curve plot: time on the horizontal axis, progress on the vertical axis">
+        <rect x="0" y="0" width="300" height="300" class="box"/>
+        <line x1="0" y1="300" x2="300" y2="0" class="diag"/>
+        <line id="l1" class="arm"/><line id="l2" class="arm"/>
+        <path id="curve" class="curve"/>
+        <circle id="h1" r="11" class="hdl" tabindex="-1"/><circle id="h2" r="11" class="hdl pk" tabindex="-1"/>
+      </svg>
+      <div class="params" id="params"></div>
+    </div>
+    <div>
+      <div class="lane" aria-hidden="true"><i id="ball"></i></div>
+      <div class="lane" aria-hidden="true"><i id="ref" class="ref"></i></div>
+      <p class="hint">Top: your curve. Bottom: linear, for reference. <button type="button" id="replay">Replay</button></p>
+      <pre id="code" aria-live="polite"><code></code></pre>
+      <button type="button" id="copy" class="copy">Copy code</button>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="all-h">
+  <h2 id="all-h">Every curve</h2>
+  <p class="hint">Pass the name as <code>easing</code>: <code>tweenTo(el, { x: 200, easing: 'out3' })</code>. <code>in</code> starts slow, <code>out</code> ends slow, <code>inOut</code> does both. Numbers 1–5 are powers: higher is sharper.</p>
+  <!--curves-->
+</section>
