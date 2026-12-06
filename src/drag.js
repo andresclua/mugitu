@@ -65,7 +65,7 @@ class Drag {
   refresh() {
     const el = this.el
     this.x = +read(el, 'x') || 0; this.y = +read(el, 'y') || 0; this.rotate = +read(el, 'rotate') || 0
-    this._last = null; this._measure()
+    this._la = undefined; this._measure()
     return this
   }
   setWithin(w) {
@@ -140,7 +140,8 @@ class Drag {
     // the velocity samples, one a frame (like the reference's tracker)
     this._job = engine.add(dt => {
       o.edgeScroll && this._edge(dt)
-      const t = this._tt = now(); this._vx.add(this.x, t); this._vy.add(this.y, t); this._vr.add(this.rotate, t)
+      const t = this._tt = engine.time
+      if (this.axis === 'rotate') this._vr.add(this.rotate, t); else { this._vx.add(this.x, t); this._vy.add(this.y, t) }
       this._frame()
     }, 'read')
     this.on.press?.call(this, e)
@@ -149,8 +150,8 @@ class Drag {
     this._e = e
     const s = this._s, mx = e.clientX - s.px + (s.sx || 0), my = e.clientY - s.py + (s.sy || 0)
     if (!this.dragging && Math.abs(mx) < (this.o.threshold ?? 2) && Math.abs(my) < (this.o.threshold ?? 2)) return
-    const prev = [this.x, this.y, this.rotate, this.pointer]
-    this.pointer = { x: e.clientX, y: e.clientY }
+    const px = this.x, py = this.y, pr = this.rotate, P = this.pointer, qx = P.x, qy = P.y
+    P.x = e.clientX; P.y = e.clientY
     const o = this.o, k = 1 - (o.weight || 0), st = o.stretch || 0, b = this._b, sn = o.snap
     // without fling, snap acts while dragging; with it, only when live
     const live = sn != null && (sn.live || !o.fling)
@@ -180,17 +181,20 @@ class Drag {
       if (this.axis !== 'x' && this.locked !== 'x') this.y = y
     }
 
-    this.dx = this.x - prev[0]; this.dy = this.y - prev[1]
-    if (this.on.move?.call(this, e) === false) { [this.x, this.y, this.rotate, this.pointer] = prev; return }
+    this.dx = this.x - px; this.dy = this.y - py
+    if (this.on.move?.call(this, e) === false) { this.x = px; this.y = py; this.rotate = pr; P.x = qx; P.y = qy; return }
     if (!this.dragging) { this.dragging = true; this.on.start?.call(this, e) }
   }
   // once a frame: the write, then on.drag (false puts the last written values back)
   _frame() {
-    const w = this.w, k = Object.keys(w), v = k.map(x => this[x]), last = this._last
-    if (last && v.every((x, i) => x === last[i])) return
-    k.forEach((x, i) => w[x](v[i]))
-    if (this.dragging && this.on.drag?.call(this) === false && last) { k.forEach((x, i) => { this[x] = last[i]; w[x](last[i]) }); return }
-    this._last = v
+    const w = this.w, r = this.axis === 'rotate', a = r ? this.rotate : this.x, b = this.y, la = this._la, lb = this._lb
+    if (a === la && b === lb) return
+    r ? w.rotate(a) : (w.x(a), w.y(b))
+    if (this.dragging && la !== undefined && this.on.drag?.call(this) === false) {
+      r ? w.rotate(this.rotate = la) : (w.x(this.x = la), w.y(this.y = lb))
+      return
+    }
+    this._la = a; this._lb = b
   }
   // near a scroller's edge (margin px) it scrolls by floor(speed · 15 · (margin − distance) / margin) a frame; the element
   // moves by as much, so it stays under the pointer
@@ -213,7 +217,7 @@ class Drag {
     }
   }
   _fling({ decay = 1000, duration = { min: 0.5, max: 2 } }) {
-    const t = this._tt || now(), keys = Object.keys(this.w), b = this._b, sn = this.o.snap, el = this.el
+    const t = this._tt ?? engine.time, keys = Object.keys(this.w), b = this._b, sn = this.o.snap, el = this.el
     // the value now against the samples, over the time to the last frame
     const v = this._rv = { x: this._vx.v(t, this.x), y: this._vy.v(t, this.y), rotate: this._vr.v(t, this.rotate) }
     // the natural ends, for snap points (both axes at once)
@@ -231,12 +235,14 @@ class Drag {
       vars[k] = { velocity: v[k], min: b[k][0], max: b[k][1], ...(rule != null && { land: typeof rule === 'number' && pt ? rule : n => snap1(rule, n) }) }
     }
     this.flinging = true
+    let plan
     const f = this._fl = fling(el, { ...vars, decay, duration, over: 0.2 + (this.o.stretch || 0),
-      onUpdate: () => { for (const k of keys) this[k] = +read(el, k); this._last = keys.map(k => this[k]); this.on.fling?.call(this) },
+      onUpdate: () => { for (const x of plan) this[x.k] = x.v; this._la = keys[0] === 'rotate' ? this.rotate : this.x; this._lb = this.y; this.on.fling?.call(this) },
       onComplete: () => { this.flinging = false; this.on.rest?.call(this) } })
     // where it lands, known before anything renders
+    plan = f._props.flingTo(0)
     this.landing = {}
-    for (const x of f._props.flingTo(0)) this.landing[x.k] = x.E
+    for (const x of plan) this.landing[x.k] = x.E
   }
   _end() {
     DOC.removeEventListener('pointermove', this._m)

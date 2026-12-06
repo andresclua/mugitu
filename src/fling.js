@@ -8,7 +8,8 @@ import { engine } from './engine.js'
 import { toArray } from './targets.js'
 
 export const K = 0.05 / (1 - 0.95 ** 4)
-const now = () => performance.now() / 1000
+// the engine's clock: manual ticks and timeScale count like real frames
+const now = () => engine.time
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 // velocity from samples (one a frame, kept when the value changed): the value now against the newest sample over 50 ms
@@ -69,11 +70,12 @@ export function fling(targets, vars) {
 }
 
 // v: each target's plan, by index
-registerProp('flingTo', (t, v, tw, i, ad, xs = v(i)) => ({
+// (each value is kept on its plan item too, x.v: drag reads it back without reading the element)
+registerProp('flingTo', (t, v, tw, i, ad, xs = v(i), ws = xs.map(x => ad.writer && ad.writer(t, x.k))) => ({
     t, k: 'flingTo', ks: xs.map(x => x.k), i,
     render(e) {
       const p = e < 0 ? 0 : e > 1 ? 1 : e, q = 1 - (1 - p) ** 4
-      for (const x of xs) ad.set(t, x.k, x.s + x.N * q + (x.E - x.s - x.N) * q * q)
+      xs.forEach((x, j) => { x.v = x.s + x.N * q + (x.E - x.s - x.N) * q * q; ws[j] ? ws[j](x.v) : ad.set(t, x.k, x.v) })
     },
     revert() { for (const x of xs) ad.set(t, x.k, x.s) }
 }))

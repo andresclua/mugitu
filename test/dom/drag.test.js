@@ -348,3 +348,11 @@ test('drag: each drag follows its own pointer (two fingers, two drags)', async s
   pe(document, 'pointerup', 460, 120, { pointerId: 2 }); ok(a.pressed && !b.pressed, 'only the second released')
   pe(document, 'pointerup', 120, 120, { pointerId: 1 }); a.kill(); b.kill()
 })
+
+test('drag + fling: the velocity runs on the engine clock (manual ticks give the same throw)', async stage => {
+  const [m] = two(stage), a = drag(m, { axis: 'x', fling: true })
+  pe(m, 'pointerdown', 120, 120); engine.tick(1 / 60)
+  for (let i = 1; i <= 10; i++) { pe(document, 'pointermove', 120 + i * 10, 120); engine.tick(1 / 60) }
+  pe(document, 'pointerup', 220, 120)
+  near(a._rv.x, 600, 1e-6, '10 px a tick is 600 px/s'); a.kill()
+})
