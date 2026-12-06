@@ -106,3 +106,9 @@ const dir: string = d3.direction('velocity'); const sd: number = d3.sinceDrag();
 drag('.k', { snap: v => v, within: { rotate: { min: 0, max: 90 } }, axis: 'rotate' })
 const d4 = drag('.k', { fling: { decay: 800, duration: { min: 0.3, max: 3 } }, edgeScroll: { speed: 2, margin: 60 }, on: { fling() { this.landing.x }, rest() {} } }) as import('mugitu/drag').Drag
 const lx: number | undefined = d4.landing.x; const fl2: boolean = d4.flinging; drag('.k', { fling: true, edgeScroll: 1 })
+
+import { gesture } from 'mugitu/gesture'
+const gs = gesture({ target: window, input: 'wheel touch', threshold: 10, dragThreshold: 5, lock: true, prevent: true, wheelScale: -1, scrollScale: 1, perFrame: false, ignore: '.no', filter: (e, isPointer) => isPointer, restDelay: 0.3, on: { down: s => { s.dy }, turnY: s => { s.vy }, lock: () => {}, rest: () => {} } })
+const gd: boolean = gs.dragging || gs.pressed; gs.disable().enable().kill()
+// @ts-expect-error input is a string
+gesture({ input: 3 })
