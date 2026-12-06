@@ -143,6 +143,44 @@ function match(a, b, o = {}) {
   return out
 }
 
+// rotational: each anchor goes round the pivot (angle by the short way, radius, the pivot itself moving from its place in
+// the start to its place in the end); a handle turns round its anchor (handles: 'angle') or round the pivot like an anchor
+const ang = (a, b) => { let d = (b - a) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d }
+function pivotOf(raw, v) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const s of raw) for (let i = 0; i < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]) }
+  const [px, py = px] = String(v).trim().split(/\s+/).map(parseFloat)
+  return [x0 + (x1 - x0) * px / 100, y0 + (y1 - y0) * py / 100]
+}
+function rotational(A, B, o) {
+  const pv = o.pivot || '50% 50%', [ax, ay] = pivotOf(A, pv.from || pv), [bx, by] = pivotOf(B, pv.to || pv), hand = o.handles !== 'linear'
+  // per point: the polar start [angle, radius], its change, and the anchor it hangs from (-1 for the pivot)
+  const plan = A.map((a, j) => {
+    const b = B[j], P = []
+    for (let i = 0; i < a.length; i += 2) {
+      const h = hand ? (i % 6 === 2 ? i - 2 : i % 6 === 4 ? i + 2 : -1) : -1
+      const ox = h < 0 ? ax : a[h], oy = h < 0 ? ay : a[h + 1], qx = h < 0 ? bx : b[h], qy = h < 0 ? by : b[h + 1]
+      const t0 = Math.atan2(a[i + 1] - oy, a[i] - ox), t1 = Math.atan2(b[i + 1] - qy, b[i] - qx)
+      const r0 = Math.hypot(a[i] - ox, a[i + 1] - oy), r1 = Math.hypot(b[i] - qx, b[i + 1] - qy)
+      P.push([t0, ang(t0, t1), r0, r1 - r0, h])
+    }
+    return P
+  })
+  return (e, cur) => {
+    const px = ax + (bx - ax) * e, py = ay + (by - ay) * e
+    plan.forEach((P, j) => {
+      const c = cur[j]
+      // anchors first, so the handles can hang from where they are now
+      for (const pass of [0, 1]) P.forEach(([t, dt, r, dr, h], k) => {
+        if ((h >= 0) !== !!pass) return
+        const a = t + dt * e, R = r + dr * e
+        c[k * 2] = (h < 0 ? px : c[h]) + Math.cos(a) * R
+        c[k * 2 + 1] = (h < 0 ? py : c[h + 1]) + Math.sin(a) * R
+      })
+    })
+  }
+}
+
 const tr = (v, f) => Math.trunc(v * f) / f
 const str = (raw, d) => { const f = 10 ** d; return raw.map(s => { let o = `M${tr(s[0], f)} ${tr(s[1], f)} C`; for (let i = 2; i < s.length; i++) o += (i > 2 ? ' ' : '') + tr(s[i], f); return s.closed ? o + ' z' : o }).join(' ') }
 
@@ -152,10 +190,12 @@ registerProp('morph', (t, v, tw, i) => {
   const end = isD(to) ? to : $(to).tagName.toLowerCase() === 'path' ? $(to).getAttribute('d') : stringify(shapeToRaw($(to)), 5)
   const [A, B] = match(orig, to, { ...o, fill: getComputedStyle(t).fill })
   const cur = A.map(s => { const c = s.slice(); c.closed = s.closed; return c })
+  const turn = o.mode === 'rotational' && rotational(A, B, o)
   return {
     t, k: 'morph', i,
     render(e, p) {
-      for (let j = 0; j < A.length; j++) { const a = A[j], b = B[j], c = cur[j]; for (let n = 0; n < a.length; n++) c[n] = a[n] + (b[n] - a[n]) * e }
+      if (turn) turn(e, cur)
+      else for (let j = 0; j < A.length; j++) { const a = A[j], b = B[j], c = cur[j]; for (let n = 0; n < a.length; n++) c[n] = a[n] + (b[n] - a[n]) * e }
       o.on && o.on.frame && o.on.frame(cur, t)
       // the end is the target's own d, like the reference
       o.updatePath !== false && t.setAttribute('d', p === 1 ? end : str(cur, o.decimals))

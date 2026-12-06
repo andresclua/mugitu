@@ -230,3 +230,40 @@ test('morph: revert and kill(el) put the d back', stage => {
   a.revert()
   eq(el.getAttribute('d'), STAR)
 })
+
+// ---- rotational morph: points travel round a pivot, so a turned shape keeps its size halfway
+const BAR = 'M20 45 L80 45 L80 55 L20 55 Z', BAR90 = 'M55 20 L55 80 L45 80 L45 20 Z'
+const LEAF = 'M20 50 C20 20 80 20 80 50 C80 80 20 80 20 50 Z', LEAF90 = 'M50 20 C80 20 80 80 50 80 C20 80 20 20 50 20 Z'
+test('morph rotational: a shape turned 90° keeps its size halfway', async stage => {
+  const { a, b, m, r } = await sameMorph(stage, { from: BAR, to: BAR90, vars: { mode: 'rotational' }, rvars: { type: 'rotational' } })
+  a.progress = 0.5; b.progress(0.5)
+  nearBox(bbox(m), bbox(r), 2, `p.5 box ${bbox(m).map(Math.round)} vs ${bbox(r).map(Math.round)}`)
+  ok(bbox(m)[2] > 40, 'linear would shrink it')
+  // the reference does not land on the target at p = 1 in this mode (it shows the start or the last frame): mugitu does
+  a.progress = 1
+  eq(m.getAttribute('d'), BAR90, 'p1')
+})
+
+test('morph rotational: pivot "0% 0%" and { from, to }', async stage => {
+  for (const [pivot, origin] of [['0% 0%', '0% 0%'], [{ from: '0% 0%', to: '100% 100%' }, '0% 0%, 100% 100%']]) {
+    const { a, b, m, r } = await sameMorph(stage, { from: BAR, to: BAR90, vars: { mode: 'rotational', pivot }, rvars: { type: 'rotational', origin } })
+    for (const p of [0.25, 0.5, 0.75]) { a.progress = p; b.progress(p); nearBox(bbox(m), bbox(r), 2, `${origin} p${p} box ${bbox(m).map(Math.round)} vs ${bbox(r).map(Math.round)}`) }
+  }
+})
+
+test('morph rotational: handles angle and linear', async stage => {
+  for (const [handles, curveMode] of [['angle', true], ['linear', false]]) {
+    const { a, b, m, r } = await sameMorph(stage, { from: LEAF, to: LEAF90, vars: { mode: 'rotational', handles }, rvars: { type: 'rotational', curveMode } })
+    for (const p of [0.25, 0.5]) {
+      a.progress = p; b.progress(p)
+      // (on curves the reference's pivot sits off its box's centre, by 2 px here: an open difference, so 2.5)
+      nearBox(bbox(m), bbox(r), 2.5, `${handles} p${p} box ${bbox(m).map(Math.round)} vs ${bbox(r).map(Math.round)}`)
+      near(m.getTotalLength(), r.getTotalLength(), 3, `${handles} p${p} length`)
+    }
+  }
+})
+test('morph rotational: handles linear turns the handles round the pivot, not round their anchor', stage => {
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path d="${LEAF}"/></svg>`
+  const el = stage.querySelector('path'), at = handles => { const t = tweenTo(el, { morph: { to: CIRC, mode: 'rotational', handles }, duration: 1 }); t.pause(); t.progress = 0.5; const d = el.getAttribute('d'); t.revert(); return d }
+  ok(at('angle') !== at('linear'), 'the two differ')
+})
