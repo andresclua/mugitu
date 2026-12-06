@@ -53,6 +53,10 @@ export type TweenVars = TweenOptions & {
   rotate?: PropValue; rotateX?: PropValue; rotateY?: PropValue
   scale?: PropValue; scaleX?: PropValue; scaleY?: PropValue; skewX?: PropValue; skewY?: PropValue
   autoAlpha?: PropValue; transformOrigin?: string; svgOrigin?: string
+  /** needs `import 'mugitu/svg'` */
+  trace?: import('./svg.js').TraceValue | import('./svg.js').TraceValue[]
+  /** needs `import 'mugitu/svg'` */
+  morph?: import('./svg.js').MorphValue
   [prop: string]: unknown
 }
 
