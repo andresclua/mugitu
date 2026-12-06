@@ -31,8 +31,8 @@ const nodesOf = (v, html) => {
 const text = parts => parts.map(x => typeof x === 'string' ? x : x.textContent).join('')
 // the parts of some steps joined by d, empty steps left out (the reference leaves a d at either end: not followed)
 const join = (list, d) => list.filter(s => s.some(x => x !== '')).flatMap((s, j) => j && d ? [d, ...s] : s)
-// written into el: strings as one text node each, nodes cloned
-const put = (el, parts) => {
+// a fragment of parts: strings as text, nodes cloned
+const put = parts => {
   const f = document.createDocumentFragment()
   for (const x of parts) f.append(typeof x === 'string' ? x : x.cloneNode(true))
   return f
@@ -66,9 +66,24 @@ function diff(a, b, d) {
   return [A, B]
 }
 
+const delim = (by = 'char') => by === 'char' ? '' : by === 'word' ? ' ' : by
+// the new part (a: done) and the old or scrambled one (b: pending), false when absent; on: each in a span with its class;
+// r: the pending part first
+function paint(st, c, on, a, b, r, d) {
+  const list = (r ? [b, a] : [a, b]).filter(Boolean)
+  if (!on) return st.show(put(join(list, d)))
+  const f = document.createDocumentFragment()
+  for (const x of list) {
+    const s = document.createElement('span')
+    s.className = (x === a ? c.done : c.pending) || ''
+    s.append(put(x)); f.append(s)
+  }
+  st.show(f)
+}
+
 registerProp('write', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
-  const o = typeof v === 'object' ? v : { value: v }, by = o.by || 'char', d = by === 'char' ? '' : by === 'word' ? ' ' : by
+  const o = typeof v === 'object' ? v : { value: v }, d = delim(o.by)
   const keep = o.spaces === 'keep', c = o.classes || {}
   const fresh = nodesOf(String(o.value), o.html), final = text(fresh.map(n => n.textContent)).replace(keep ? /$^/ : /\s+/g, ' ')
   const st = stage(t, final)
@@ -80,7 +95,6 @@ registerProp('write', (t, v, tw, i) => {
   // rate: the duration from the steps, perChar seconds each, at most max
   if (o.rate) tw._dur = Math.min(Math.round(o.rate.perChar * max * 1e6) / 1e6, o.rate.max ?? Infinity)
   let last
-  const span = (cls, parts) => { const s = document.createElement('span'); s.className = cls; s.append(put(t, parts)); return s }
   return {
     t, k: 'write', i,
     render(e) {
@@ -91,15 +105,40 @@ registerProp('write', (t, v, tw, i) => {
       last = key
       // reverse: the new text comes in from the end. Written: head then tail; the new part is done, the old pending
       const head = join((r ? A : B).slice(0, j), d), tail = join((r ? B : A).slice(j), d)
-      let f
-      if (on) {
-        const a = (r ? j < max : j > 0) && span(c.done || '', r ? tail : head), b = (r ? j > 0 : j < max) && span(c.pending || '', r ? head : tail)
-        f = document.createDocumentFragment()
-        f.append(...(r ? [b, a] : [a, b]).filter(Boolean))
-      } else f = put(t, join([head, tail], d))
-      st.show(f)
+      paint(st, c, on, (r ? j < max : j > 0) && (r ? tail : head), (r ? j > 0 : j < max) && (r ? head : tail), r, d)
     },
     revert() { st.revert() }
   }
 })
 
+// ---- scramble: the new text revealed from the start (reverse: the end), the rest random chars from a set; the length
+// goes from the old text's to the new one's on an out-curve (cubic), like the reference. hold: seconds only scrambling;
+// flicker: the random chars change every 0.05 / flicker s
+const SETS = { upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower: 'abcdefghijklmnopqrstuvwxyz', digits: '0123456789' }
+SETS.mixed = SETS.upper + SETS.lower
+
+registerProp('scramble', (t, v, tw, i) => {
+  if (typeof v === 'function') v = v(i, t, tw._targets)
+  const o = v && typeof v === 'object' ? v : { value: v }, d = delim(o.by), c = o.classes || {}, on = c.done || c.pending
+  const was = t.textContent.replace(/\s+/g, ' '), to = o.value === true || o.value == null ? was : String(o.value).replace(/\s+/g, ' ')
+  const st = stage(t, to), cut = x => (d ? x.split(d) : graphemes(x)).map(u => [u]), A = cut(was), B = cut(to)
+  const set = graphemes(SETS[o.chars || 'upper'] || o.chars), hold = o.hold || 0, fl = o.flicker ?? 1, r = o.reverse
+  const pick = () => set[Math.random() * set.length | 0]
+  let slot, rnd, last
+  return {
+    t, k: 'scramble', i,
+    render(e) {
+      const D = tw._dur, q = Math.min(1, D > hold ? (e * D - hold) / (D - hold) : e < 1 ? -1 : 1), n = q > 0 ? Math.round(q * B.length) : 0
+      const L = o.growLength === false ? B.length : Math.round(A.length + (B.length - A.length) * (q > 0 ? 1 - (1 - q) ** 3 : 0))
+      const s = Math.floor(e * D * 20 * fl), still = !(e > 0) || !q, key = [n, L, s, still] + ''
+      if (key === last) return
+      last = key
+      // one random string per slot, cut to the length (a word scrambles to a word as long)
+      if (s !== slot || !rnd) { slot = s; rnd = Array.from({ length: Math.max(A.length, B.length) }, (_, k) => [d ? (B[k] || A[k])[0].replace(/./gu, pick) : pick()]) }
+      // at the start (or the instant the hold ends) the old text itself
+      const rest = still ? A.slice(0, L) : r ? rnd.slice(0, L - n) : rnd.slice(n, L)
+      paint(st, c, on, n > 0 && join(r ? B.slice(B.length - n) : B.slice(0, n), d), rest.length > 0 && join(rest, d), r, d)
+    },
+    revert() { st.revert() }
+  }
+})

@@ -112,3 +112,87 @@ test('write on an SVG <text>: written as text, like the reference', async stage 
   for (const p of [0.25, 0.5, 1]) { a.progress = p; b.progress(p); eq(m.textContent, r.textContent, `at ${p}`); eq(m.children.length, r.children.length) }
   eq(m.getAttribute('aria-label'), 'Goodbye moon')
 })
+
+// ---- scramble: random chars, compared by shape (the revealed part, the length, the set the rest comes from)
+async function shape(stage, { from, scramble, ref, T, at = [0, 0.05, 0.1, 0.25, 0.4, 0.5, 0.65, 0.8, 0.95, 1], hold = 0 }) {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">${from}</div><div class="r">${from}</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { scramble, duration: 1, easing: 'linear' }), b = gsap.to(r, { scrambleText: ref, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of at) {
+    a.progress = p; b.progress(p)
+    const u = copy(m).textContent, v = r.textContent, q = (p - hold) / (1 - hold), n = q > 0 ? Math.round(q * T.length) : 0
+    eq(u.length, v.length, `length at ${p}`)
+    ok(u.startsWith(T.slice(0, n)), `revealed at ${p}: ${u}`)
+  }
+  return m
+}
+
+test('scramble: the revealed part and the length, like the reference', async stage => {
+  await shape(stage, { from: 'hello world foo', scramble: 'MUGITU', ref: 'MUGITU', T: 'MUGITU' })
+  await shape(stage, { from: 'ab', scramble: 'MUGITUMUGITU', ref: 'MUGITUMUGITU', T: 'MUGITUMUGITU' })
+  await shape(stage, { from: 'hello world foo', scramble: { value: 'MUGITU', growLength: false }, ref: { text: 'MUGITU', tweenLength: false }, T: 'MUGITU' })
+})
+
+test('scramble: hold scrambles only, then reveals, like the reference', stage =>
+  shape(stage, { from: 'hello world foo', scramble: { value: 'MUGITU', hold: 0.5 }, ref: { text: 'MUGITU', revealDelay: 0.5 }, T: 'MUGITU', hold: 0.5, at: [0.1, 0.3, 0.55, 0.6, 0.75, 0.9, 1] }))
+
+test('scramble: the rest comes from the chosen chars', async stage => {
+  stage.innerHTML = `<div class="m">hello world</div>`
+  const m = stage.querySelector('.m')
+  for (const [chars, re] of [[undefined, /^[A-Z]*$/], ['upper', /^[A-Z]*$/], ['lower', /^[a-z]*$/], ['mixed', /^[A-Za-z]*$/], ['digits', /^[0-9]*$/], ['xyz', /^[xyz]*$/]]) {
+    const a = tweenTo(m, { scramble: { value: 'MUGITU', chars }, duration: 1, easing: 'linear' }); a.pause(); a.progress = 0.1
+    const u = copy(m).textContent; ok(u.length > 1 && re.test(u.slice(1)), `${chars}: ${u}`); a.revert()
+  }
+})
+
+test('scramble: flicker sets how often the chars change', stage => {
+  stage.innerHTML = `<div class="m">hello world</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: { value: 'MUGITUMUGITU', flicker: 1 }, duration: 10, easing: 'linear' }); a.pause()
+  const at = t => { a.time = t; return copy(m).textContent }
+  eq(at(0.1), at(0.14)); ok(at(0.16) !== at(0.14), 'changed after 0.05 s')
+  const b = tweenTo(m, { scramble: { value: 'MUGITUMUGITU', flicker: 0.1 }, duration: 10, easing: 'linear' }); b.pause()
+  b.time = 0.1; const s = copy(m).textContent; b.time = 0.4; eq(copy(m).textContent, s)
+})
+
+test('scramble: reverse reveals from the end; by word reveals whole words', stage => {
+  stage.innerHTML = `<div class="m">hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: { value: 'MUGITU', reverse: true }, duration: 1, easing: 'linear' }); a.pause()
+  a.progress = 0.5; ok(copy(m).textContent.endsWith('ITU'), copy(m).textContent); a.progress = 1; eq(copy(m).textContent, 'MUGITU')
+  const b = tweenTo(m, { scramble: { value: 'xx yy zz', by: 'word' }, duration: 1, easing: 'linear' }); b.pause()
+  b.progress = 0.5; ok(copy(m).textContent.startsWith('xx yy '), copy(m).textContent); b.progress = 1; eq(copy(m).textContent, 'xx yy zz')
+})
+
+test('scramble: true scrambles the text there now and ends on it', stage => {
+  stage.innerHTML = `<div class="m">hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: true, duration: 1, easing: 'linear' }); a.pause()
+  a.progress = 0.5; eq(copy(m).textContent.length, 5); ok(copy(m).textContent.startsWith('hel'), copy(m).textContent)
+  a.progress = 1; eq(copy(m).textContent, 'hello'); eq(m.getAttribute('aria-label'), 'hello')
+})
+
+test('scramble: a hold longer than the duration reveals nothing until the end, which is exact', stage => {
+  stage.innerHTML = `<div class="m">hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: { value: 'MUGITU', hold: 3 }, duration: 1, easing: 'linear' }); a.pause()
+  a.progress = 0.99; ok(!copy(m).textContent.startsWith('MUGITU'), copy(m).textContent); a.progress = 1; eq(copy(m).textContent, 'MUGITU')
+})
+
+test('scramble: classes on the revealed and scrambled parts, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">hello</div><div class="r">hello</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { scramble: { value: 'MUGITU', classes: { done: 'n', pending: 'o' } }, duration: 1, easing: 'linear' }), b = gsap.to(r, { scrambleText: { text: 'MUGITU', newClass: 'n', oldClass: 'o' }, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0, 0.02, 0.5, 1]) {
+    a.progress = p; b.progress(p)
+    const sh = el => [...el.children].map(c => c.className + ':' + c.textContent.length).join(' ')
+    eq(sh(copy(m)), sh(r), `at ${p}`)
+  }
+})
+
+test('scramble: aria-label holds the final text; revert puts things back', stage => {
+  stage.innerHTML = `<div class="m">hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: 'MUGITU', duration: 1 }); a.pause(); a.progress = 0.5
+  eq(m.getAttribute('aria-label'), 'MUGITU'); eq(m.firstElementChild.getAttribute('aria-hidden'), 'true')
+  a.revert(); eq(m.innerHTML, 'hello'); ok(!m.hasAttribute('aria-label'), 'no label')
+})
