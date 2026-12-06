@@ -72,6 +72,14 @@ const manifold = (A, B) => {
   return boxBox(A, B)
 }
 
+// a contact's relative velocity along (ux, uy), and an impulse P at it (A takes it with a minus sign)
+const relV = (f, c, ux, uy) => (f.B.vx - f.B.av * c.rby - f.A.vx + f.A.av * c.ray) * ux + (f.B.vy + f.B.av * c.rbx - f.A.vy - f.A.av * c.rax) * uy
+const imp = (f, c, px, py) => {
+  const A = f.A, B = f.B
+  A.vx -= px * f.ia; A.vy -= py * f.ia; A.av -= f.ja * (c.rax * py - c.ray * px)
+  B.vx += px * f.ib; B.vy += py * f.ib; B.av += f.jb * (c.rbx * py - c.rby * px)
+}
+
 export function physics(o = {}) {
   const stage = typeof o.stage === 'object' && !o.stage.nodeType ? null : toArray(o.stage)[0], size = stage ? null : o.stage || { width: innerWidth, height: innerHeight }
   const on = o.on || {}, ac = new AbortController(), signal = ac.signal, map = { x: 'x', y: 'y', rotate: 'rotation', ...o.map }, scale = o.scale || 1
@@ -81,7 +89,7 @@ export function physics(o = {}) {
   }
   const bodies = W.bodies, links = W._links = [], sensors = W._sensors = []
   let uid = 0 // ponytail: ids per world, numeric contact keys hold while a world makes < 100 000 bodies
-  let walls = [], running = true, thin = 14, lastG = '', resting = false, cache = new Map(), acc = 0
+  let walls = [], running = true, thin = 14, lastG = '', resting = false, cache = new Map(), spare = new Map(), acc = 0
   const sr = () => stage ? stage.getBoundingClientRect() : o.stage ? { left: 0, top: 0, width: size.width, height: size.height } : { left: -scrollX, top: -scrollY, width: innerWidth, height: innerHeight } // the window: page coordinates
   const root = stage || document
   // an element's center in stage coordinates, and its layout origin (the center without its current translation)
@@ -90,15 +98,20 @@ export function physics(o = {}) {
     const turned = +read(el, 'rotate') && el.offsetWidth != null // its own box, not the box around it turned (ponytail: scale not counted)
     return { x, y, w: turned ? el.offsetWidth : r.width, h: turned ? el.offsetHeight : r.height, ox: x - (+read(el, 'x') || 0), oy: y - (+read(el, 'y') || 0) }
   }
-  const make = b => {
-    b.id = ++uid; b.vx ||= 0; b.vy ||= 0; b.av ||= 0; b.angle ||= 0; b.e ??= W.bounce; b.f ??= W.friction; b.still = 0; b.sleep = false
+  // every body has every field, in one order: one hidden class, so the solver's reads stay fast
+  const make = x => {
+    const b = { id: ++uid, x: x.x, y: x.y, w: x.w, h: x.h, r: x.r || 0, angle: x.angle || 0, vx: x.vx || 0, vy: x.vy || 0, av: x.av || 0,
+      im: 0, iI: 0, e: x.e ?? W.bounce, f: x.f ?? W.friction, ex: 0, ey: 0, tilt: 0, still: 0, sleep: false, spin: false, kin: false,
+      static: x.static, sensor: x.sensor, el: x.el, obj: x.obj, ox: x.ox, oy: x.oy, wr: null, lw: null,
+      held: null, hand: false, drop: x.drop, drawn: false, awake: false, group: x.group }
     if (b.r) b.w = b.h = b.r * 2
-    const fixed = b.static || b.sensor, m = Math.max(1, (b.r ? Math.PI * b.r * b.r : b.w * b.h) / 2000) * (b.density || 1)
-    b.spin = !fixed && W.rotate && b.rotate !== false // turns for real; if not, the angle is only a look
+    const fixed = b.static || b.sensor, m = Math.max(1, (b.r ? Math.PI * b.r * b.r : b.w * b.h) / 2000) * (x.density || 1)
+    b.spin = !fixed && W.rotate && x.rotate !== false // turns for real; if not, the angle is only a look
     b.im = fixed ? 0 : 1 / m; b.iI = b.spin ? 12 / (m * (b.r ? 6 * b.r * b.r : b.w * b.w + b.h * b.h)) : 0
     if (b.el && !fixed) b.wr = ['x', 'y', 'rotate'].map(k => setter(b.el, k))
     bodies.push(b); return b
   }
+
   const fixThin = () => { thin = 14; for (const b of bodies) if (!b.sensor && !walls.includes(b)) thin = Math.min(thin, b.w, b.h) }
   
   // ---- an element or an object to a body ----
@@ -231,52 +244,42 @@ export function physics(o = {}) {
     return out
   }
 
-  // impulse P at (rx, ry) from each center: A takes it with a minus sign
-  const apply = (A, B, ia, ja, ib, jb, rax, ray, rbx, rby, px, py) => {
-    A.vx -= px * ia; A.vy -= py * ia; A.av -= ja * (rax * py - ray * px)
-    B.vx += px * ib; B.vy += py * ib; B.av += jb * (rbx * py - rby * px)
-  }
-
   const step = (dt, dyn, fixed) => {
     for (const b of bodies) ext(b)
     // 1. contacts from the positions at the start of the step
     for (const s of sensors) s.now = 0
-    const pairs = pairsOf(dyn, fixed), M = [], next = new Map()
+    const pairs = pairsOf(dyn, fixed), M = [], next = spare
+    next.clear()
     W.stats.pairs = pairs.length
     for (const [A, B] of pairs) {
       const m = manifold(A, B)
       if (!m) continue
       if (A.sensor || B.sensor) { const s = sensors.find(q => q.b === (A.sensor ? A : B)); if (s) s.now++; continue }
       const { nx, ny } = m, tx = -ny, ty = nx, pk = (A.id * 1e5 + B.id) * 128, touching = cache.has(pk)
-      const rel = p => {
-        const rax = p.x - A.x, ray = p.y - A.y, rbx = p.x - B.x, rby = p.y - B.y
-        return [rax, ray, rbx, rby, (B.vx - B.av * rby - A.vx + A.av * ray) * nx + (B.vy + B.av * rbx - A.vy - A.av * rax) * ny]
-      }
-      const vn0 = rel(m.pts[0])[4]
+      const p0 = m.pts[0], vn0 = (B.vx - B.av * (p0.y - B.y) - A.vx + A.av * (p0.y - A.y)) * nx + (B.vy + B.av * (p0.x - B.x) - A.vy - A.av * (p0.x - A.x)) * ny
       if (vn0 < -40) { if (A.sleep) A.sleep = false, A.still = 0; if (B.sleep) B.sleep = false, B.still = 0 } // a hit wakes a sleeper
       const ia = A.sleep || A.kin ? 0 : A.im, ja = A.sleep || A.kin ? 0 : A.iI, ib = B.sleep || B.kin ? 0 : B.im, jb = B.sleep || B.kin ? 0 : B.iI
       if (!ia && !ib) continue
       next.set(pk, 0)
       if (!touching && -vn0 > 500) on.hit?.({ speed: -vn0, a: A.el || A.obj, b: B.el || B.obj })
-      const e = Math.max(A.e, B.e), mf = { A, B, ia, ja, ib, jb, nx, ny, tx, ty, mu: Math.sqrt(A.f * B.f), pts: [] }
+      const e = Math.max(A.e, B.e), f = { A, B, ia, ja, ib, jb, nx, ny, tx, ty, mu: Math.sqrt(A.f * B.f), pts: [], block: null }
       for (const p of m.pts) {
-        const [rax, ray, rbx, rby, vn] = rel(p), rna = rax * ny - ray * nx, rnb = rbx * ny - rby * nx, rta = rax * ty - ray * tx, rtb = rbx * ty - rby * tx
-        const key = pk + p.id + 1, old = cache.get(key)
-        mf.pts.push({
-          rax, ray, rbx, rby, rna, rnb, key, kn: ia + ib + ja * rna * rna + jb * rnb * rnb, mt: 1 / (ia + ib + ja * rta * rta + jb * rtb * rtb),
-          bias: Math.max(BETA / dt * Math.max(0, p.pen - SLOP), !touching && vn < -90 ? -e * vn : 0), // bounces only when the touch starts
-          Pn: old ? old.Pn : 0, Pt: old ? old.Pt : 0
-        })
+        const rax = p.x - A.x, ray = p.y - A.y, rbx = p.x - B.x, rby = p.y - B.y
+        const c = { rax, ray, rbx, rby, rna: rax * ny - ray * nx, rnb: rbx * ny - rby * nx, kn: 0, mt: 0, bias: 0, Pn: 0, Pt: 0 }
+        const rta = rax * ty - ray * tx, rtb = rbx * ty - rby * tx, vn = relV(f, c, nx, ny), key = pk + p.id + 1, old = cache.get(key)
+        c.kn = ia + ib + ja * c.rna * c.rna + jb * c.rnb * c.rnb; c.mt = 1 / (ia + ib + ja * rta * rta + jb * rtb * rtb)
+        c.bias = Math.max(BETA / dt * Math.max(0, p.pen - SLOP), !touching && vn < -90 ? -e * vn : 0) // bounces only when the touch starts
+        if (old) { c.Pn = old.Pn; c.Pt = old.Pt }
+        next.set(key, c) // the solver leaves its impulses in it: the next step warm-starts from there
+        f.pts.push(c)
       }
-      if (mf.pts.length === 2) {
-        const [c1, c2] = mf.pts, k12 = ia + ib + ja * c1.rna * c2.rna + jb * c1.rnb * c2.rnb, det = c1.kn * c2.kn - k12 * k12
-        if (c1.kn * c1.kn < 1000 * det) mf.block = { k12, det } // two supports at once: the box does not rock
+      if (f.pts.length === 2) {
+        const [c1, c2] = f.pts, k12 = ia + ib + ja * c1.rna * c2.rna + jb * c1.rnb * c2.rnb, det = c1.kn * c2.kn - k12 * k12
+        if (c1.kn * c1.kn < 1000 * det) f.block = { k12, det } // two supports at once: the box does not rock
       }
-      M.push(mf)
+      M.push(f)
     }
-    const imp = (f, c, px, py) => apply(f.A, f.B, f.ia, f.ja, f.ib, f.jb, c.rax, c.ray, c.rbx, c.rby, px, py)
-    const vnAt = (f, c) => (f.B.vx - f.B.av * c.rby - f.A.vx + f.A.av * c.ray) * f.nx + (f.B.vy + f.B.av * c.rbx - f.A.vy - f.A.av * c.rax) * f.ny
-    const vtAt = (f, c) => (f.B.vx - f.B.av * c.rby - f.A.vx + f.A.av * c.ray) * f.tx + (f.B.vy + f.B.av * c.rbx - f.A.vy - f.A.av * c.rax) * f.ty
+    spare = cache; cache = next
     for (const f of M) for (const c of f.pts) if (c.Pn || c.Pt) imp(f, c, f.nx * c.Pn + f.tx * c.Pt, f.ny * c.Pn + f.ty * c.Pt) // warm starting
     // 2. forces: gravity, air, springs, the pointer
     const k = Math.pow(1 - W.air, dt * 60), g = W.gravity
@@ -309,10 +312,10 @@ export function physics(o = {}) {
         a.vx += nx * rv * wa; a.vy += ny * rv * wa; b.vx -= nx * rv * wb; b.vy -= ny * rv * wb
       }
       for (const f of M) {
-        for (const c of f.pts) { const lim = f.mu * c.Pn, P0 = c.Pt; c.Pt = clamp(P0 - c.mt * vtAt(f, c), -lim, lim); const d = c.Pt - P0; imp(f, c, f.tx * d, f.ty * d) }
+        for (const c of f.pts) { const lim = f.mu * c.Pn, P0 = c.Pt; c.Pt = clamp(P0 - c.mt * relV(f, c, f.tx, f.ty), -lim, lim); const d = c.Pt - P0; imp(f, c, f.tx * d, f.ty * d) }
         if (f.block) { // a 2×2 block solver: tries the four complementarity cases
-          const [c1, c2] = f.pts, { k12, det } = f.block, a1 = c1.Pn, a2 = c2.Pn
-          const b1 = vnAt(f, c1) - c1.bias - (c1.kn * a1 + k12 * a2), b2 = vnAt(f, c2) - c2.bias - (k12 * a1 + c2.kn * a2)
+          const c1 = f.pts[0], c2 = f.pts[1], k12 = f.block.k12, det = f.block.det, a1 = c1.Pn, a2 = c2.Pn
+          const b1 = relV(f, c1, f.nx, f.ny) - c1.bias - (c1.kn * a1 + k12 * a2), b2 = relV(f, c2, f.nx, f.ny) - c2.bias - (k12 * a1 + c2.kn * a2)
           let x1 = -(c2.kn * b1 - k12 * b2) / det, x2 = -(c1.kn * b2 - k12 * b1) / det
           if (!(x1 >= 0 && x2 >= 0)) {
             x1 = -b1 / c1.kn; x2 = 0
@@ -324,11 +327,9 @@ export function physics(o = {}) {
           const d1 = x1 - a1, d2 = x2 - a2
           c1.Pn = x1; c2.Pn = x2
           imp(f, c1, f.nx * d1, f.ny * d1); imp(f, c2, f.nx * d2, f.ny * d2)
-        } else for (const c of f.pts) { const P0 = c.Pn; c.Pn = Math.max(0, P0 + (-vnAt(f, c) + c.bias) / c.kn); const d = c.Pn - P0; imp(f, c, f.nx * d, f.ny * d) }
+        } else for (const c of f.pts) { const P0 = c.Pn; c.Pn = Math.max(0, P0 + (-relV(f, c, f.nx, f.ny) + c.bias) / c.kn); const d = c.Pn - P0; imp(f, c, f.nx * d, f.ny * d) }
       }
     }
-    for (const f of M) for (const c of f.pts) next.set(c.key, { Pn: c.Pn, Pt: c.Pt })
-    cache = next
     // 4. positions
     for (const b of dyn) {
       if (b.sleep || b.kin) continue
