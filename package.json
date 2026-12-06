@@ -76,6 +76,21 @@
       "import": "./dist/drag.mjs",
       "require": "./dist/drag.cjs"
     },
+    "./physics": {
+      "types": "./types/physics.d.ts",
+      "import": "./dist/physics.mjs",
+      "require": "./dist/physics.cjs"
+    },
+    "./physics/launch": {
+      "types": "./types/launch.d.ts",
+      "import": "./dist/launch.mjs",
+      "require": "./dist/launch.cjs"
+    },
+    "./physics/bridge": {
+      "types": "./types/bridge.d.ts",
+      "import": "./dist/bridge.mjs",
+      "require": "./dist/bridge.cjs"
+    },
     "./gesture": {
       "types": "./types/gesture.d.ts",
       "import": "./dist/gesture.mjs",

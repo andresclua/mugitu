@@ -9,7 +9,7 @@ import { toArray } from './targets.js'
 import { REG, tweenTo } from './tween.js'
 import { spring } from './easing.js'
 
-const DT = 1 / 120, CELL = 64, ITER = 8, BETA = 0.2, SLOP = 0.5, DEG = 180 / Math.PI
+const DT = 1 / 120, CELL = 64, ITER = 6, BETA = 0.2, SLOP = 0.5, DEG = 180 / Math.PI
 const worlds = new Set(), byStage = new WeakMap()
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const val = (v, i, n, t) => typeof v === 'function' ? v(i, t, n) : v
@@ -17,7 +17,6 @@ const setPath = (o, p, v) => { const k = p.split('.'), last = k.pop(); k.reduce(
 const getPath = (o, p) => p.split('.').reduce((a, c) => a && a[c], o)
 // a running tween moves this element's x, y or rotate (ponytail: root tweens only; a tween inside a playing sequence is not seen)
 const moved = el => (REG.get(el) || []).some(tw => tw._root && !tw._paused && tw._props && ('x' in tw._props || 'y' in tw._props || 'rotate' in tw._props))
-let uid = 0
 
 // ---- collision geometry: { nx, ny, pts: [{ x, y, pen, id }] }, the normal from A to B ----
 const circleBox = (C, X) => { // the normal from the box to the circle, the point on the box's surface
@@ -83,6 +82,7 @@ export function physics(o = {}) {
     substeps: o.substeps !== false, rotate: o.rotate !== false, bodies: [], stats: { sub: 1, pairs: 0, awake: 0 }, on, stage
   }
   const bodies = W.bodies, links = W._links = [], sensors = W._sensors = []
+  let uid = 0 // ponytail: ids per world, numeric contact keys hold while a world makes < 100 000 bodies
   let walls = [], running = true, thin = 14, lastG = '', resting = false, cache = new Map(), acc = 0
   const sr = () => stage ? stage.getBoundingClientRect() : { left: 0, top: 0, width: size.width, height: size.height }
   const root = stage || document
@@ -207,14 +207,18 @@ export function physics(o = {}) {
     const c = Math.abs(Math.cos(b.angle)), s = Math.abs(Math.sin(b.angle)); b.ex = b.w / 2 * c + b.h / 2 * s; b.ey = b.w / 2 * s + b.h / 2 * c
   }
   const near = (A, B) => Math.abs(A.x - B.x) < A.ex + B.ex + 2 && Math.abs(A.y - B.y) < A.ey + B.ey + 2
+  const grid = new Map(), seen = new Set(), used = [] // kept between steps: no garbage per step
   const pairsOf = (dyn, fixed) => {
-    const grid = new Map(), seen = new Set(), out = []
+    const out = []
+    for (const c of used) c.length = 0
+    used.length = 0; seen.clear()
     for (const b of dyn) {
       const x0 = Math.floor((b.x - b.ex) / CELL), x1 = Math.floor((b.x + b.ex) / CELL), y0 = Math.floor((b.y - b.ey) / CELL), y1 = Math.floor((b.y + b.ey) / CELL)
       for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
         const k = cx * 100003 + cy
         let cell = grid.get(k)
         if (!cell) grid.set(k, cell = [])
+        if (!cell.length) used.push(cell)
         for (const a of cell) {
           if ((a.sleep && b.sleep) || (a.group && a.group === b.group)) continue
           const id = a.id * 1e6 + b.id
@@ -244,7 +248,7 @@ export function physics(o = {}) {
       const m = manifold(A, B)
       if (!m) continue
       if (A.sensor || B.sensor) { const s = sensors.find(q => q.b === (A.sensor ? A : B)); if (s) s.now++; continue }
-      const { nx, ny } = m, tx = -ny, ty = nx, pk = A.id + ':' + B.id, touching = cache.has(pk)
+      const { nx, ny } = m, tx = -ny, ty = nx, pk = (A.id * 1e5 + B.id) * 128, touching = cache.has(pk)
       const rel = p => {
         const rax = p.x - A.x, ray = p.y - A.y, rbx = p.x - B.x, rby = p.y - B.y
         return [rax, ray, rbx, rby, (B.vx - B.av * rby - A.vx + A.av * ray) * nx + (B.vy + B.av * rbx - A.vy - A.av * rax) * ny]
@@ -258,7 +262,7 @@ export function physics(o = {}) {
       const e = Math.max(A.e, B.e), mf = { A, B, ia, ja, ib, jb, nx, ny, tx, ty, mu: Math.sqrt(A.f * B.f), pts: [] }
       for (const p of m.pts) {
         const [rax, ray, rbx, rby, vn] = rel(p), rna = rax * ny - ray * nx, rnb = rbx * ny - rby * nx, rta = rax * ty - ray * tx, rtb = rbx * ty - rby * tx
-        const key = pk + ':' + p.id, old = cache.get(key)
+        const key = pk + p.id + 1, old = cache.get(key)
         mf.pts.push({
           rax, ray, rbx, rby, rna, rnb, key, kn: ia + ib + ja * rna * rna + jb * rnb * rnb, mt: 1 / (ia + ib + ja * rta * rta + jb * rtb * rtb),
           bias: Math.max(BETA / dt * Math.max(0, p.pen - SLOP), !touching && vn < -90 ? -e * vn : 0), // bounces only when the touch starts
@@ -344,7 +348,8 @@ export function physics(o = {}) {
 
   const render = dyn => {
     for (const b of dyn) {
-      if (b.kin) continue
+      if (b.kin || (b.sleep && b.drawn)) continue // asleep: written once
+      b.drawn = b.sleep
       const a = b.angle + (b.tilt || 0)
       if (b.wr) { b.wr[0](b.x - b.ox); b.wr[1](b.y - b.oy); b.wr[2](a * DEG) }
       else if (b.obj) { setPath(b.obj, map.x, b.x * scale); setPath(b.obj, map.y, b.y * scale); map.rotate && setPath(b.obj, map.rotate, a); b.obj.sleeping = b.sleep }

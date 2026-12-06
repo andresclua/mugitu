@@ -30,6 +30,8 @@ export interface DragVars {
   fling?: boolean | { decay?: number; duration?: number | { min?: number; max?: number } }
   /** near the edge of a scrolling ancestor (or the window) it scrolls: speed (1) and margin in px (40) */
   edgeScroll?: number | { speed?: number; margin?: number }
+  /** a world from mugitu/physics: the body follows the drag and is thrown on release (no fling) */
+  world?: import('./physics.js').World
   /** the first direction of the drag is the only one */
   lock?: boolean
   /** the press keeps its default (text selection, focus) */
