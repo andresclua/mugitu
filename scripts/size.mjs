@@ -44,7 +44,7 @@ const cases = [
   { name: 'core + bridge', code: `${CORE}; export * from '${root}bridge.mjs'` },
   { name: '  bridge (adds)', minus: 'core', of: 'core + bridge', budget: 1 },
   { name: 'core + physics', code: `${CORE}; export * from '${root}physics.mjs'` },
-  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.1 }, // 7 → 7.1: one hidden class per body (2026-12-06)
+  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.2 }, // 7 → 7.1: one hidden class per body; → 7.2: geometry with no garbage and kept contacts (2026-12-06)
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 

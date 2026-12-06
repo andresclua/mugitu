@@ -16,59 +16,68 @@ const val = (v, i, n, t) => typeof v === 'function' ? v(i, t, n) : v
 const setPath = (o, p, v) => { const k = p.split('.'), last = k.pop(); k.reduce((a, c) => a[c], o)[last] = v }
 const getPath = (o, p) => p.split('.').reduce((a, c) => a && a[c], o)
 
-// ---- collision geometry: { nx, ny, pts: [{ x, y, pen, id }] }, the normal from A to B ----
-const circleBox = (C, X) => { // the normal from the box to the circle, the point on the box's surface
+// ---- collision geometry, with no garbage: manifold(A, B) fills MF (the normal from A to B, up to two points) and says
+// whether they touch ----
+const MF = { nx: 0, ny: 0, n: 0, p: [{ x: 0, y: 0, pen: 0, id: 0 }, { x: 0, y: 0, pen: 0, id: 0 }] }
+const one = (nx, ny, x, y, pen) => { const q = MF.p[0]; MF.nx = nx; MF.ny = ny; MF.n = 1; q.x = x; q.y = y; q.pen = pen; q.id = 0; return true }
+const circleBox = (C, X, f) => { // the normal from the box to the circle (times f), the point on the box's surface
   const c = Math.cos(X.angle), s = Math.sin(X.angle), dx = C.x - X.x, dy = C.y - X.y, hw = X.w / 2, hh = X.h / 2
   const lx = dx * c + dy * s, ly = -dx * s + dy * c
   let qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh), nlx, nly, pen
   if (qx === lx && qy === ly) { // the center inside the box
     const ox = hw - Math.abs(lx), oy = hh - Math.abs(ly)
     if (ox < oy) { nlx = Math.sign(lx) || 1; nly = 0; pen = ox + C.r; qx = nlx * hw } else { nlx = 0; nly = Math.sign(ly) || 1; pen = oy + C.r; qy = nly * hh }
-  } else { const ex = lx - qx, ey = ly - qy, d = Math.hypot(ex, ey); pen = C.r - d; if (pen <= 0) return null; nlx = ex / d; nly = ey / d }
-  return { nx: nlx * c - nly * s, ny: nlx * s + nly * c, x: X.x + qx * c - qy * s, y: X.y + qx * s + qy * c, pen }
+  } else { const ex = lx - qx, ey = ly - qy, d = Math.hypot(ex, ey); pen = C.r - d; if (pen <= 0) return false; nlx = ex / d; nly = ey / d }
+  return one((nlx * c - nly * s) * f, (nlx * s + nly * c) * f, X.x + qx * c - qy * s, X.y + qx * s + qy * c, pen)
 }
-const clip = (pts, nx, ny, off) => { // keeps the part of the segment with n·p <= off
-  const [a, b] = pts, da = a.x * nx + a.y * ny - off, db = b.x * nx + b.y * ny - off, out = []
-  if (da <= 0) out.push(a)
-  if (db <= 0) out.push(b)
-  if (da * db < 0) { const t = da / (da - db); out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), id: da > 0 ? a.id : b.id }) }
-  return out
+// the incident segment [ax, ay, aid, bx, by, bid], clipped to n·p <= off in place; false when under two points stay
+const S = [0, 0, 0, 0, 0, 0]
+const clipS = (nx, ny, off) => {
+  const da = S[0] * nx + S[1] * ny - off, db = S[3] * nx + S[4] * ny - off
+  if (da * db < 0) {
+    const t = da / (da - db), x = S[0] + t * (S[3] - S[0]), y = S[1] + t * (S[4] - S[1]), j = da > 0 ? 0 : 3 // the outside end moves in
+    S[j] = x; S[j + 1] = y
+  } else if (da > 0 || db > 0) return false
+  return true
 }
 const boxBox = (A, B) => {
   const ca = Math.cos(A.angle), sa = Math.sin(A.angle), cb = Math.cos(B.angle), sb = Math.sin(B.angle)
-  const AX = [[ca, sa], [-sa, ca]], BX = [[cb, sb], [-sb, cb]], EA = [A.w / 2, A.h / 2], EB = [B.w / 2, B.h / 2], dx = B.x - A.x, dy = B.y - A.y
-  const rad = (ax, e, u) => e[0] * Math.abs(ax[0][0] * u[0] + ax[0][1] * u[1]) + e[1] * Math.abs(ax[1][0] * u[0] + ax[1][1] * u[1])
-  let best = null
-  for (let k = 0; k < 4; k++) {
-    const u = k < 2 ? AX[k] : BX[k - 2], dist = dx * u[0] + dy * u[1], pen = rad(AX, EA, u) + rad(BX, EB, u) - Math.abs(dist)
-    if (pen <= 0) return null
-    if (!best || (k < 2 ? pen < best.pen : pen < best.pen * 0.95 - 0.01)) best = { pen, k, s: Math.sign(dist) || 1, u } // A's faces first: steady contacts
+  const ea0 = A.w / 2, ea1 = A.h / 2, eb0 = B.w / 2, eb1 = B.h / 2, dx = B.x - A.x, dy = B.y - A.y
+  let bp = 0, bk = -1, bs = 1, ux = 0, uy = 0
+  for (let k = 0; k < 4; k++) { // the axes: A's x, A's y, B's x, B's y
+    const vx = k === 0 ? ca : k === 1 ? -sa : k === 2 ? cb : -sb, vy = k === 0 ? sa : k === 1 ? ca : k === 2 ? sb : cb
+    const dist = dx * vx + dy * vy
+    const pen = ea0 * Math.abs(ca * vx + sa * vy) + ea1 * Math.abs(-sa * vx + ca * vy) + eb0 * Math.abs(cb * vx + sb * vy) + eb1 * Math.abs(-sb * vx + cb * vy) - Math.abs(dist)
+    if (pen <= 0) return false
+    if (bk < 0 || (k < 2 ? pen < bp : pen < bp * 0.95 - 0.01)) { bp = pen; bk = k; bs = Math.sign(dist) || 1; ux = vx; uy = vy } // A's faces first: steady contacts
   }
-  const nx = best.u[0] * best.s, ny = best.u[1] * best.s, refA = best.k < 2
-  const ref = refA ? A : B, inc = refA ? B : A, RX = refA ? AX : BX, RE = refA ? EA : EB, IX = refA ? BX : AX, IE = refA ? EB : EA
-  const i = best.k % 2, rnx = refA ? nx : -nx, rny = refA ? ny : -ny
-  const rcx = ref.x + rnx * RE[i], rcy = ref.y + rny * RE[i], stx = RX[1 - i][0], sty = RX[1 - i][1], h = RE[1 - i]
-  const d0 = IX[0][0] * rnx + IX[0][1] * rny, d1 = IX[1][0] * rnx + IX[1][1] * rny, j = Math.abs(d0) > Math.abs(d1) ? 0 : 1, sg = -Math.sign(j ? d1 : d0) || 1
-  const icx = inc.x + IX[j][0] * sg * IE[j], icy = inc.y + IX[j][1] * sg * IE[j], tx = IX[1 - j][0] * IE[1 - j], ty = IX[1 - j][1] * IE[1 - j]
-  const base = ((best.k * 2 + (best.s > 0)) * 4 + j * 2 + (sg > 0)) * 2
-  let seg = [{ x: icx + tx, y: icy + ty, id: base }, { x: icx - tx, y: icy - ty, id: base + 1 }]
-  seg = clip(seg, stx, sty, stx * rcx + sty * rcy + h); if (seg.length < 2) return null
-  seg = clip(seg, -stx, -sty, -(stx * rcx + sty * rcy) + h); if (seg.length < 2) return null
-  const pts = []
-  for (const p of seg) { const sep = (p.x - rcx) * rnx + (p.y - rcy) * rny; if (sep < 0) pts.push({ x: p.x, y: p.y, pen: -sep, id: p.id }) }
-  return pts.length ? { nx, ny, pts } : null
+  // the reference face (the one with the normal) and the incident face of the other box
+  const nx = ux * bs, ny = uy * bs, refA = bk < 2, R = refA ? A : B, I = refA ? B : A, i = bk % 2, rnx = refA ? nx : -nx, rny = refA ? ny : -ny
+  const rc = refA ? ca : cb, rs = refA ? sa : sb, ic = refA ? cb : ca, is = refA ? sb : sa
+  const re = i ? (refA ? ea1 : eb1) : (refA ? ea0 : eb0), h = i ? (refA ? ea0 : eb0) : (refA ? ea1 : eb1)
+  const ie0 = refA ? eb0 : ea0, ie1 = refA ? eb1 : ea1
+  const rcx = R.x + rnx * re, rcy = R.y + rny * re, stx = i ? rc : -rs, sty = i ? rs : rc // the side axis of the reference face
+  const d0 = ic * rnx + is * rny, d1 = -is * rnx + ic * rny, j = Math.abs(d0) > Math.abs(d1) ? 0 : 1, sg = -Math.sign(j ? d1 : d0) || 1
+  const jx = j ? -is : ic, jy = j ? ic : is, ie = j ? ie1 : ie0, te = j ? ie0 : ie1, tx = (j ? ic : -is) * te, ty = (j ? is : ic) * te
+  const icx = I.x + jx * sg * ie, icy = I.y + jy * sg * ie, base = ((bk * 2 + (bs > 0)) * 4 + j * 2 + (sg > 0)) * 2
+  S[0] = icx + tx; S[1] = icy + ty; S[2] = base; S[3] = icx - tx; S[4] = icy - ty; S[5] = base + 1
+  const so = stx * rcx + sty * rcy
+  if (!clipS(stx, sty, so + h) || !clipS(-stx, -sty, -so + h)) return false
+  MF.nx = nx; MF.ny = ny; MF.n = 0
+  for (let q = 0; q < 6; q += 3) {
+    const sep = (S[q] - rcx) * rnx + (S[q + 1] - rcy) * rny
+    if (sep < 0) { const o = MF.p[MF.n++]; o.x = S[q]; o.y = S[q + 1]; o.pen = -sep; o.id = S[q + 2] }
+  }
+  return MF.n > 0
 }
 const manifold = (A, B) => {
   if (A.r && B.r) {
     const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), pen = A.r + B.r - d
-    if (pen <= 0) return null
+    if (pen <= 0) return false
     const nx = d ? dx / d : 0, ny = d ? dy / d : 1
-    return { nx, ny, pts: [{ x: A.x + nx * (A.r - pen / 2), y: A.y + ny * (A.r - pen / 2), pen, id: 0 }] }
+    return one(nx, ny, A.x + nx * (A.r - pen / 2), A.y + ny * (A.r - pen / 2), pen)
   }
-  if (A.r || B.r) {
-    const m = A.r ? circleBox(A, B) : circleBox(B, A), f = A.r ? -1 : 1
-    return m && { nx: m.nx * f, ny: m.ny * f, pts: [{ x: m.x, y: m.y, pen: m.pen, id: 0 }] }
-  }
+  if (A.r || B.r) return A.r ? circleBox(A, B, -1) : circleBox(B, A, 1)
   return boxBox(A, B)
 }
 
@@ -87,9 +96,10 @@ export function physics(o = {}) {
     gravity: { x: 0, y: 2200, ...o.gravity }, timeScale: 1, air: o.air ?? 0.004, bounce: o.bounce ?? 0.3, friction: o.friction ?? 0.4,
     substeps: o.substeps !== false, rotate: o.rotate !== false, bodies: [], stats: { sub: 1, pairs: 0, awake: 0 }, on, stage
   }
-  const bodies = W.bodies, links = W._links = [], sensors = W._sensors = []
+  const bodies = W.bodies, links = [], sensors = []
   let uid = 0 // ponytail: ids per world, numeric contact keys hold while a world makes < 100 000 bodies
-  let walls = [], running = true, thin = 14, lastG = '', resting = false, cache = new Map(), spare = new Map(), acc = 0
+  let walls = [], running = true, thin = 14, gx = NaN, gy = NaN, resting = false, acc = 0, tick = 0
+  const arb = new Map(), M = [], dyn = [], fixed = []
   const sr = () => stage ? stage.getBoundingClientRect() : o.stage ? { left: 0, top: 0, width: size.width, height: size.height } : { left: -scrollX, top: -scrollY, width: innerWidth, height: innerHeight } // the window: page coordinates
   const root = stage || document
   // an element's center in stage coordinates, and its layout origin (the center without its current translation)
@@ -102,7 +112,7 @@ export function physics(o = {}) {
   const make = x => {
     const b = { id: ++uid, x: x.x, y: x.y, w: x.w, h: x.h, r: x.r || 0, angle: x.angle || 0, vx: x.vx || 0, vy: x.vy || 0, av: x.av || 0,
       im: 0, iI: 0, e: x.e ?? W.bounce, f: x.f ?? W.friction, ex: 0, ey: 0, tilt: 0, still: 0, sleep: false, spin: false, kin: false,
-      static: x.static, sensor: x.sensor, el: x.el, obj: x.obj, ox: x.ox, oy: x.oy, wr: null, lw: null,
+      static: x.static, sensor: x.sensor, el: x.el, obj: x.obj, ox: x.ox, oy: x.oy, wr: null, lx: NaN, ly: NaN, lr: NaN,
       held: null, hand: false, drop: x.drop, drawn: false, awake: false, group: x.group }
     if (b.r) b.w = b.h = b.r * 2
     const fixed = b.static || b.sensor, m = Math.max(1, (b.r ? Math.PI * b.r * b.r : b.w * b.h) / 2000) * (x.density || 1)
@@ -132,7 +142,6 @@ export function physics(o = {}) {
       w: obj.width != null ? obj.width / scale : r * 2, h: obj.height != null ? obj.height / scale : r * 2, density: obj.density, ...x })
   }
   const find = t => toArray(t, root).flatMap(e => bodies.filter(b => b.el === e || b.obj === e || (e.nodeType && b.el && e !== b.el && e.contains(b.el))))
-  W._find = find
   const buildWalls = () => {
     walls.forEach(b => bodies.splice(bodies.indexOf(b), 1))
     const s = sr(), T = 600, w = s.width, h = s.height
@@ -219,9 +228,9 @@ export function physics(o = {}) {
     const c = Math.abs(Math.cos(b.angle)), s = Math.abs(Math.sin(b.angle)); b.ex = b.w / 2 * c + b.h / 2 * s; b.ey = b.w / 2 * s + b.h / 2 * c
   }
   const near = (A, B) => Math.abs(A.x - B.x) < A.ex + B.ex + 2 && Math.abs(A.y - B.y) < A.ey + B.ey + 2
-  const grid = new Map(), seen = new Set(), used = [] // kept between steps: no garbage per step
-  const pairsOf = (dyn, fixed) => {
-    const out = []
+  const grid = new Map(), seen = new Set(), used = [], out = [] // kept between steps: no garbage per step
+  const pairsOf = (dyn, fixed) => { // a flat list: a, b, a, b…
+    out.length = 0
     for (const c of used) c.length = 0
     used.length = 0; seen.clear()
     for (const b of dyn) {
@@ -235,12 +244,12 @@ export function physics(o = {}) {
           if ((a.sleep && b.sleep) || (a.group && a.group === b.group)) continue
           const id = a.id * 1e6 + b.id
           if (seen.has(id) || !near(a, b)) continue
-          seen.add(id); out.push([a, b])
+          seen.add(id); out.push(a, b)
         }
         cell.push(b)
       }
     }
-    for (const b of dyn) for (const s of fixed) if ((!b.sleep || s.sensor) && near(b, s)) out.push([s, b])
+    for (const b of dyn) for (const s of fixed) if ((!b.sleep || s.sensor) && near(b, s)) out.push(s, b)
     return out
   }
 
@@ -248,39 +257,42 @@ export function physics(o = {}) {
     for (const b of bodies) ext(b)
     // 1. contacts from the positions at the start of the step
     for (const s of sensors) s.now = 0
-    const pairs = pairsOf(dyn, fixed), M = [], next = spare
-    next.clear()
-    W.stats.pairs = pairs.length
-    for (const [A, B] of pairs) {
-      const m = manifold(A, B)
-      if (!m) continue
+    const pairs = pairsOf(dyn, fixed), now = ++tick
+    M.length = 0
+    W.stats.pairs = pairs.length / 2
+    for (let q = 0; q < pairs.length; q += 2) {
+      const A = pairs[q], B = pairs[q + 1]
+      if (!manifold(A, B)) continue
       if (A.sensor || B.sensor) { const s = sensors.find(q => q.b === (A.sensor ? A : B)); if (s) s.now++; continue }
-      const { nx, ny } = m, tx = -ny, ty = nx, pk = (A.id * 1e5 + B.id) * 128, touching = cache.has(pk)
-      const p0 = m.pts[0], vn0 = (B.vx - B.av * (p0.y - B.y) - A.vx + A.av * (p0.y - A.y)) * nx + (B.vy + B.av * (p0.x - B.x) - A.vy - A.av * (p0.x - A.x)) * ny
+      const nx = MF.nx, ny = MF.ny, tx = -ny, ty = nx, pk = A.id * 1e5 + B.id
+      // one arbiter per pair, kept while they touch: its contacts carry their impulses to the next step (warm starting)
+      let f = arb.get(pk)
+      if (!f) arb.set(pk, f = { A, B, pts: [{}, {}] }) // their fields come always in one order below: one shape each
+      const touching = f.seen === now - 1, c0 = f.pts[0], c1 = f.pts[1], i0 = touching ? c0.id : -1, n0 = c0.Pn, t0 = c0.Pt, i1 = touching && f.n > 1 ? c1.id : -1, n1 = c1.Pn, t1 = c1.Pt
+      for (let k = 0; k < MF.n; k++) {
+        const p = MF.p[k], c = f.pts[k], rax = p.x - A.x, ray = p.y - A.y, rbx = p.x - B.x, rby = p.y - B.y
+        c.rax = rax; c.ray = ray; c.rbx = rbx; c.rby = rby; c.rna = rax * ny - ray * nx; c.rnb = rbx * ny - rby * nx
+      }
+      const vn0 = relV(f, c0, nx, ny)
       if (vn0 < -40) { if (A.sleep) A.sleep = false, A.still = 0; if (B.sleep) B.sleep = false, B.still = 0 } // a hit wakes a sleeper
       const ia = A.sleep || A.kin ? 0 : A.im, ja = A.sleep || A.kin ? 0 : A.iI, ib = B.sleep || B.kin ? 0 : B.im, jb = B.sleep || B.kin ? 0 : B.iI
       if (!ia && !ib) continue
-      next.set(pk, 0)
       if (!touching && -vn0 > 500) on.hit?.({ speed: -vn0, a: A.el || A.obj, b: B.el || B.obj })
-      const e = Math.max(A.e, B.e), f = { A, B, ia, ja, ib, jb, nx, ny, tx, ty, mu: Math.sqrt(A.f * B.f), pts: [], block: null }
-      for (const p of m.pts) {
-        const rax = p.x - A.x, ray = p.y - A.y, rbx = p.x - B.x, rby = p.y - B.y
-        const c = { rax, ray, rbx, rby, rna: rax * ny - ray * nx, rnb: rbx * ny - rby * nx, kn: 0, mt: 0, bias: 0, Pn: 0, Pt: 0 }
-        const rta = rax * ty - ray * tx, rtb = rbx * ty - rby * tx, vn = relV(f, c, nx, ny), key = pk + p.id + 1, old = cache.get(key)
-        c.kn = ia + ib + ja * c.rna * c.rna + jb * c.rnb * c.rnb; c.mt = 1 / (ia + ib + ja * rta * rta + jb * rtb * rtb)
+      f.ia = ia; f.ja = ja; f.ib = ib; f.jb = jb; f.nx = nx; f.ny = ny; f.tx = tx; f.ty = ty; f.mu = Math.sqrt(A.f * B.f); f.n = MF.n; f.seen = now
+      const e = Math.max(A.e, B.e)
+      for (let k = 0; k < MF.n; k++) {
+        const p = MF.p[k], c = f.pts[k], rna = c.rna, rnb = c.rnb, rta = c.rax * ty - c.ray * tx, rtb = c.rbx * ty - c.rby * tx
+        c.kn = ia + ib + ja * rna * rna + jb * rnb * rnb; c.mt = 1 / (ia + ib + ja * rta * rta + jb * rtb * rtb)
+        const vn = relV(f, c, nx, ny)
         c.bias = Math.max(BETA / dt * Math.max(0, p.pen - SLOP), !touching && vn < -90 ? -e * vn : 0) // bounces only when the touch starts
-        if (old) { c.Pn = old.Pn; c.Pt = old.Pt }
-        next.set(key, c) // the solver leaves its impulses in it: the next step warm-starts from there
-        f.pts.push(c)
+        c.Pn = p.id === i0 ? n0 : p.id === i1 ? n1 : 0; c.Pt = p.id === i0 ? t0 : p.id === i1 ? t1 : 0; c.id = p.id
       }
-      if (f.pts.length === 2) {
-        const [c1, c2] = f.pts, k12 = ia + ib + ja * c1.rna * c2.rna + jb * c1.rnb * c2.rnb, det = c1.kn * c2.kn - k12 * k12
-        if (c1.kn * c1.kn < 1000 * det) f.block = { k12, det } // two supports at once: the box does not rock
-      }
+      const k12 = ia + ib + ja * c0.rna * c1.rna + jb * c0.rnb * c1.rnb, det = c0.kn * c1.kn - k12 * k12
+      f.k12 = k12; f.det = det; f.block = f.n > 1 && c0.kn * c0.kn < 1000 * det // two supports at once: the box does not rock
       M.push(f)
     }
-    spare = cache; cache = next
-    for (const f of M) for (const c of f.pts) if (c.Pn || c.Pt) imp(f, c, f.nx * c.Pn + f.tx * c.Pt, f.ny * c.Pn + f.ty * c.Pt) // warm starting
+    if (arb.size > M.length * 2 + 64) for (const [k, f] of arb) if (f.seen < now - 1) arb.delete(k) // apart: forgotten
+    for (const f of M) for (let k = 0; k < f.n; k++) { const c = f.pts[k]; if (c.Pn || c.Pt) imp(f, c, f.nx * c.Pn + f.tx * c.Pt, f.ny * c.Pn + f.ty * c.Pt) } // warm starting
     // 2. forces: gravity, air, springs, the pointer
     const k = Math.pow(1 - W.air, dt * 60), g = W.gravity
     for (const b of dyn) {
@@ -312,9 +324,9 @@ export function physics(o = {}) {
         a.vx += nx * rv * wa; a.vy += ny * rv * wa; b.vx -= nx * rv * wb; b.vy -= ny * rv * wb
       }
       for (const f of M) {
-        for (const c of f.pts) { const lim = f.mu * c.Pn, P0 = c.Pt; c.Pt = clamp(P0 - c.mt * relV(f, c, f.tx, f.ty), -lim, lim); const d = c.Pt - P0; imp(f, c, f.tx * d, f.ty * d) }
+        for (let k = 0; k < f.n; k++) { const c = f.pts[k], lim = f.mu * c.Pn, P0 = c.Pt; c.Pt = clamp(P0 - c.mt * relV(f, c, f.tx, f.ty), -lim, lim); const d = c.Pt - P0; imp(f, c, f.tx * d, f.ty * d) }
         if (f.block) { // a 2×2 block solver: tries the four complementarity cases
-          const c1 = f.pts[0], c2 = f.pts[1], k12 = f.block.k12, det = f.block.det, a1 = c1.Pn, a2 = c2.Pn
+          const c1 = f.pts[0], c2 = f.pts[1], k12 = f.k12, det = f.det, a1 = c1.Pn, a2 = c2.Pn
           const b1 = relV(f, c1, f.nx, f.ny) - c1.bias - (c1.kn * a1 + k12 * a2), b2 = relV(f, c2, f.nx, f.ny) - c2.bias - (k12 * a1 + c2.kn * a2)
           let x1 = -(c2.kn * b1 - k12 * b2) / det, x2 = -(c1.kn * b2 - k12 * b1) / det
           if (!(x1 >= 0 && x2 >= 0)) {
@@ -327,7 +339,7 @@ export function physics(o = {}) {
           const d1 = x1 - a1, d2 = x2 - a2
           c1.Pn = x1; c2.Pn = x2
           imp(f, c1, f.nx * d1, f.ny * d1); imp(f, c2, f.nx * d2, f.ny * d2)
-        } else for (const c of f.pts) { const P0 = c.Pn; c.Pn = Math.max(0, P0 + (-relV(f, c, f.nx, f.ny) + c.bias) / c.kn); const d = c.Pn - P0; imp(f, c, f.nx * d, f.ny * d) }
+        } else for (let k = 0; k < f.n; k++) { const c = f.pts[k], P0 = c.Pn; c.Pn = Math.max(0, P0 + (-relV(f, c, f.nx, f.ny) + c.bias) / c.kn); const d = c.Pn - P0; imp(f, c, f.nx * d, f.ny * d) }
       }
     }
     // 4. positions
@@ -351,7 +363,7 @@ export function physics(o = {}) {
       if (b.kin || (b.sleep && b.drawn)) continue // asleep: written once
       b.drawn = b.sleep
       const a = b.angle + (b.tilt || 0)
-      if (b.wr) { const w = b.lw = [b.x - b.ox, b.y - b.oy, a * DEG]; b.wr[0](w[0]); b.wr[1](w[1]); b.wr[2](w[2]) }
+      if (b.wr) { b.wr[0](b.lx = b.x - b.ox); b.wr[1](b.ly = b.y - b.oy); b.wr[2](b.lr = a * DEG) } // what we wrote, to see another writer
       else if (b.obj) { setPath(b.obj, map.x, b.x * scale); setPath(b.obj, map.y, b.y * scale); map.rotate && setPath(b.obj, map.rotate, a); b.obj.sleeping = b.sleep }
     }
     if (o.debug) draw()
@@ -371,9 +383,9 @@ export function physics(o = {}) {
 
   const off = engine.add(dt => {
     if (!running) return
-    const gk = W.gravity.x + ',' + W.gravity.y
-    if (gk !== lastG) { lastG = gk; W.wake() } // an animated gravity wakes everyone
-    const dyn = [], fixed = []
+    const g = W.gravity
+    if (g.x !== gx || g.y !== gy) { gx = g.x; gy = g.y; W.wake() } // an animated gravity wakes everyone
+    dyn.length = fixed.length = 0
     for (const b of bodies) (b.static || b.sensor ? fixed : dyn).push(b)
     // kinematic: while a tween or a drag moves an element, its body follows it, with the velocity of its moves
     for (const b of dyn) {
@@ -381,12 +393,12 @@ export function physics(o = {}) {
       // something else wrote it since our last write (a tween, at any depth, a launch, a drag): it leads this frame
       const reg = REG.get(b.el)
       if (!b.hand && !(reg && reg.length)) { b.kin = b.drop = false; continue }
-      const rx = +read(b.el, 'x') || 0, ry = +read(b.el, 'y') || 0, rr = +read(b.el, 'rotate') || 0, w = b.lw
-      if (!b.hand && w && Math.abs(rx - w[0]) + Math.abs(ry - w[1]) + Math.abs(rr - w[2]) < 0.01) { b.kin = b.drop = false; continue } // reads come back rounded
-      b.lw = [rx, ry, rr]
+      const rx = +read(b.el, 'x') || 0, ry = +read(b.el, 'y') || 0, rr = +read(b.el, 'rotate') || 0
+      if (!b.hand && Math.abs(rx - b.lx) + Math.abs(ry - b.ly) + Math.abs(rr - b.lr) < 0.01) { b.kin = b.drop = false; continue } // reads come back rounded
+      b.lx = rx; b.ly = ry; b.lr = rr
       const x = b.ox + rx, y = b.oy + ry, a = rr / DEG
       if (b.kin && dt) { b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt; b.av = (a - b.angle) / dt }
-      Object.assign(b, { x, y, angle: a, sleep: false, still: 0 })
+      b.x = x; b.y = y; b.angle = a; b.sleep = false; b.still = 0
       if (b.drop && b.kin) { b.drop = b.kin = false; stop(b.el) } else b.kin = true // dropped: one frame read, then free
     }
     acc = Math.min(acc + dt * W.timeScale, 1 / 20)
@@ -398,7 +410,8 @@ export function physics(o = {}) {
       W.stats.sub = sub; acc -= DT
     }
     render(dyn)
-    const awake = dyn.filter(b => !b.sleep).length
+    let awake = 0
+    for (const b of dyn) awake += !b.sleep
     W.stats.awake = awake
     if (!awake && dyn.length && !resting) { resting = true; on.rest?.() } else if (awake) resting = false
   }, 'update')
