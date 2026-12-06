@@ -104,3 +104,38 @@ test('auto: imported after load it scans once', async stage => {
   ok(W, 'the late import scanned the page'); eq(W.bodies.filter(b => b.el === st.firstChild).length, 1, 'once')
   mod.auto.revert(stage)
 })
+
+test('auto: an attribute cannot write to Object.prototype', async stage => {
+  parse('__proto__.polluted: 1; constructor.prototype.polluted2: 1; prototype.x: 1')
+  stage.innerHTML = `<div style="${ST}" data-world="__proto__.polluted3: 1"></div>`
+  auto.scan(stage)
+  ok(({}).polluted === undefined && ({}).polluted2 === undefined && ({}).polluted3 === undefined, 'Object.prototype untouched')
+  auto.revert(stage)
+})
+
+test('auto: data-home on a data-bodies element brings its pieces back', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world><h1 data-bodies="words" style="margin:0;font:20px sans-serif">Layout is the world</h1><button data-home="h1">h</button></div>`
+  const st = stage.firstChild, [h, btn] = st.children, [W] = auto.scan(stage)
+  run(1.5); btn.click(); run(3)
+  const ws = [...h.querySelectorAll('div,span')].filter(e => e.children.length === 0)
+  ok(ws.length && ws.every(w => Math.abs(+read(w, 'y')) < 0.5), `all back: ${ws.map(w => read(w, 'y'))}`)
+  eq(W.bodies.filter(b => !b.static).length, 0, 'out of the world'); auto.revert(stage)
+})
+
+test('auto: data-grab on a data-bodies element grabs its pieces; other bodies keep touch scrolling', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world><h1 data-bodies="words" data-grab style="margin:0;font:40px sans-serif">Big words</h1>${box('b', 'left:250px;top:40px;width:60px;height:60px', 'data-body')}</div>`
+  const st = stage.firstChild, h = st.firstChild, c = st.children[1], [W] = auto.scan(stage)
+  run(1)
+  const w = W.bodies.find(b => b.el && h.contains(b.el)), r = w.el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+  pe(w.el, 'pointerdown', x, y); for (let i = 1; i <= 20; i++) { pe(w.el, 'pointermove', x, y - i * 10); engine.tick(1 / 60) }
+  ok(w.y < 450, `a word is grabbed: ${w.y}`); pe(w.el, 'pointerup', x, y - 200)
+  eq(c.style.touchAction, '', 'a body that cannot be grabbed keeps touch scrolling'); auto.revert(stage)
+})
+
+test('auto: a scan reverted by an outer scope can be scanned again', async stage => {
+  const { scope } = await import('/src/index.js')
+  stage.innerHTML = `<div style="${ST}" data-world>${box('a', 'left:50px;top:40px;width:30px;height:30px', 'data-body')}</div>`
+  const st = stage.firstChild, sc = scope(() => auto.scan(stage))
+  sc.revert(); ok(!physics.get(st), 'gone with the outer scope')
+  const [W] = auto.scan(stage); ok(W && physics.get(st) === W, 'a new world'); auto.revert(stage)
+})

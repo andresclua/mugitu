@@ -14,7 +14,8 @@ export const parse = s => {
   for (const p of (s || '').split(';')) {
     const i = p.indexOf(':')
     if (i < 0) continue
-    const ks = p.slice(0, i).trim().split('.'), last = ks.pop(), v = p.slice(i + 1).trim()
+    const ks = p.slice(0, i).split('.').map(k => k.trim()), last = ks.pop(), v = p.slice(i + 1).trim()
+    if ([...ks, last].some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) continue // an attribute never reaches Object.prototype
     let t = o
     for (const k of ks) t = t[k] ||= {}
     t[last] = v === 'true' ? true : v === 'false' ? false : v === '' || isNaN(v) ? v : +v
@@ -54,9 +55,9 @@ export const auto = {
   // once per element: a second scan finds the world the first one made
   scan(root = document) {
     for (const el of all('[data-reveal]', root)) if (!done.has(el))
-      done.set(el, { s: scope(() => tweenFrom(el, { autoAlpha: 0, y: 40, duration: 0.8, ...parse(el.dataset.reveal), scroll: { el, once: true } })) })
+      done.set(el, { s: scope(() => { tweenFrom(el, { autoAlpha: 0, y: 40, duration: 0.8, ...parse(el.dataset.reveal), scroll: { el, once: true } }); track({ revert: () => done.delete(el) }) }) })
     return all('[data-world]', root).map(st => {
-      if (!done.has(st)) { let W; const s = scope(() => { W = world(st) }); done.set(st, { s, W }) }
+      if (!done.has(st)) { let W; const s = scope(() => { W = world(st); track({ revert: () => done.delete(st) }) }); done.set(st, { s, W }) } // an outer scope may revert it too
       return done.get(st).W
     })
   },
