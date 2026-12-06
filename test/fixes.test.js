@@ -135,3 +135,11 @@ test('resume keeps the direction (reverse, pause, resume plays backwards), like 
   near(o.x, 30)
   assert.equal(tw.reversed, true)
 })
+
+test('a completed tween restarted after invalidate overwrites a tween that runs now', () => {
+  const o = { x: 0 }
+  const a = tweenTo(o, { x: 100, ...lin }); engine.tick(1.1)
+  const b = tweenTo(o, { x: 50, duration: 5, easing: 'linear' }); engine.tick(0.1)
+  a.invalidate().restart(); engine.tick(0.5)
+  assert.equal(b.isActive(), false)
+})

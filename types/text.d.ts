@@ -15,7 +15,7 @@ export interface WriteVars {
   diff?: boolean
   /** the duration from the steps: perChar seconds each, at most max */
   rate?: { perChar: number; max?: number }
-  /** value is HTML (from the author, never user text): each element is one step */
+  /** value is HTML, trusted like any markup the author writes (its inline handlers run; never pass user text): each element is one step */
   html?: boolean
 }
 export type WriteValue = string | WriteVars | ((index: number, target: any, targets: any[]) => string | WriteVars)

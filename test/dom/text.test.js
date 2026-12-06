@@ -196,3 +196,53 @@ test('scramble: aria-label holds the final text; revert puts things back', stage
   eq(m.getAttribute('aria-label'), 'MUGITU'); eq(m.firstElementChild.getAttribute('aria-hidden'), 'true')
   a.revert(); eq(m.innerHTML, 'hello'); ok(!m.hasAttribute('aria-label'), 'no label')
 })
+
+// ---- review fixes
+test('write after write: the old text is the first one\'s text, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">x</div><div class="r">x</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  tweenTo(m, { write: 'Hello', duration: 1 }).progress = 1; gsap.to(r, { text: 'Hello', duration: 1 }).progress(1)
+  const a = tweenTo(m, { write: 'Bye', duration: 1, easing: 'linear' }), b = gsap.to(r, { text: 'Bye', duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0.2, 0.34, 0.5]) { a.progress = p; b.progress(p); eq(copy(m).textContent, r.textContent, `at ${p}`) }
+})
+
+// only 'x' scrambles: what is not x is revealed
+const shown = el => copy(el).textContent.replace(/x+$/, '')
+test('scramble: hold counts seconds and the easing shapes the reveal after it, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">hello world foo</div><div class="r">hello world foo</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r'), T = 'MUGITUMUGITUMUGITUMUGITU'
+  const a = tweenTo(m, { scramble: { value: T, hold: 0.5, chars: 'x' }, duration: 1, easing: 'out2' }), b = gsap.to(r, { scrambleText: { text: T, revealDelay: 0.5, chars: 'x' }, duration: 1, ease: 'power2.out', paused: true })
+  a.pause()
+  for (const p of [0.3, 0.4, 0.55, 0.6, 0.7, 0.85]) { a.progress = p; b.progress(p); eq(shown(m), r.textContent.replace(/x+$/, ''), `at ${p}`); eq(copy(m).textContent.length, r.textContent.length, `length at ${p}`) }
+})
+
+test('scramble with lag: hold and reveal count each target\'s own duration', stage => {
+  stage.innerHTML = `<div>hello</div><div>hello</div><div>hello</div>`
+  const els = [...stage.children], a = tweenTo(els, { scramble: { value: 'MUGITU', hold: 0.5, chars: 'x' }, duration: 1, lag: 0.5, easing: 'linear' }); a.pause()
+  a.time = 0.6; eq(shown(els[0]), 'M')
+})
+
+test('write rate with lag: every target finishes', stage => {
+  stage.innerHTML = Array.from({ length: 10 }, () => '<div>x</div>').join('')
+  const els = [...stage.children], a = tweenTo(els, { write: { value: 'abcdefghij', rate: { perChar: 0.05 } }, lag: 0.2, easing: 'linear' }); a.pause()
+  a.progress = 0.5; a.progress = 1
+  ok(els.every(e => copy(e).textContent === 'abcdefghij'), els.map(e => copy(e).textContent).join(','))
+  ok(Math.abs(a.duration - (9 * 0.2 + 0.5)) < 1e-6, String(a.duration))
+})
+
+test('scramble: the old text\'s edge spaces do not count, like the reference', stage =>
+  shape(stage, { from: '\n   Hello   \n', scramble: 'MUGITU', ref: 'MUGITU', T: 'MUGITU', at: [0.01, 0.1, 0.3] }))
+
+test('write then scramble on one element: the later one takes over', stage => {
+  stage.innerHTML = `<div class="m">hello</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: 'abcdef', duration: 10, easing: 'linear' }); a.progress = 0.5
+  const b = tweenTo(m, { scramble: { value: 'MUGITU', chars: 'x' }, duration: 10, easing: 'linear' }); b.progress = 0.5
+  const now = copy(m).textContent; a.progress = 0.9
+  eq(copy(m).textContent, now); kill(m)
+})
+
+test('write classes with only done: the old part stays plain text, like the reference', stage =>
+  same(stage, { from: 'Hello world', write: { value: 'Bye', classes: { done: 'n' } }, ref: { value: 'Bye', newClass: 'n' }, html: true, at: [0.25, 0.5] }))

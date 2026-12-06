@@ -46,14 +46,18 @@ const put = parts => {
 // the element made ready: its children kept for revert, aria-label = final text, the copy in an aria-hidden span
 // (an SVG <text> gets its text written straight, as text)
 let hid
+const ours = new WeakSet()
 function stage(t, final) {
   const kids = [...t.childNodes], label = t.getAttribute('aria-label'), svg = t instanceof SVGElement
   // the span cloned from one made once (cheaper than making and setting each)
   if (!hid) { hid = document.createElement('span'); hid.setAttribute('aria-hidden', 'true') }
   const box = svg ? t : hid.cloneNode()
+  ours.add(box)
   t.setAttribute('aria-label', final)
+  // src: what the old text is made of; after another text tween, what its span shows
+  const src = kids.length === 1 && ours.has(kids[0]) ? [...kids[0].childNodes] : kids
   return {
-    box, svg, kids, live: 0,
+    box, svg, kids, src, live: 0,
     // (until the first change the element keeps its own children: the old text is what it shows)
     show(f) { this.live = 1; svg ? t.textContent = typeof f === 'string' ? f : f.textContent : typeof f === 'string' ? box.textContent = f : box.replaceChildren(f); box !== t && box.parentNode !== t && t.replaceChildren(box) },
     revert() { t.replaceChildren(...kids); label == null ? t.removeAttribute('aria-label') : t.setAttribute('aria-label', label) }
@@ -83,10 +87,11 @@ function paint(st, c, on, a, b, r, d, same) {
   const list = (r ? [b, a] : [a, b]).filter(Boolean)
   if (!on) return st.show(put(join(list, d)))
   const f = document.createDocumentFragment()
+  // a part without a class stays plain, like the reference
   for (const x of list) {
-    const s = document.createElement('span')
-    s.className = (x === a ? c.done : c.pending) || ''
-    s.append(put(x)); f.append(s)
+    const cls = x === a ? c.done : c.pending, s = cls ? document.createElement('span') : f
+    if (cls) { s.className = cls; f.append(s) }
+    s.append(put(x))
   }
   st.show(f)
 }
@@ -97,16 +102,21 @@ registerProp('write', (t, v, tw, i) => {
   const keep = o.spaces === 'keep', c = o.classes || {}
   const fresh = nodesOf(String(o.value), o.html), final = text(fresh.map(n => n.textContent)).replace(keep ? /$^/ : /\s+/g, ' ')
   const st = stage(t, final)
-  let B = steps(fresh, d, keep), A = steps(st.kids.map(n => n.cloneNode(true)), d, keep)
+  let B = steps(fresh, d, keep), A = steps(st.src.map(n => n.cloneNode(true)), d, keep)
   if (o.diff) [B, A] = diff(B, A, d)
   const max = Math.max(A.length, B.length)
   // pad: a shorter new text is filled up to the old one's steps (with no-break spaces, or that char)
   if (o.pad) while (B.length < A.length) B.push([o.pad === true ? '\u00a0' : o.pad])
   // rate: the duration from the steps, perChar seconds each, at most max
-  if (o.rate) tw._dur = Math.min(Math.round(o.rate.perChar * max * 1e6) / 1e6, o.rate.max ?? Infinity)
+  // (with lag: each target's duration, the whole one from it)
+  if (o.rate) {
+    const r = Math.min(Math.round(o.rate.perChar * max * 1e6) / 1e6, o.rate.max ?? Infinity)
+    if (tw._each != null) { tw._each = r; tw._dur = Math.max(0, ...tw._offsets) + r } else tw._dur = r
+  }
   let last
   return {
-    t, k: 'write', i,
+    // one key for write and scramble: a later text tween on the element takes over
+    t, k: 'text', i,
     render(e) {
       const E = e < 0 ? 0 : e > 1 ? 1 : e, r = o.reverse, on = e > 0 && (c.done || c.pending)
       // the split point: steps done from the start, or (reverse) steps still old from the start
@@ -132,17 +142,19 @@ const split = {}, chars = c => split[c] ||= graphemes(SETS[c] || c)
 registerProp('scramble', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const o = v && typeof v === 'object' ? v : { value: v }, d = delim(o.by), c = o.classes || {}, on = c.done || c.pending
-  const was = t.textContent.replace(/\s+/g, ' '), to = o.value === true || o.value == null ? was : String(o.value).replace(/\s+/g, ' ')
+  const was = t.textContent.replace(/\s+/g, ' ').trim(), to = o.value === true || o.value == null ? was : String(o.value).replace(/\s+/g, ' ')
   const st = stage(t, to), cut = x => d ? x.split(d) : graphemes(x), A = cut(was), B = cut(to)
   const set = chars(o.chars || 'upper'), hold = o.hold || 0, fl = o.flicker ?? 1, r = o.reverse
   const pick = () => set[Math.random() * set.length | 0]
   let slot, rnd, last
   return {
-    t, k: 'scramble', i,
-    render(e) {
-      const D = tw._dur, q = Math.min(1, D > hold ? (e * D - hold) / (D - hold) : e < 1 ? -1 : 1), n = q > 0 ? Math.round(q * B.length) : 0
+    t, k: 'text', i,
+    // hold and flicker in seconds of one target's time (p, not eased); the easing shapes the reveal after the hold
+    render(e, p) {
+      const D = tw._each ?? tw._dur, x = D > hold ? (p * D - hold) / (D - hold) : p < 1 ? -1 : 1
+      const q = x > 0 ? Math.min(1, Math.max(0, tw._ease(Math.min(1, x)))) : x, n = q > 0 ? Math.round(q * B.length) : 0
       const L = o.growLength === false ? B.length : Math.round(A.length + (B.length - A.length) * (q > 0 ? 1 - (1 - q) ** 3 : 0))
-      const s = Math.floor(e * D * 20 * fl), still = !(e > 0) || !q, key = `${n},${L},${s},${still}`
+      const s = Math.floor(p * D * 20 * fl), still = !(p > 0) || !x, key = `${n},${L},${s},${still}`
       if (key === last) return
       last = key
       // one random string per slot, cut to the length (a word scrambles to a word as long)
