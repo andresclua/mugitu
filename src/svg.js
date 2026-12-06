@@ -1,6 +1,7 @@
 // mugitu/svg: trace (draw a stroke) and morph (change a shape), plus svg.* helpers. Importing it registers both keys.
 import { registerProp } from './plugins.js'
-import { parse, stringify, shapeToRaw, measure, split } from './geom.js'
+import { parse, stringify, shapeToRaw, measure, split, pointAt, slice } from './geom.js'
+import { globalMatrix, own, size } from './matrix.js'
 
 const PI = Math.PI, r4 = v => +v.toFixed(4)
 
@@ -204,8 +205,33 @@ registerProp('morph', (t, v, tw, i) => {
   }
 })
 
+const GEO = /^(x|y|width|height|rx|ry|cx|cy|r|x1|y1|x2|y2|points|d)$/
+// a shape as a path with the same look: every attribute but its geometry is copied
+function toPath(el, { replace = true } = {}) {
+  el = $(el)
+  if (el.tagName.toLowerCase() === 'path') return el
+  const p = document.createElementNS(el.namespaceURI, 'path')
+  for (const a of el.attributes) GEO.test(a.name) || p.setAttribute(a.name, a.value)
+  p.setAttribute('d', stringify(shapeToRaw(el), 5))
+  replace && el.replaceWith(p)
+  return p
+}
+
 export const svg = {
-  length, traced, match,
+  length, traced, match, toPath,
   parse, stringify,
-  defaults: v => Object.assign(D, v)
+  defaults: v => Object.assign(D, v),
+  pointAt: (path, p, o = {}) => { const { x, y, angle } = pointAt(toRaw(path), p); return o.angle ? { x, y, angle } : { x, y } },
+  measure: path => { const { total, segs } = measure(toRaw(path)); return { total, segs } },
+  slice: (path, a, b) => stringify(slice(toRaw(path), a, b)),
+  // from's own transform that lays it on to: to's scale and turn, from's pivot on to's (fractions of each box). Like the
+  // reference, from's own turn is taken without its transform-origin, and an SVG element's frame starts at its box corner
+  alignMatrix(from, to, { pivot: { x = 0, y = 0 } = {} } = {}) {
+    const box = el => { const b = el.getBBox ? el.getBBox() : { x: 0, y: 0 }, [w, h] = el.getBBox ? [b.width, b.height] : size(el); return [b.x, b.y, w * x, h * y] }
+    const o = own(from), L = new DOMMatrix([o.a, o.b, o.c, o.d, 0, 0]).multiply(globalMatrix(from).inverse()).multiply(globalMatrix(to))
+    const [tx, ty, tw, th] = box(to), [fx, fy, fw, fh] = box(from), q = L.transformPoint({ x: tx + tw, y: ty + th })
+    const M = new DOMMatrix([L.a, L.b, L.c, L.d, 0, 0]), f = M.transformPoint({ x: fw, y: fh })
+    M.e = q.x - f.x - fx; M.f = q.y - f.y - fy
+    return M
+  }
 }

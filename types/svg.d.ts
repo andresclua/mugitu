@@ -41,6 +41,7 @@ export interface Svg {
   pointAt(path: Shape, p: number, options?: { angle?: boolean }): { x: number; y: number; angle?: number }
   measure(path: Shape): { total: number; segs: number[][] }
   slice(path: Shape, start: number, end: number): string
+  /** from's own transform that lays it on to; pivot in fractions of each box (default its corner) */
   alignMatrix(from: Element, to: Element, options?: { pivot?: { x: number; y: number } }): DOMMatrix
 }
 export declare const svg: Svg

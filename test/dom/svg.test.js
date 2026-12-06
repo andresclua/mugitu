@@ -267,3 +267,75 @@ test('morph rotational: handles linear turns the handles round the pivot, not ro
   const el = stage.querySelector('path'), at = handles => { const t = tweenTo(el, { morph: { to: CIRC, mode: 'rotational', handles }, duration: 1 }); t.pause(); t.progress = 0.5; const d = el.getAttribute('d'); t.revert(); return d }
   ok(at('angle') !== at('linear'), 'the two differ')
 })
+
+// ---- module functions
+test('svg.toPath: same look as the reference convertToPath', async stage => {
+  const { MorphSVGPlugin } = await loadRef()
+  const shapes = ['<rect x="10" y="10" width="80" height="40" rx="8"/>', '<rect x="10" y="10" width="80" height="40"/>', '<circle cx="50" cy="50" r="30"/>', '<ellipse cx="50" cy="50" rx="40" ry="20"/>', '<line x1="10" y1="10" x2="90" y2="60"/>', '<polygon points="10,10 90,10 50,80"/>', '<polyline points="10,10 90,10 50,80"/>']
+  for (const s of shapes) {
+    const attrs = ' class="k" fill="red" stroke-width="3" data-x="1"'
+    stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><g>${s.replace('/>', attrs + ' id="m"/>')}</g><g>${s.replace('/>', attrs + ' id="r"/>')}</g></svg>`
+    const m = svg.toPath(stage.querySelector('#m')), r = MorphSVGPlugin.convertToPath(stage.querySelector('#r'))[0]
+    eq(m.tagName, 'path', s)
+    near(m.getTotalLength(), r.getTotalLength(), r.getTotalLength() * 0.005, s + ' length')
+    for (const k of ['class', 'fill', 'stroke-width', 'data-x']) eq(m.getAttribute(k), r.getAttribute(k), `${s} ${k}`)
+    eq(m.id, 'm', 'keeps the id')
+    eq(stage.querySelector('svg > g').firstElementChild, m, 'takes its place')
+  }
+  stage.innerHTML = `<svg xmlns="${NS}"><circle cx="5" cy="5" r="3"/></svg>`
+  const c = stage.querySelector('circle'), p = svg.toPath(c, { replace: false })
+  ok(c.isConnected && !p.isConnected, 'replace: false leaves the shape')
+})
+
+test('svg.defaults changes morph\'s defaults', stage => {
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path d="${STAR}"/></svg>`
+  const el = stage.querySelector('path')
+  svg.defaults({ decimals: 0 })
+  try {
+    const a = tweenTo(el, { morph: CIRC, duration: 1 }); a.pause(); a.progress = 0.5
+    ok(!/\./.test(el.getAttribute('d')), 'no decimals: ' + el.getAttribute('d').slice(0, 60))
+    a.revert()
+  } finally { svg.defaults({ decimals: 2 }) }
+})
+
+test('svg.pointAt / measure / slice on an element and on a d string', stage => {
+  const D = 'M10 50 C10 0 90 0 90 50 S170 100 170 50'
+  stage.innerHTML = `<svg xmlns="${NS}"><path d="${D}"/></svg>`
+  const el = stage.querySelector('path'), L = el.getTotalLength()
+  for (const src of [el, D]) {
+    near(svg.measure(src).total, L, L * 0.002, 'total')
+    ok(Array.isArray(svg.measure(src).segs), 'segs')
+    for (const p of [0, 0.3, 0.75, 1]) {
+      const q = svg.pointAt(src, p), b = el.getPointAtLength(p * L)
+      near(q.x, b.x, 0.5, `x at ${p}`); near(q.y, b.y, 0.5, `y at ${p}`)
+      ok(!('angle' in q), 'no angle unless asked')
+    }
+    const t = svg.pointAt(src, 0.5, { angle: true }), b1 = el.getPointAtLength(0.5 * L - 0.1), b2 = el.getPointAtLength(0.5 * L + 0.1)
+    near(t.angle, Math.atan2(b2.y - b1.y, b2.x - b1.x) * 180 / Math.PI, 1, 'angle')
+    const s = svg.slice(src, 0.2, 0.7)
+    eq(typeof s, 'string')
+    stage.querySelector('svg').insertAdjacentHTML('beforeend', `<path class="s" d="${s}"/>`)
+    near(stage.querySelector('.s').getTotalLength(), 0.5 * L, L * 0.005, 'slice length')
+    stage.querySelector('.s').remove()
+  }
+})
+
+test('svg.alignMatrix maps one element\'s box onto another\'s', async stage => {
+  const { MotionPathPlugin } = await loadRef()
+  stage.innerHTML = `<div style="position:relative;width:400px;height:300px"><div id="a" style="position:absolute;left:20px;top:30px;width:50px;height:40px;transform:rotate(10deg)"></div>
+    <svg xmlns="${NS}" width="300" height="200" style="position:absolute;left:100px;top:50px"><g transform="translate(20 10) scale(1.5)"><rect id="b" x="10" y="10" width="30" height="20"/></g></svg></div>`
+  const a = stage.querySelector('#a'), b = stage.querySelector('#b')
+  for (const [f, t] of [[a, b], [b, a]]) {
+    const m = svg.alignMatrix(f, t), r = MotionPathPlugin.getAlignMatrix(f, t)
+    for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) near(m[k], r[k], 0.05, `${f.id}→${t.id} ${k}`)
+  }
+  // a pivot (fractions of each box): set as from's transform, from's pivot lands on to's
+  for (const pivot of [{ x: 0.5, y: 0.5 }, { x: 1, y: 0.25 }]) {
+    a.style.transform = 'none'
+    const m = svg.alignMatrix(a, b, { pivot })
+    a.style.transformOrigin = '0 0'; a.style.transform = m.toString()
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
+    near(ra.left + ra.width * pivot.x, rb.left + rb.width * pivot.x, 0.5, `pivot ${pivot.x} x`)
+    near(ra.top + ra.height * pivot.y, rb.top + rb.height * pivot.y, 0.5, `pivot ${pivot.y} y`)
+  }
+})
