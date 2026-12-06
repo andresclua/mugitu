@@ -60,7 +60,7 @@ try {
     gz(`import './node_modules/gsap/dist/gsap.min.js'; import './node_modules/gsap/dist/TextPlugin.min.js'; import './node_modules/gsap/dist/ScrambleTextPlugin.min.js'`, 'gsap + Text + ScrambleText'),
     gz(`export { animate } from 'animejs'; export { scrambleText } from 'animejs/text'`, 'anime.js (animate + scrambleText)')])
   console.log('gz kB: ' + sizes.map(([n, k]) => `${n} ${k.toFixed(2)}`).join(' · '))
-  const SETS = [['write', '__start', ['gsap']], ['write', '__frame', ['gsap']], ['scramble', '__start', ['gsap', 'anime']], ['scramble', '__frame', ['gsap', 'anime']]]
+  const SETS = [['write', '__start', ['gsap']], ['write', '__frame', ['gsap']], ['scramble', '__start', ['gsap', 'anime']], ['scramble', '__frame', ['gsap', 'anime']], ['scramble-bare', '__start', ['gsap', 'anime']]]
   for (const rate of process.env.QUICK ? [1] : [1, 4]) for (const [kind, fn, rivals, shown = []] of SETS) {
     const libs = ['mugitu', ...rivals], runs = Object.fromEntries(libs.map(l => [l, []]))
     for (let i = 0; i < (process.env.QUICK ? 1 : 7); i++) for (const l of libs) runs[l].push(await run(l, fn, rate, kind))

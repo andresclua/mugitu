@@ -246,3 +246,23 @@ test('write then scramble on one element: the later one takes over', stage => {
 
 test('write classes with only done: the old part stays plain text, like the reference', stage =>
   same(stage, { from: 'Hello world', write: { value: 'Bye', classes: { done: 'n' } }, ref: { value: 'Bye', newClass: 'n' }, html: true, at: [0.25, 0.5] }))
+
+// ---- parity: aria 'none', emoji words
+test('aria: none writes straight into the element, like the reference, and revert puts it back', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m">Hello world</div><div class="r">Hello world</div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { write: { value: 'Goodbye moon', aria: 'none' }, duration: 1, easing: 'linear' }), b = gsap.to(r, { text: 'Goodbye moon', duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0.3, 0.6, 1]) { a.progress = p; b.progress(p); eq(m.innerHTML, r.innerHTML, `at ${p}`) }
+  ok(!m.hasAttribute('aria-label'), 'no label')
+  const s = tweenTo(m, { scramble: { value: 'MUGITU', aria: 'none' }, duration: 1 }); s.pause(); s.progress = 0.5
+  ok(!m.querySelector('span') && !m.hasAttribute('aria-label'), m.outerHTML)
+  s.revert(); a.revert(); eq(m.innerHTML, 'Hello world')
+})
+
+test('scramble by word: a word of emoji scrambles to as many chars as it has graphemes', stage => {
+  stage.innerHTML = `<div class="m">ab cd</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { scramble: { value: '👩‍👩‍👧x 🇪🇸🇪🇸', by: 'word', chars: 'x' }, duration: 1, easing: 'linear' }); a.pause()
+  a.progress = 0.01; eq(copy(m).textContent, 'xx xx')
+})

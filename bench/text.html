@@ -4,8 +4,9 @@
 <style>body { margin: 0; font: 12px sans-serif } .d { display: inline-block; width: 190px; margin: 2px }</style>
 <body>
 <script type="module">
-// ?lib=mugitu|gsap|anime &kind=write|scramble: 300 elements writing a new sentence over theirs, or scrambling to it
-const q = new URLSearchParams(location.search), lib = q.get('lib'), kind = q.get('kind')
+// ?lib=mugitu|gsap|anime &kind=write|scramble|scramble-bare: 300 elements writing a new sentence over theirs, or scrambling to
+// it (bare: mugitu with aria 'none', the reference's same work)
+const q = new URLSearchParams(location.search), lib = q.get('lib'), [kind, bare] = q.get('kind').split('-')
 const FROM = 'Hello world, this is the old line', TO = 'Goodbye moon, here comes a new one'
 const els = []
 for (let i = 0; i < 300; i++) { const d = document.createElement('div'); d.className = 'd'; d.textContent = FROM; document.body.append(d); els.push(d) }
@@ -26,7 +27,7 @@ if (lib === 'gsap') {
   const src = q.has('src'), { tweenTo } = await import(src ? '/src/index.js' : '/dist/index.mjs')
   await import(src ? '/src/text.js' : '/dist/text.mjs')
   let t
-  start = () => { t = tweenTo(els, { [kind]: TO, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
+  start = () => { t = tweenTo(els, { [kind]: bare ? { value: TO, aria: 'none' } : TO, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
   seek = p => { t.progress = p }; stop = () => { t && t.revert(); reset() }
 }
 window.__start = () => {
