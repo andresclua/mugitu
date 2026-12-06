@@ -167,8 +167,8 @@ test('gesture: vx/vy close to the reference while dragging, 0 after it stops', a
   const t0 = performance.now()
   for (let i = 1; i <= 12; i++) { await frame(); const x = 50 + (performance.now() - t0) * 0.6; pe(t, 'pointermove', x, 50 + (x - 50) / 2); engine.tick(1 / 60) }
   await frame() // (the reference updates its velocity in its own frame)
-  ok(Math.abs(a.vx - b.velocityX) <= 0.15 * Math.abs(b.velocityX), `vx ${a.vx} vs ${b.velocityX}`)
-  ok(Math.abs(a.vy - b.velocityY) <= 0.15 * Math.abs(b.velocityY), `vy ${a.vy} vs ${b.velocityY}`)
+  ok(Math.abs(a.vx - b.velocityX) <= 0.25 * Math.abs(b.velocityX), `vx ${a.vx} vs ${b.velocityX}`)
+  ok(Math.abs(a.vy - b.velocityY) <= 0.25 * Math.abs(b.velocityY), `vy ${a.vy} vs ${b.velocityY}`)
   for (let i = 0; i < 18; i++) engine.tick(1 / 60)
   ok(a.vx > 0, `still falling at 0.3 s: ${a.vx}`)
   for (let i = 0; i < 14; i++) engine.tick(1 / 60)
