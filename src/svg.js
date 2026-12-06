@@ -1,6 +1,6 @@
 // mugitu/svg: trace (draw a stroke) and morph (change a shape), plus svg.* helpers. Importing it registers both keys.
 import { registerProp } from './plugins.js'
-import { parse, stringify, shapeToRaw, measure } from './geom.js'
+import { parse, stringify, shapeToRaw, measure, split } from './geom.js'
 
 const PI = Math.PI, r4 = v => +v.toFixed(4)
 
@@ -76,7 +76,96 @@ registerProp('trace', (t, v, tw, i) => {
   }
 })
 
+// ---- morph
+
+const D = { mode: 'linear', pair: 'size', decimals: 2, handles: 'angle' }
+const $ = v => typeof v === 'string' ? document.querySelector(v) : v
+const isD = v => typeof v === 'string' && /^\s*[Mm]/.test(v)
+const toRaw = v => Array.isArray(v) ? v : isD(v) ? parse(v) : shapeToRaw($(v))
+
+// a subpath's box, center and number of segments; a closed one loses a closing segment too short to see, like the reference
+function info(s) {
+  const k = s.length
+  if (s.closed && k > 8 && Math.hypot(s[k - 2] - s[k - 8], s[k - 1] - s[k - 7]) < 0.1) { const c = s.closed; s = s.slice(0, -6); s.closed = c }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (let i = 0; i < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]) }
+  return { s, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size: (x1 - x0) * (y1 - y0), n: (s.length - 2) / 6 }
+}
+// a subpath that is only a point (it grows from there): as many segments as its partner
+const dot = (o, n, closed) => { const d = [o.cx, o.cy]; for (let i = 0; i < n * 6; i++) d.push(i & 1 ? o.cy : o.cx); d.closed = closed; return d }
+
+// segments until there are n: each one cut in equal pieces, the extra pieces going to the last ones, like the reference
+function grow(s, n) {
+  const m = (s.length - 2) / 6, out = s.slice(0, 2)
+  for (let j = 0; j < m; j++) {
+    let g = s.slice(j * 6, j * 6 + 8)
+    for (let k = ~~(n / m) + (j >= m - n % m); k > 1; k--) { const [h, r] = split(g, 1 / k); out.push(...h.slice(2)); g = r }
+    out.push(...g.slice(2))
+  }
+  out.closed = s.closed
+  return out
+}
+
+const rev = s => { const o = [s[s.length - 2], s[s.length - 1]]; for (let i = s.length - 8; i >= 0; i -= 6) o.push(s[i + 4], s[i + 5], s[i + 2], s[i + 3], s[i], s[i + 1]); o.closed = s.closed; return o }
+const rot = (s, k) => { if (!k) return s; const body = s.slice(2 + k * 6).concat(s.slice(2, 2 + k * 6)), o = [body[body.length - 2], body[body.length - 1], ...body]; o.closed = s.closed; return o }
+const cost = (a, b) => { let c = 0; for (let i = 0; i < a.length; i += 6) c += (a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2; return c }
+
+// two shapes made the same: the same subpaths, paired (pair), with the same segments, b turned to start where travel is least
+function match(a, b, o = {}) {
+  const { pair = D.pair, startPoint = 'auto', fill } = o
+  let A = toRaw(a).map(info), B = toRaw(b).map(info)
+  const key = pair === 'complexity' ? 'n' : 'size'
+  A.sort((p, q) => q[key] - p[key]); B.sort((p, q) => q[key] - p[key])
+  if (pair === 'position') { const left = B.slice(); B = A.map(x => { let j = 0, d = Infinity; left.forEach((y, k) => { const e = Math.hypot(x.cx - y.cx, x.cy - y.cy); if (e < d) { d = e; j = k } }); return left.splice(j, 1)[0] }).filter(Boolean).concat(left) }
+  const ra = [], rb = []
+  let first
+  for (let i = 0; i < Math.max(A.length, B.length); i++) {
+    const p = A[i], q = B[i]
+    let x = p ? p.s : dot(q, q.n, q.s.closed), y = q ? q.s : dot(p, p.n, p.s.closed)
+    const n = Math.max((x.length - 2) / 6, (y.length - 2) / 6)
+    x = grow(x, n); y = grow(y, n)
+    // where b starts: every rotation (closed), and backwards too where nothing is filled; or as asked
+    const sp = typeof startPoint === 'object' ? startPoint[i] : i ? 'auto' : startPoint
+    let k = 0, back = sp === 'reverse' || sp < 0
+    if (sp === 'auto') {
+      let best = Infinity
+      for (const r of fill === 'none' || !y.closed ? [0, 1] : [0]) {
+        const yy = r ? rev(y) : y
+        for (let j = 0; j < (y.closed ? n : 1); j++) { const c = cost(x, rot(yy, j)); if (c < best) { best = c; k = j; back = !!r } }
+      }
+    } else if (typeof sp === 'number') k = Math.abs(sp) % n
+    y = rot(back ? rev(y) : y, k)
+    if (!i) first = back ? -k : k
+    ra.push(x); rb.push(y)
+  }
+  const out = [ra, rb]
+  out.startPoint = rb.startPoint = first
+  return out
+}
+
+const tr = (v, f) => Math.trunc(v * f) / f
+const str = (raw, d) => { const f = 10 ** d; return raw.map(s => { let o = `M${tr(s[0], f)} ${tr(s[1], f)} C`; for (let i = 2; i < s.length; i++) o += (i > 2 ? ' ' : '') + tr(s[i], f); return s.closed ? o + ' z' : o }).join(' ') }
+
+registerProp('morph', (t, v, tw, i) => {
+  if (typeof v === 'function') v = v(i, t, tw._targets)
+  const o = { ...D, ...(v && v.to ? v : { to: v }) }, orig = t.getAttribute('d'), to = o.to
+  const end = isD(to) ? to : $(to).tagName.toLowerCase() === 'path' ? $(to).getAttribute('d') : stringify(shapeToRaw($(to)), 5)
+  const [A, B] = match(orig, to, { ...o, fill: getComputedStyle(t).fill })
+  const cur = A.map(s => { const c = s.slice(); c.closed = s.closed; return c })
+  return {
+    t, k: 'morph', i,
+    render(e, p) {
+      for (let j = 0; j < A.length; j++) { const a = A[j], b = B[j], c = cur[j]; for (let n = 0; n < a.length; n++) c[n] = a[n] + (b[n] - a[n]) * e }
+      o.on && o.on.frame && o.on.frame(cur, t)
+      // the end is the target's own d, like the reference
+      o.updatePath !== false && t.setAttribute('d', p === 1 ? end : str(cur, o.decimals))
+    },
+    revert() { t.setAttribute('d', orig) }
+  }
+})
+
 export const svg = {
-  length, traced,
-  parse, stringify
+  length, traced, match,
+  parse, stringify,
+  defaults: v => Object.assign(D, v)
 }

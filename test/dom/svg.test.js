@@ -140,3 +140,93 @@ test('svg.length and svg.traced equal getLength and getPosition', async stage =>
     ok(Math.abs(t2.start - s2) < 0.01 && Math.abs(t2.end - e2) < 0.01, `${shape} dashed: ${JSON.stringify(t2)} vs ${s2},${e2}`)
   }
 })
+
+// ---- morph: the same start and end as the reference, and a halfway frame close to its
+const STAR = 'M50 5 L61 39 L97 39 L68 61 L79 95 L50 74 L21 95 L32 61 L3 39 L39 39 Z'
+const CIRC = 'M50 20 A30 30 0 1 1 49.99 20 Z'
+const RING = 'M50 10 A40 40 0 1 1 49.99 10 Z M50 30 A20 20 0 1 0 50.01 30 Z'
+const bbox = el => { const b = el.getBBox(); return [b.x, b.y, b.width, b.height] }
+const nearBox = (a, b, e, msg) => a.forEach((v, i) => near(v, b[i], e, `${msg} [${i}]`))
+async function sameMorph(stage, { from = STAR, to, vars = {}, rvars = {}, extra = '' }) {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path class="m" d="${from}"/><path class="r" d="${from}"/>${extra}</svg>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { morph: typeof to === 'function' ? to('m') : { to, ...vars }, duration: 1, easing: 'linear' })
+  const b = gsap.to(r, { morphSVG: typeof to === 'function' ? to('r') : { shape: to, ...rvars }, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  return { a, b, m, r }
+}
+
+test('morph: ends with the target\'s d and starts with its own', async stage => {
+  const { a, b, m, r } = await sameMorph(stage, { to: CIRC })
+  a.progress = 0; b.progress(0)
+  nearBox(bbox(m), bbox(r), 0.5, 'p0')
+  near(m.getTotalLength(), r.getTotalLength(), 0.5, 'p0 length')
+  a.progress = 1; b.progress(1)
+  eq(m.getAttribute('d'), r.getAttribute('d'), 'p1')
+})
+
+test('morph: to a selector, an element, a string and a shape', async stage => {
+  for (const to of [k => k === 'm' ? '#c' : '#c', k => document.querySelector('#c'), () => CIRC, () => '#rc']) {
+    const { a, b, m, r } = await sameMorph(stage, { to, extra: `<path id="c" d="${CIRC}"/><rect id="rc" x="10" y="10" width="60" height="40"/>` })
+    a.progress = 1; b.progress(1)
+    nearBox(bbox(m), bbox(r), 0.5, 'p1 box')
+    near(m.getTotalLength(), r.getTotalLength(), 0.5, 'p1 length')
+  }
+})
+
+test('morph: star to circle, halfway has no jump', async stage => {
+  const { a, b, m, r } = await sameMorph(stage, { to: CIRC })
+  a.progress = 0.5; b.progress(0.5)
+  nearBox(bbox(m), bbox(r), 3, 'p.5 box')
+  // no point flies off: every point within 1.5× the bigger shape's reach of the center
+  const raw = parse(m.getAttribute('d'))
+  for (const s of raw) for (let i = 0; i < s.length; i += 2) ok(Math.hypot(s[i] - 50, s[i + 1] - 50) < 1.5 * 47, `point ${s[i]},${s[i + 1]}`)
+})
+
+test('morph: different numbers of subpaths (a ring to a circle)', async stage => {
+  for (const [from, to] of [[STAR, RING], [RING, CIRC]]) {
+    const { a, b, m, r } = await sameMorph(stage, { from, to })
+    a.progress = 0.5; b.progress(0.5)
+    eq(parse(m.getAttribute('d')).length, parse(r.getAttribute('d')).length, 'subpaths halfway')
+    nearBox(bbox(m), bbox(r), 3, `${from === STAR ? 'star→ring' : 'ring→circle'} p.5 box`)
+    a.progress = 1; b.progress(1)
+    eq(m.getAttribute('d'), r.getAttribute('d'), 'p1')
+  }
+})
+
+test('morph: startPoint auto picks the rotation with the least travel; reverse only without fill', () => {
+  const [A, B] = svg.match(STAR, CIRC), k = B.startPoint
+  ok(Number.isInteger(k), 'startPoint is the chosen rotation')
+  const cost = (a, b) => { let c = 0; for (let i = 0; i < a.length; i += 6) c += (a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2; return c }
+  // the same B rotated by every other start: none costs less
+  const b = B[0], best = cost(A[0], b), n = (b.length - 2) / 6
+  for (let j = 1; j < n; j++) {
+    const rot = b.slice(2 + j * 6).concat(b.slice(2, 2 + j * 6)), alt = [rot[rot.length - 2], rot[rot.length - 1], ...rot]
+    ok(cost(A[0], alt) >= best - 1e-6, `rotation ${j} costs less`)
+  }
+  eq(svg.match(STAR, CIRC, { startPoint: 3 })[1].startPoint, 3)
+})
+
+test('morph: decimals, updatePath false and on.frame', stage => {
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path d="${STAR}"/></svg>`
+  const el = stage.querySelector('path')
+  const a = tweenTo(el, { morph: { to: CIRC, decimals: 1 }, duration: 1 }); a.pause(); a.progress = 0.5
+  ok(!/\.\d\d/.test(el.getAttribute('d')), 'one decimal: ' + el.getAttribute('d').slice(0, 60))
+  a.revert()
+  let got = null
+  const b = tweenTo(el, { morph: { to: CIRC, updatePath: false, on: { frame: (p, t) => { got = [p, t] } } }, duration: 1 }); b.pause(); b.progress = 0.5
+  eq(el.getAttribute('d'), STAR, 'the path is left alone')
+  ok(got && Array.isArray(got[0][0]) && got[1] === el, 'frame gets the raw path and the element')
+  b.revert()
+})
+
+test('morph: revert and kill(el) put the d back', stage => {
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path d="${STAR}"/></svg>`
+  const el = stage.querySelector('path')
+  const a = tweenTo(el, { morph: CIRC, duration: 1 }); a.pause(); a.progress = 0.5
+  kill(el)
+  ok(el.getAttribute('d') !== STAR, 'kill leaves the last frame')
+  a.revert()
+  eq(el.getAttribute('d'), STAR)
+})
