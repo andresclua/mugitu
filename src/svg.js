@@ -3,20 +3,19 @@ import { registerProp } from './plugins.js'
 import { parse, stringify, shapeToRaw, measure, split, pointAt, slice } from './geom.js'
 import { globalMatrix, own, size } from './matrix.js'
 
-const PI = Math.PI, r4 = v => +v.toFixed(4)
+const PI = Math.PI, r4 = v => Math.round(v * 1e4) / 1e4
 
 // the stroke's length, the way the reference measures each shape (a rect with corners is measured with them); a
 // non-scaling stroke is drawn in screen pixels, so its length is too
-function length(el) {
+function length(el, cs = getComputedStyle(el)) {
   const n = k => parseFloat(el.getAttribute(k)) || 0, tag = el.tagName.toLowerCase()
   let L
   if (tag === 'circle') L = 2 * PI * n('r')
   else if (tag === 'ellipse') { const a = n('rx'), b = n('ry'), h = ((a - b) / (a + b)) ** 2; L = PI * (a + b) * (1 + 3 * h / (10 + Math.sqrt(4 - 3 * h))) }
-  else if (tag === 'rect' && !n('rx') && !n('ry')) L = 2 * (n('width') + n('height'))
   // straight pieces measure exactly; a rect with corners is measured with them
   else if (/^(rect|line|poly)/.test(tag)) L = measure(shapeToRaw(el)).total
   else L = el.getTotalLength()
-  if (getComputedStyle(el).vectorEffect === 'non-scaling-stroke') {
+  if (cs.vectorEffect === 'non-scaling-stroke') {
     const m = el.getScreenCTM()
     m && (L *= (Math.hypot(m.a, m.b) + Math.hypot(m.c, m.d)) / 2)
   }
@@ -24,9 +23,9 @@ function length(el) {
 }
 
 // what is drawn now, in px along the stroke: a plain stroke counts as drawn past its end, like the reference
-function traced(el) {
-  const cs = getComputedStyle(el), d = cs.strokeDasharray
-  if (!d || d === 'none') return { start: 0, end: length(el) + 1 }
+function traced(el, cs = getComputedStyle(el), L = length(el, cs)) {
+  const d = cs.strokeDasharray
+  if (!d || d === 'none') return { start: 0, end: L + 1 }
   const start = -parseFloat(cs.strokeDashoffset) || 0
   return { start, end: start + parseFloat(d) }
 }
@@ -46,30 +45,32 @@ function pos(v, L) {
   return { s, e, wrap, live }
 }
 
-function draw(el, s, e, L, wrap) {
-  const st = el.style, dash = e - s
+// (m keeps what was written last: a value that does not change is not written again)
+function draw(st, s, e, L, wrap, m) {
+  const dash = e - s
   let off = -s, gap = L - dash + 0.1
   // reaching the end from inside: nudged 0.005 so no seam shows, like the reference
   if (e >= L && s) { off += s > 0 ? 0.005 : -0.005; gap += 0.005 }
-  st.strokeDashoffset = off
-  st.strokeDasharray = !dash ? '0px, 999999px' : dash > L ? 'none' : `${r4(dash)}px, ${wrap ? r4(gap) : 999999}px`
+  const da = !dash ? '0px, 999999px' : dash > L ? 'none' : `${r4(dash)}px, ${wrap ? r4(gap) : 999999}px`
+  off !== m.o && (st.strokeDashoffset = m.o = off)
+  da !== m.d && (st.strokeDasharray = m.d = da)
 }
 
 registerProp('trace', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
-  const st = t.style, orig = [st.strokeDasharray, st.strokeDashoffset], nss = getComputedStyle(t).vectorEffect === 'non-scaling-stroke'
-  let L = length(t)
-  const many = Array.isArray(v), from = tw._mode === 'from', now = traced(t)
+  const st = t.style, orig = [st.strokeDasharray, st.strokeDashoffset], cs = getComputedStyle(t), nss = cs.vectorEffect === 'non-scaling-stroke', m = {}
+  let L = length(t, cs)
+  const many = Array.isArray(v), from = tw._mode === 'from', now = traced(t, cs, L)
   // (a plain stroke reads a pixel past its end, but animates from and to its length, like the reference)
   const cur = { s: now.start, e: Math.min(now.end, L), wrap: true }
   const a = many ? pos(v[0], L) : from ? pos(v, L) : cur, b = many ? pos(v[v.length - 1], L) : from ? cur : pos(v, L)
   const flags = from ? a : b, live = flags.live || nss
   // a plain stroke drawn whole is already there: nothing to write
-  const idle = !from && !many && st.strokeDasharray === '' && getComputedStyle(t).strokeDasharray === 'none' && b.s === 0 && b.e === L
+  const idle = !from && !many && st.strokeDasharray === '' && cs.strokeDasharray === 'none' && b.s === 0 && b.e === L
   return {
     t, k: 'trace', i,
-    render(e) { if (idle) return; if (live) L = length(t); draw(t, a.s + (b.s - a.s) * e, a.e + (b.e - a.e) * e, L, flags.wrap) },
-    revert() { st.strokeDasharray = orig[0]; st.strokeDashoffset = orig[1]; t.getAttribute('style') === '' && t.removeAttribute('style') }
+    render(e) { if (idle) return; if (live) L = length(t, cs); draw(st, a.s + (b.s - a.s) * e, a.e + (b.e - a.e) * e, L, flags.wrap, m) },
+    revert() { st.strokeDasharray = orig[0]; st.strokeDashoffset = orig[1]; m.o = m.d = null; t.getAttribute('style') === '' && t.removeAttribute('style') }
   }
 })
 
@@ -110,7 +111,8 @@ function grow(s, n) {
 
 const rev = s => { const o = [s[s.length - 2], s[s.length - 1]]; for (let i = s.length - 8; i >= 0; i -= 6) o.push(s[i + 4], s[i + 5], s[i + 2], s[i + 3], s[i], s[i + 1]); o.closed = s.closed; return o }
 const rot = (s, k) => { if (!k) return s; const body = s.slice(2 + k * 6).concat(s.slice(2, 2 + k * 6)), o = [body[body.length - 2], body[body.length - 1], ...body]; o.closed = s.closed; return o }
-const cost = (a, b) => { let c = 0; for (let i = 0; i < a.length; i += 6) c += (a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2; return c }
+// the travel of a's anchors to b's when b starts at its anchor k (closed: b's last anchor is its first); stops past best
+const cost = (a, b, k, n, best) => { let c = 0; for (let i = 0, j = k * 6, e = n * 6; i <= e && c < best; i += 6, j += 6) { k && j >= e && (j -= e); const x = a[i] - b[j], y = a[i + 1] - b[j + 1]; c += x * x + y * y } return c }
 
 // two shapes made the same: the same subpaths, paired (pair), with the same segments, b turned to start where travel is least
 function match(a, b, o = {}) {
@@ -136,7 +138,7 @@ function match(a, b, o = {}) {
       let best = Infinity
       for (const r of fill === 'none' || !y.closed ? [0, 1] : [0]) {
         const yy = r ? rev(y) : y
-        for (let j = 0; j < (y.closed ? n : 1); j++) { const c = cost(x, rot(yy, j)); if (c < best) { best = c; k = j; back = !!r } }
+        for (let j = 0; j < (y.closed ? n : 1); j++) { const c = cost(x, yy, j, n, best); if (c < best) { best = c; k = j; back = !!r } }
       }
     } else if (typeof sp === 'number') k = Math.abs(sp) % n
     y = rot(back ? rev(y) : y, k)
@@ -184,8 +186,7 @@ function rotational(A, B, o) {
   }
 }
 
-const tr = (v, f) => Math.trunc(v * f) / f
-const str = (raw, d) => { const f = 10 ** d; return raw.map(s => { let o = `M${tr(s[0], f)} ${tr(s[1], f)} C`; for (let i = 2; i < s.length; i++) o += (i > 2 ? ' ' : '') + tr(s[i], f); return s.closed ? o + ' z' : o }).join(' ') }
+const str = (raw, d) => { const f = 10 ** d; return raw.map(s => { const o = []; for (let i = 0; i < s.length; i++) o.push(Math.trunc(s[i] * f) / f); return `M${o[0]} ${o[1]} C${o.slice(2).join(' ')}${s.closed ? ' z' : ''}` }).join(' ') }
 
 registerProp('morph', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)

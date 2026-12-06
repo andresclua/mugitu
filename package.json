@@ -90,12 +90,15 @@
   },
   "devDependencies": {
     "@formkit/auto-animate": "^0.11.0",
+    "animejs": "^5.0.0",
     "esbuild": "^0.28.2",
     "flip-toolkit": "^7.2.6",
+    "flubber": "^0.4.2",
     "gsap": "^3.15.1",
     "puppeteer-core": "^26.0.0",
     "split-type": "^0.3.4",
     "splitting": "^1.1.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vivus": "^0.4.6"
   }
 }
