@@ -1,0 +1,122 @@
+// builds the static site into _site/: the landing (docs/landing-tinta) as is, /docs from site/docs/*.md, /tools from
+// site/tools, a sitemap; fails on a broken internal link
+import { readFile, writeFile, readdir, mkdir, rm, cp, stat } from 'node:fs/promises'
+import { join, dirname, relative, extname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { marked } from 'marked'
+import { build } from 'esbuild'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, '_site'), here = join(root, 'site')
+const SITE = 'https://mugitu.js.org'
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const slugify = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html')).then(() => true, () => false) : true, () => false)
+
+await rm(out, { recursive: true, force: true })
+await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
+await cp(join(here, 'docs.css'), join(out, 'docs.css'))
+
+// ---- docs
+const files = (await readdir(join(here, 'docs'))).filter(f => f.endsWith('.md'))
+const pages = await Promise.all(files.map(async f => {
+  const src = await readFile(join(here, 'docs', f), 'utf8')
+  const m = src.match(/^---\n([\s\S]*?)\n---\n/)
+  if (!m) throw new Error(`site/docs/${f}: no front matter`)
+  const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
+  for (const k of ['title', 'description', 'order']) if (!meta[k]) throw new Error(`site/docs/${f}: no ${k}`)
+  const toc = []
+  const html = marked.parse(src.slice(m[0].length)).replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, t) => {
+    const id = slugify(t)
+    if (n === '2') toc.push([id, t])
+    return `<h${n} id="${id}"><a href="#${id}">${t}</a></h${n}>`
+  }).replace(/<table>/g, '<div class="tbl"><table>').replace(/<\/table>/g, '</table></div>')
+  return { slug: f.slice(0, -3), ...meta, order: +meta.order, html, toc }
+}))
+pages.sort((a, b) => a.order - b.order)
+
+const side = cur => `<nav class="side" aria-label="Docs"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a>
+<p class="side-h">Docs</p><ul>${pages.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>
+<p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul>
+<p class="side-h">Site</p><ul><li><a href="/examples/">Examples</a></li><li><a href="/">Home</a></li></ul></nav>`
+
+const shell = ({ title, description, path, body, cur, head = '' }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff447'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/docs.css">${head}
+</head>
+<body class="docs">
+<a class="skip" href="#content">Skip to content</a>
+${side(cur)}
+<main id="content">${body}</main>
+</body>
+</html>
+`
+
+const urls = []
+for (const [i, p] of pages.entries()) {
+  const prev = pages[i - 1], next = pages[i + 1]
+  const body = `<article>
+<header class="doc-h"><p class="crumb"><a href="/docs/">docs</a> / ${esc(p.slug)}</p><h1>${esc(p.title)}</h1><p class="lead">${esc(p.description)}</p>
+${p.import ? `<pre class="imp"><code>${esc(p.import)}</code></pre>` : ''}${p.size ? `<p class="size">${esc(p.size)}</p>` : ''}</header>
+${p.toc.length > 2 ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${p.toc.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul></nav>` : ''}
+<div class="prose">${p.html}</div>
+<nav class="pn" aria-label="Previous and next">${prev ? `<a href="/docs/${prev.slug}"><small>Previous</small>${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="nx" href="/docs/${next.slug}"><small>Next</small>${esc(next.title)}</a>` : ''}</nav>
+</article>`
+  const path = `/docs/${p.slug}`
+  await mkdir(join(out, path), { recursive: true })
+  await writeFile(join(out, path, 'index.html'), shell({ title: `${p.title} · mugitu docs`, description: p.description, path, body, cur: p }))
+  urls.push(path)
+}
+await mkdir(join(out, 'docs'), { recursive: true })
+await writeFile(join(out, 'docs/index.html'), shell({
+  title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
+  path: '/docs', cur: null,
+  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import.</p></header>
+<ul class="cards">${pages.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`
+}))
+urls.unshift('/docs')
+
+// ---- tools: each site/tools/<name>/page.html is wrapped in the docs shell; its script.js is bundled with the library
+for (const name of await readdir(join(here, 'tools'))) {
+  const dir = join(here, 'tools', name)
+  let page = await readFile(join(dir, 'page.html'), 'utf8')
+  // a tool may fill its page at build time (text in the HTML, not after a fetch)
+  if (await exists(join(dir, 'build.mjs'))) page = await (await import(join(dir, 'build.mjs'))).default(page)
+  const meta = JSON.parse(page.match(/<!--(\{[\s\S]*?\})-->/)[1])
+  const path = `/tools/${name}`
+  await mkdir(join(out, path), { recursive: true })
+  await cp(dir, join(out, path), { recursive: true, filter: p => !/(page\.html|script\.js|build\.mjs)$/.test(p) })
+  await build({ entryPoints: [join(dir, 'script.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, path, 'script.js'), logLevel: 'warning' })
+  await writeFile(join(out, path, 'index.html'), shell({ ...meta, path, cur: name, body: page.replace(/<!--\{[\s\S]*?\}-->/, ''), head: `\n<script type="module" src="${path}/script.js"></script>` }))
+  urls.push(path)
+}
+
+// ---- sitemap
+urls.unshift('/', '/examples/')
+await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`)
+
+// ---- internal links: every href/src to a local file must exist (dir → dir/index.html)
+async function* walk(d) { for (const e of await readdir(d, { withFileTypes: true })) e.isDirectory() ? yield* walk(join(d, e.name)) : yield join(d, e.name) }
+const broken = []
+for await (const f of walk(out)) {
+  if (extname(f) !== '.html') continue
+  const html = await readFile(f, 'utf8'), ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))
+  for (const [, url] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+    if (/^(https?:|mailto:|data:|javascript:)/.test(url) || url.startsWith('//')) continue
+    const [path, hash] = url.split('#')
+    if (!path) { if (hash && !ids.has(hash)) broken.push(`${relative(out, f)} → ${url}`); continue }
+    const clean = path.split('?')[0], target = clean.startsWith('/') ? join(out, clean) : join(dirname(f), clean)
+    if (!await exists(target)) broken.push(`${relative(out, f)} → ${url}`)
+  }
+}
+if (broken.length) { console.error('broken links:\n  ' + broken.join('\n  ')); process.exit(1) }
+console.log(`site: ${pages.length} docs, ${urls.length} urls in sitemap → _site/`)

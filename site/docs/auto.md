@@ -1,0 +1,255 @@
+---
+title: Auto
+description: Physics worlds and scroll reveals from HTML data- attributes, with no JavaScript to write. One script tag or one import.
+order: 14
+import: import 'mugitu/auto'
+size: +1.00 kB gz over core + split + scroll + physics
+---
+
+## Auto
+
+`mugitu/auto` reads `data-` attributes from your HTML and calls the same functions you would call from JavaScript. It builds [physics](/docs/physics) worlds and fades elements in on scroll. It is a thin layer, not a second engine.
+
+```html
+<script src="https://unpkg.com/mugitu/dist/mugitu-auto.iife.js" defer></script>
+
+<section data-world style="position: relative; height: 80vh">
+  <h1 data-bodies="chars">Layout is the world.</h1>
+</section>
+
+<p data-reveal>I fade in when you scroll to me.</p>
+```
+
+The letters of the heading fall and pile up at the bottom of the section. The paragraph fades in the first time it scrolls into view.
+
+## Install
+
+| how | code | what you get |
+| --- | --- | --- |
+| script tag | `<script src="…/dist/mugitu-auto.iife.js" defer>` | one file with the core, scroll, split, physics, launch and auto, as the global `mugitu` |
+| bundler | `import 'mugitu/auto'` | the page is scanned when the module loads |
+| bundler, with control | `import { auto } from 'mugitu/auto'` | the same, plus `auto.scan()` and `auto.revert()` |
+
+The page is scanned once on load (on `DOMContentLoaded` if the document is still loading). The whole stack weighs 23.91 kB gz: auto itself adds 1.00 kB over core + split + scroll + physics.
+
+## Attributes
+
+| attribute | goes on | value | what it does |
+| --- | --- | --- | --- |
+| `data-world` | the stage | physics options (optional) | makes this element a physics world. Its box is the walls |
+| `data-body` | an element inside a world | none | a moving body |
+| `data-bodies` | a text element inside a world | `chars`, `words` or `lines` | splits the text and makes each piece a body |
+| `data-drop` | a `data-body` or `data-bodies` element | `click` or `enter` | when the body joins the world. Without it, on load |
+| `data-static` | an element inside a world | none | a body that never moves: a floor, a shelf, a wall |
+| `data-sensor` | an element inside a world | none | counts the bodies inside it and writes the number to `data-count` |
+| `data-link` | an element inside a world | link options | hangs the element from a point of the stage |
+| `data-grab` | a body, or an element around bodies | none | those bodies can be grabbed and thrown with the pointer |
+| `data-home` | a button inside a world | a selector | on click, sends those bodies back to their place in the layout |
+| `data-push` | a button inside a world | push options | on click, gives bodies a push |
+| `data-reveal` | any element | tween options (optional) | fades the element in once, when it scrolls into view |
+
+Elements are looked up inside each `data-world`, so the selectors of `data-home` and `data-push` only match inside their own world.
+
+### Per-body attributes
+
+The physics world itself reads these on every body element, from HTML or from JavaScript:
+
+| attribute | value | what it does |
+| --- | --- | --- |
+| `data-shape` | `circle` or `box` | forces the collision shape (by default a square with `border-radius` of 50 % or more is a circle) |
+| `data-bounce` | number | this body's bounce, overriding the world's |
+| `data-friction` | number | this body's friction, overriding the world's |
+| `data-rotate` | `false` | this body does not spin |
+
+## Value syntax
+
+Values with options use `key: value` pairs separated by `;`, like inline CSS.
+
+```html
+<section data-world="gravity.y: 1200; bounce: 0.4; air: 0.02; rotate: false">
+```
+
+- **Dotted keys** build nested objects: `gravity.y: 1200` is `{ gravity: { y: 1200 } }`.
+- **Numbers** become numbers, `true` and `false` become booleans, everything else stays text. Don't quote text: `target: .ball`, not `target: '.ball'`.
+- Spaces around keys and values are ignored. An empty attribute means no options.
+
+### `data-world` options
+
+These are the options of `physics()`. See [Physics](/docs/physics) for each one.
+
+| key | example | what it does |
+| --- | --- | --- |
+| `gravity.x`, `gravity.y` | `gravity.y: 2200` | gravity in px/s² (default `x: 0`, `y: 2200`) |
+| `air` | `air: 0.01` | air drag |
+| `bounce` | `bounce: 0.3` | how much bodies bounce |
+| `friction` | `friction: 0.4` | friction between bodies |
+| `inset` | `inset: 2` | shrinks every collision shape by this many px |
+| `shape` | `shape: circle` | `box` or `circle` for every body |
+| `rotate` | `rotate: false` | `false`: bodies don't spin |
+| `substeps` | `substeps: false` | turns sub-stepping off |
+| `pointer.grab` | `pointer.grab: true` | `true`: every body can be grabbed |
+| `pointer.push` | `pointer.push: 120` | the pointer shoves bodies it moves through |
+| `debug` | `debug: true` | draws the collision shapes on a canvas over the stage |
+
+`gravity: 2200` does not work: gravity has two parts, so write `gravity.y: 2200`.
+
+If you set any `pointer.*` key on `data-world`, it replaces the grab setting that `data-grab` makes. Add `pointer.grab: [data-grab]` to keep it.
+
+### `data-link` options
+
+| key | default | what it does |
+| --- | --- | --- |
+| `anchor` | `50% 0` | the point of the stage it hangs from: `x y`, each in px or % of the stage's size |
+| `length` | `100` | the rest length of the link, in px |
+| `stiffness` | `60` | how stiff the spring is |
+| `damping` | `4` | how fast the swing calms down |
+| `rigid` | `false` | `true`: a rod of fixed length instead of a spring |
+
+The element joins the world as a body; it does not need `data-body` too.
+
+### `data-push` options
+
+| key | what it does |
+| --- | --- |
+| `target` | a selector for the bodies to push (required) |
+| `x`, `y` | velocity to add, in px/s |
+| `spin` | spin to add, in degrees/s |
+
+### `data-drop` values
+
+| value | the body joins the world |
+| --- | --- |
+| none | as soon as the page is scanned |
+| `click` | when the element itself is clicked |
+| `enter` | when the world's stage scrolls into view |
+
+### `data-reveal` options
+
+`data-reveal` runs a `tweenFrom` with these defaults. Any tween option in the attribute overrides them; see [Tween](/docs/tween) and the [easing editor](/tools/easing).
+
+| key | default |
+| --- | --- |
+| `autoAlpha` | `0` |
+| `y` | `40` |
+| `duration` | `0.8` |
+
+```html
+<h2 data-reveal="y: 80; duration: 1.2; easing: out3">Slower, from further down</h2>
+<p data-reveal="x: -40; y: 0; delay: 0.2">From the left, a bit later</p>
+```
+
+The reveal plays once, when the top of the element reaches the bottom of the screen.
+
+## A full example
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="https://unpkg.com/mugitu/dist/mugitu-auto.iife.js" defer></script>
+  <style>
+    .stage { position: relative; height: 90vh; overflow: hidden; }
+    .ball { width: 60px; height: 60px; border-radius: 50%; background: tomato; }
+    .shelf { width: 40%; height: 12px; margin: 30vh 0 0 10%; background: #333; }
+    .cup { position: absolute; right: 5%; bottom: 0; width: 160px; height: 120px; border: 3px solid #333; }
+    .sign { position: absolute; left: 45%; top: 20%; padding: 8px 16px; background: gold; }
+  </style>
+</head>
+<body>
+  <section class="stage" data-world="gravity.y: 2200; bounce: 0.35; inset: 1">
+    <h1 data-bodies="chars" data-drop="enter">Layout is the world.</h1>
+    <p class="shelf" data-static></p>
+    <div class="ball" data-body data-bounce="0.9" data-grab data-drop="click"></div>
+    <div class="cup" data-sensor></div>
+    <div class="sign" data-link="anchor: 50% 0; length: 160; stiffness: 60">Hang in there</div>
+    <button data-push="target: .ball; y: -1400; spin: 360">Kick</button>
+    <button data-home="h1">Rebuild the title</button>
+  </section>
+
+  <h2 data-reveal>Keep scrolling</h2>
+  <p data-reveal="delay: 0.15">This paragraph follows the heading.</p>
+</body>
+</html>
+```
+
+- The title falls in letters when the section scrolls into view.
+- The ball joins the world when clicked, and can then be grabbed and thrown.
+- The cup gets `data-count="1"` while the ball is inside it, so CSS can react: `.cup[data-count="1"] { border-color: green; }`.
+- "Rebuild the title" sends the letters back to their place in the heading.
+
+## JavaScript
+
+| function | what it does |
+| --- | --- |
+| `auto.scan(root?)` | builds the worlds and reveals inside `root` (default `document`). Each element is set up only once. Returns the worlds found |
+| `auto.revert(root?)` | takes back everything `scan` made inside `root`: worlds, split text, reveals |
+| `parse(value)` | the value parser: `parse('gravity.y: 0; rotate: false')` gives `{ gravity: { y: 0 }, rotate: false }` |
+
+```js
+import { auto } from 'mugitu/auto'
+
+const main = document.querySelector('main')
+if (main) {
+  auto.revert(main) // before you replace the content
+  // … new HTML goes into main …
+  auto.scan(main)   // after
+}
+```
+
+There is no automatic watch for new elements. Pages that change without a reload call `auto.scan()` and `auto.revert()` themselves.
+
+### Mixing with JavaScript
+
+`physics.get(stage)` returns the world made from HTML, so you can drive it with the JS API. In the script-tag build, the same functions live on the global `mugitu`.
+
+```js
+import { tweenTo } from 'mugitu'
+import 'mugitu/auto'
+import { physics } from 'mugitu/physics'
+
+const world = physics.get('.stage')
+if (world) {
+  // flip gravity for a second, then back
+  tweenTo(world, { 'gravity.y': -2200, duration: 0.6, yoyo: true, repeat: 1, repeatDelay: 1 })
+}
+```
+
+`auto.scan()` also returns the worlds:
+
+```js
+import { auto } from 'mugitu/auto'
+
+const [world] = auto.scan()
+world?.push('.ball', { y: -900 })
+```
+
+## Accessibility
+
+- `data-bodies` uses [Split](/docs/split) with its default `aria: 'auto'`: the element keeps its text in `aria-label`, and the pieces are hidden from screen readers.
+- Auto does not check `prefers-reduced-motion`. To turn everything off for users who ask for less motion, revert it:
+
+```js
+import { auto } from 'mugitu/auto'
+
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) auto.revert()
+```
+
+- Buttons with `data-home` and `data-push` are plain buttons: give them a clear label.
+
+See [Accessibility](/docs/accessibility).
+
+## Not supported
+
+| feature | why | use instead |
+| --- | --- | --- |
+| Watching the page for new elements | an observer would cost on every page, even pages that never change | call `auto.scan(root)` after you add content |
+| Attributes for other modules (drag, morphing, sequences, pins) | the layer covers physics and simple reveals; it grows only when there is real use | the JavaScript API |
+| Scroll options in `data-reveal` | the reveal always plays once, when the element enters | `tweenFrom(el, { …, scroll: { … } })` in JavaScript |
+| Canvas or WebGL scenes | there are no elements to read attributes from | `physics()` with objects, in JavaScript |
+
+## See also
+
+- [Physics](/docs/physics): every world option and method.
+- [Split](/docs/split): what `data-bodies` uses.
+- [Scroll](/docs/scroll): what `data-reveal` uses.
+- [Tween](/docs/tween).
