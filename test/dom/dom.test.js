@@ -269,3 +269,42 @@ test('a tween reverted gives back the CSS translate, rotate and scale it folded'
   for (const k of ['left', 'top', 'width', 'height']) near(after[k], before[k])
   eq(el.getAttribute('style'), null)
 })
+
+test('a seek writes each element\'s style once, whatever the number of parts', async stage => {
+  stage.innerHTML = '<div id="b" style="width:20px;height:20px"></div>'
+  const b = stage.querySelector('#b'), { tweenFromTo } = await import('/src/index.js')
+  const tw = tweenFromTo(b, { x: [0, 100], y: [0, 50], rotate: [0, 90], scale: [1, 2], width: [20, 60], duration: 1 })
+  tw.pause(); tw.progress = 0.2
+  const mo = new MutationObserver(() => {}); mo.observe(b, { attributes: true })
+  tw.progress = 0.5
+  const n = mo.takeRecords().length
+  mo.disconnect(); tw.kill()
+  ok(n <= 2, `style written ${n} times`) // the transform once, the width once
+})
+
+test('fromTo with both ends reads only the transform it keeps (no restyle between many tweens)', async stage => {
+  stage.innerHTML = '<div id="b" style="width:20px;height:20px"></div>'
+  const b = stage.querySelector('#b'), { tweenFromTo } = await import('/src/index.js'), real = window.getComputedStyle
+  let n = 0
+  window.getComputedStyle = (...a) => (n++, real(...a))
+  try {
+    const tw = tweenFromTo(b, { x: [0, 100], width: [20, 60], opacity: [1, 0.5], duration: 1 })
+    tw.pause(); tw.progress = 0.5; tw.revert()
+  } finally { window.getComputedStyle = real }
+  eq(n, 1) // the transform's other parts are kept: read once; width and opacity are given
+  eq(b.style.cssText, 'width: 20px; height: 20px;')
+})
+
+test('a tween that starts inside a seek reads what the seek wrote before it (autoAlpha, % of a parent)', async stage => {
+  stage.innerHTML = '<div id="p" style="width:100px"><i id="c" style="display:block;width:10px;height:5px"></i></div>'
+  const { sequence } = await import('/src/index.js'), p = stage.querySelector('#p'), c = stage.querySelector('#c')
+  const a = sequence({ paused: true }).tweenTo(c, { opacity: 0.2, duration: 1, easing: 'linear' }, 0).tweenTo(c, { autoAlpha: 1, duration: 1, easing: 'linear' }, 1)
+  a.progress = 1; a.progress = 0.75
+  near(+getComputedStyle(c).opacity, 0.6, 0.01, 'opacity') // the reference: 0.6
+  a.kill()
+  c.removeAttribute('style'); c.style.cssText = 'display:block;width:10px;height:5px'
+  const b = sequence({ paused: true }).tweenTo(p, { width: 300, duration: 1, easing: 'linear' }, 0).tweenTo(c, { width: '50%', duration: 1, easing: 'linear' }, 1)
+  b.progress = 1; b.progress = 0.75
+  near(parseFloat(getComputedStyle(c).width), 80, 0.5, 'width') // the reference: 80px
+  b.kill()
+})

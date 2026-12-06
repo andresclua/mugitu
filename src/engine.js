@@ -47,10 +47,14 @@ export const engine = {
 
 export const inTick = () => ticking
 
-function tick(dt) {
+// a seek renders every child, then writes once: one transform per element instead of one per part
+export function batch(fn) {
+  if (ticking) return fn()
   ticking = true
-  try { step(dt) } finally { ticking = false }
+  try { fn() } finally { ticking = false; engine.flush() }
 }
+
+function tick(dt) { batch(() => step(dt)) }
 
 function step(dt) {
   dt *= engine.timeScale
@@ -61,8 +65,7 @@ function step(dt) {
   for (let i = roots.length; i--;) if (!roots[i]._root) { roots[i]._listed = false; roots.splice(i, 1) }
   run(jobs.update, dt)
   engine.flush()
-  run(jobs.render, dt)
-  engine.flush() // writes queued by render jobs (canvas, setter…) land this frame
+  run(jobs.render, dt) // (writes queued by render jobs land this frame: tick's batch flushes after it)
 }
 
 function schedule() {

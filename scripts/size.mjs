@@ -9,7 +9,7 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 const BUDGET = { interpolate: 1, toArray: 0.3 }
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 9.7 },
+  { name: 'core', code: CORE, budget: 9.75 },
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
@@ -21,6 +21,8 @@ const cases = [
   { name: '  snap (adds)', minus: 'core + scroll', of: 'core + scroll + snap', budget: 1.2 },
   { name: 'core + split', code: `${CORE}; export { split } from '${root}split.mjs'` },
   { name: '  split (adds)', minus: 'core', of: 'core + split', budget: 2 },
+  { name: 'core + alter', code: `${CORE}; export { alter } from '${root}alter.mjs'` },
+  { name: '  alter (adds)', minus: 'core', of: 'core + alter', budget: 4.5 },
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 

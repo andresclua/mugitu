@@ -62,3 +62,11 @@ sp.chars.forEach(c => c.textContent); sp.revert()
 split('.t', 'lines', { index: true, lineBoxes: false })
 // @ts-expect-error mask takes lines, words or chars
 split('.t', 'chars', { mask: 'letters' })
+
+import { alter } from 'mugitu/alter'
+const st = alter.capture('.card', { props: 'backgroundColor' })
+alter.from(st, { absolute: true, scale: true, lag: 0.05, on: { enter: els => tweenFrom(els, { opacity: 0 }) } }).then(() => {})
+alter('.card', () => {}, { duration: 0.6 }); alter.fit('.a', '.b', { scale: true, getVars: true }); alter.get(document.body)
+st.compare(alter.capture('.card')).enter.length; alter.group('g').add({ capture: () => {}, animate: () => {} })
+// @ts-expect-error on.enter receives elements, not a state
+alter.from(st, { on: { enter: (s: number) => {} } })

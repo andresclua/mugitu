@@ -10,6 +10,7 @@ for (const f of files) {
   await import('./' + f)
   for (const t of tests.slice(before)) {
     document.getElementById('stage').innerHTML = ''
+    window.__current = f + ' › ' + t.name // a run that stops says where
     try { await t.fn(document.getElementById('stage')); results.push({ file: f, name: t.name, ok: true }) }
     catch (e) { results.push({ file: f, name: t.name, ok: false, error: e && e.message }) }
   }

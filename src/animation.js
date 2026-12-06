@@ -1,4 +1,4 @@
-import { addRoot, track } from './engine.js'
+import { addRoot, track, batch } from './engine.js'
 
 // time inside one cycle with repeat / repeatDelay / yoyo → [local time, iteration]
 export function cycle(t, dur, repeat, repeatDelay, yoyo) {
@@ -81,7 +81,7 @@ export class Animation {
   _seekTotal(t) {
     this._clock = this._delay + t
     silent++
-    try { this._setTotal(t, true) } finally { silent-- }
+    try { batch(() => this._setTotal(t, true)) } finally { silent-- }
     if (!this._paused) this._activate()
   }
 

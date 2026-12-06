@@ -33,9 +33,9 @@ export class Sequence extends Animation {
   }
 
   _time(pos) {
+    if (typeof pos === 'number') return pos
     const end = this._end(), last = this._last, labels = this.labels
     if (pos == null) return end
-    if (typeof pos === 'number') return pos
     const s = String(pos).trim()
     if (s in labels) return labels[s]
     if (NUM.test(s)) return +s
