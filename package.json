@@ -20,7 +20,11 @@
     "./dist/text.*",
     "./src/text.js",
     "./dist/fling.*",
-    "./src/fling.js"
+    "./src/fling.js",
+    "./dist/launch.*",
+    "./src/launch.js",
+    "./dist/physics.*",
+    "./src/physics.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
