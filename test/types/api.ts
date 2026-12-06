@@ -90,3 +90,9 @@ tweenTo('.h', { write: 'Hola' }); tweenTo('.h', { write: { value: 'Hola <b>mundo
 tweenTo('.h', { scramble: true }); tweenTo('.h', { scramble: { value: 'MUGITU', chars: 'upper', hold: 0.5, flicker: 1, growLength: true } })
 tweenTo('.h', { scramble: { value: 'A', classes: { done: 'a', pending: 'b' }, aria: 'none' } }); tweenTo('.h', { scramble: (i: number) => 'A' + i })
 tweenTo('.h', { write: { value: 'A', aria: 'none' } })
+
+import { fling, track, velocity } from 'mugitu/fling'
+import type { Tween } from 'mugitu'
+const fl: Tween = fling('.c', { x: { velocity: 'auto', min: 0, max: 900, land: (v: number) => Math.round(v / 300) * 300 }, decay: 200, duration: { min: 0.3, max: 3 }, onComplete: () => {} })
+fling('.c', { y: { velocity: -500, land: [0, 300, 600] }, duration: 1 })
+const tk = track('.c', 'x,y'); const vx: number = velocity('.c', 'x'); tk.kill()
