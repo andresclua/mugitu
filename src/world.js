@@ -4,7 +4,7 @@
 // impulses with warm starting, a spatial grid, substeps against tunnelling, sleep. Fixed step of 1/120 s in the engine's
 // update phase; the writes go out in its flush
 import { engine, track } from './engine.js'
-import { setter, read, kill, killers } from './control.js'
+import { setter, read, killers } from './control.js'
 import { toArray } from './targets.js'
 import { REG, tweenTo } from './tween.js'
 import { spring } from './easing.js'
@@ -15,8 +15,6 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const val = (v, i, n, t) => typeof v === 'function' ? v(i, t, n) : v
 const setPath = (o, p, v) => { const k = p.split('.'), last = k.pop(); k.reduce((a, c) => a[c], o)[last] = v }
 const getPath = (o, p) => p.split('.').reduce((a, c) => a && a[c], o)
-// a running tween moves this element's x, y or rotate (ponytail: root tweens only; a tween inside a playing sequence is not seen)
-const moved = el => (REG.get(el) || []).some(tw => tw._root && !tw._paused && tw._props && ('x' in tw._props || 'y' in tw._props || 'rotate' in tw._props))
 
 // ---- collision geometry: { nx, ny, pts: [{ x, y, pen, id }] }, the normal from A to B ----
 const circleBox = (C, X) => { // the normal from the box to the circle, the point on the box's surface
@@ -84,12 +82,13 @@ export function physics(o = {}) {
   const bodies = W.bodies, links = W._links = [], sensors = W._sensors = []
   let uid = 0 // ponytail: ids per world, numeric contact keys hold while a world makes < 100 000 bodies
   let walls = [], running = true, thin = 14, lastG = '', resting = false, cache = new Map(), acc = 0
-  const sr = () => stage ? stage.getBoundingClientRect() : { left: 0, top: 0, width: size.width, height: size.height }
+  const sr = () => stage ? stage.getBoundingClientRect() : o.stage ? { left: 0, top: 0, width: size.width, height: size.height } : { left: -scrollX, top: -scrollY, width: innerWidth, height: innerHeight } // the window: page coordinates
   const root = stage || document
   // an element's center in stage coordinates, and its layout origin (the center without its current translation)
   const measure = el => {
     const r = el.getBoundingClientRect(), s = sr(), x = r.left - s.left + r.width / 2, y = r.top - s.top + r.height / 2
-    return { x, y, w: r.width, h: r.height, ox: x - (+read(el, 'x') || 0), oy: y - (+read(el, 'y') || 0) }
+    const turned = +read(el, 'rotate') && el.offsetWidth != null // its own box, not the box around it turned (ponytail: scale not counted)
+    return { x, y, w: turned ? el.offsetWidth : r.width, h: turned ? el.offsetHeight : r.height, ox: x - (+read(el, 'x') || 0), oy: y - (+read(el, 'y') || 0) }
   }
   const make = b => {
     b.id = ++uid; b.vx ||= 0; b.vy ||= 0; b.av ||= 0; b.angle ||= 0; b.e ??= W.bounce; b.f ??= W.friction; b.still = 0; b.sleep = false
@@ -113,7 +112,7 @@ export function physics(o = {}) {
     return make({ el, ...m, angle: (+read(el, 'rotate') || 0) / DEG, w: m.w - 2 * inset, h: m.h - 2 * inset, r: round ? m.w / 2 - inset : 0,
       e: d.bounce ? +d.bounce : undefined, f: d.friction ? +d.friction : undefined, rotate: d.rotate === 'false' ? false : undefined, ...x })
   }
-  const stop = el => { W._adding = el; kill(el); W._adding = null }
+  const stop = el => { for (const tw of (REG.get(el) || []).slice()) tw.kill() } // its tweens only: a drag or gesture on it stays
   const fromObj = (obj, x = {}) => {
     const r = typeof obj.radius === 'number' ? obj.radius / scale : 0
     return make({ obj, x: +getPath(obj, map.x) / scale, y: +getPath(obj, map.y) / scale, angle: (map.rotate && +getPath(obj, map.rotate)) || 0, r,
@@ -351,7 +350,7 @@ export function physics(o = {}) {
       if (b.kin || (b.sleep && b.drawn)) continue // asleep: written once
       b.drawn = b.sleep
       const a = b.angle + (b.tilt || 0)
-      if (b.wr) { b.wr[0](b.x - b.ox); b.wr[1](b.y - b.oy); b.wr[2](a * DEG) }
+      if (b.wr) { const w = b.lw = [b.x - b.ox, b.y - b.oy, a * DEG]; b.wr[0](w[0]); b.wr[1](w[1]); b.wr[2](w[2]) }
       else if (b.obj) { setPath(b.obj, map.x, b.x * scale); setPath(b.obj, map.y, b.y * scale); map.rotate && setPath(b.obj, map.rotate, a); b.obj.sleeping = b.sleep }
     }
     if (o.debug) draw()
@@ -359,7 +358,7 @@ export function physics(o = {}) {
   // debug: true (a canvas over the stage) or a 2D context: the collision shapes
   let ctx = o.debug && o.debug.canvas ? o.debug : null
   const draw = () => {
-    if (!ctx) { const c = document.createElement('canvas'), s = sr(); c.width = s.width; c.height = s.height; c.style.cssText = 'position:absolute;inset:0;pointer-events:none'; stage.append(c); ctx = c.getContext('2d') }
+    if (!ctx) { if (!stage) return; const c = document.createElement('canvas'), s = sr(); c.width = s.width; c.height = s.height; c.style.cssText = 'position:absolute;inset:0;pointer-events:none'; stage.append(c); ctx = c.getContext('2d') }
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.strokeStyle = '#f0f'
     for (const b of bodies) {
       if (walls.includes(b)) continue
@@ -378,8 +377,13 @@ export function physics(o = {}) {
     // kinematic: while a tween or a drag moves an element, its body follows it, with the velocity of its moves
     for (const b of dyn) {
       if (!b.el) continue
-      if (!b.hand && !moved(b.el)) { b.kin = b.drop = false; continue }
-      const x = b.ox + (+read(b.el, 'x') || 0), y = b.oy + (+read(b.el, 'y') || 0), a = (+read(b.el, 'rotate') || 0) / DEG
+      // something else wrote it since our last write (a tween, at any depth, a launch, a drag): it leads this frame
+      const reg = REG.get(b.el)
+      if (!b.hand && !(reg && reg.length)) { b.kin = b.drop = false; continue }
+      const rx = +read(b.el, 'x') || 0, ry = +read(b.el, 'y') || 0, rr = +read(b.el, 'rotate') || 0, w = b.lw
+      if (!b.hand && w && Math.abs(rx - w[0]) + Math.abs(ry - w[1]) + Math.abs(rr - w[2]) < 0.01) { b.kin = b.drop = false; continue } // reads come back rounded
+      b.lw = [rx, ry, rr]
+      const x = b.ox + rx, y = b.oy + ry, a = rr / DEG
       if (b.kin && dt) { b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt; b.av = (a - b.angle) / dt }
       Object.assign(b, { x, y, angle: a, sleep: false, still: 0 })
       if (b.drop && b.kin) { b.drop = b.kin = false; stop(b.el) } else b.kin = true // dropped: one frame read, then free
@@ -401,7 +405,8 @@ export function physics(o = {}) {
   buildWalls()
   if (o.statics) W.statics(o.statics)
   if (o.bodies && !o.wait) W.add(o.bodies)
-  if (stage) { addEventListener('resize', W.refresh, { signal }); byStage.set(stage, W) }
+  if (stage || !o.stage) addEventListener('resize', W.refresh, { signal })
+  if (stage) byStage.set(stage, W)
   worlds.add(W)
   track({ revert: W.kill })
   return W
@@ -409,4 +414,5 @@ export function physics(o = {}) {
 physics.get = el => byStage.get(toArray(el)[0])
 
 // kill(el) takes the body out of its world; its transform stays where it was
-killers.push(el => { for (const W of worlds) if (W._adding !== el) W.bodies.splice(0, W.bodies.length, ...W.bodies.filter(b => b.el !== el)) })
+// kill(world) stops that world
+killers.push(el => { for (const W of worlds) W === el ? W.kill() : W.bodies.splice(0, W.bodies.length, ...W.bodies.filter(b => b.el !== el)) })

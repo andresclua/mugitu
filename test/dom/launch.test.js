@@ -78,3 +78,13 @@ test('launch: with a target value on the same prop, launch wins and it warns', a
   console.warn = warn
   ok(said.length >= 2 && /launch/.test(said[0]), said.join())
 })
+
+test('launch: launch wins on an element too, in either order', async stage => {
+  const warn = console.warn; console.warn = () => {}
+  for (const vars of [{ x: 500, launch: { speed: 100, angle: 0 } }, { launch: { speed: 100, angle: 0 }, x: 500 }]) {
+    stage.innerHTML = '<div style="width:10px;height:10px"></div>'
+    const el = stage.firstChild, a = tweenTo(el, { ...vars, duration: 1, paused: true }); a.progress = 1
+    eq(+read(el, 'x'), 100, `launch wins: ${Object.keys(vars)}`); a.kill()
+  }
+  console.warn = warn
+})

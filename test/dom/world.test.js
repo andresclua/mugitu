@@ -1,6 +1,7 @@
 import { test, ok, eq } from './assert.js'
 import { engine, kill, scope, read, set, tweenTo } from '/src/index.js'
 import { physics } from '/src/world.js'
+import '/src/launch.js'
 
 const run = s => { for (let i = 0; i < Math.round(s * 60); i++) engine.tick(1 / 60) }
 const body = (W, el) => W.bodies.find(b => b.el === el || b.obj === el)
@@ -213,4 +214,71 @@ test('world: drag(el, { world }) throws the body with the release velocity', asy
   pe(document, 'pointerup', x + 60, y); engine.tick(1 / 60)
   ok(!body(W, a).kin && body(W, a).vx > 300, `thrown: ${body(W, a).vx}`)
   d.kill(); W.kill()
+})
+
+test('world: adding a body leaves its drag alive', async stage => {
+  stage.innerHTML = one()
+  const { drag } = await import('/src/drag.js')
+  const st = stage.firstChild, a = st.firstChild, d = drag(a), W = physics({ stage: st })
+  W.add(a); ok(d.enabled, 'drag still enabled after add')
+  W.home(a); run(0.1); W.drop(a); run(0.1); ok(d.enabled, 'and after home and drop')
+  d.kill(); W.kill()
+})
+
+test('world: a tween waiting in its delay leaves the body falling', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a })
+  run(0.1); const y = body(W, a).y
+  tweenTo(a, { x: 100, delay: 0.5, duration: 0.2 }); run(0.25)
+  ok(!body(W, a).kin && body(W, a).y > y + 20, `falls during the delay: kin ${body(W, a).kin}, y ${body(W, a).y}`); W.kill()
+})
+
+test('world: with lag, each body turns dynamic when its own part ends, with its velocity', async stage => {
+  stage.innerHTML = `<div style="${STAGE}"><div style="position:absolute;left:50px;top:60px;width:30px;height:30px"></div><div style="position:absolute;left:150px;top:300px;width:30px;height:30px"></div></div>`
+  const st = stage.firstChild, [a, c] = st.children, W = physics({ stage: st, bodies: [a, c], gravity: { y: 0 }, air: 0 })
+  tweenTo([a, c], { x: 60, duration: 0.3, lag: 0.5, easing: 'linear' }); run(0.4)
+  ok(!body(W, a).kin, 'the first is free'); ok(Math.abs(body(W, a).vx - 200) < 30, `with its velocity: ${body(W, a).vx}`)
+  ok(!body(W, c).kin, 'the second waits its turn, free'); run(0.25); ok(body(W, c).kin, 'and is moved in its own part'); W.kill()
+})
+
+test('world: a tween inside a sequence moves the body too', async stage => {
+  stage.innerHTML = one()
+  const { sequence } = await import('/src/index.js')
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a, gravity: { y: 0 } })
+  const s = sequence().add(tweenTo(a, { x: 100, duration: 0.5, easing: 'linear' })); run(0.25)
+  ok(Math.abs(+read(a, 'x') - 50) < 5, `the sequence writes x: ${read(a, 'x')}`); ok(body(W, a).kin, 'kinematic'); s.kill(); W.kill()
+})
+
+test('world: a launch tween moves the body', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a, gravity: { y: 0 } })
+  tweenTo(a, { launch: { x: { speed: 200 } }, duration: 0.5 }); run(0.25)
+  ok(Math.abs(+read(a, 'x') - 50) < 5, `launch writes x: ${read(a, 'x')}`); W.kill()
+})
+
+test('world: a rotated element keeps its own size as its collision box', async stage => {
+  stage.innerHTML = one('left:150px;top:300px;width:80px;height:20px')
+  const st = stage.firstChild, a = st.firstChild; set(a, { rotate: 45 })
+  const W = physics({ stage: st, bodies: a })
+  ok(Math.abs(body(W, a).w - 80) < 0.5 && Math.abs(body(W, a).h - 20) < 0.5, `80×20: ${body(W, a).w}×${body(W, a).h}`); W.kill()
+})
+
+test('world: a window world does not jump on refresh after a scroll', async stage => {
+  stage.innerHTML = `<div style="height:300px"></div><div class="a" style="width:30px;height:30px"></div><div style="height:2000px"></div>`
+  const a = stage.querySelector('.a'), W = physics({ bodies: a, gravity: { y: 0 } }), top = () => a.getBoundingClientRect().top + scrollY
+  run(0.1); const t0 = top()
+  scrollTo(0, 250); W.refresh(); run(0.1)
+  ok(Math.abs(top() - t0) < 1, `no jump: ${top()} vs ${t0}`); W.kill(); scrollTo(0, 0)
+})
+
+test('world: kill(world) stops it', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a })
+  run(0.1); kill(W); const y = read(a, 'y'); run(0.3)
+  eq(read(a, 'y'), y, 'stopped')
+})
+
+test('world: debug without a stage element does not throw', async () => {
+  const o = { x: 50, y: 50, width: 10, height: 10 }, W = physics({ stage: { width: 200, height: 200 }, bodies: o, debug: true })
+  run(0.1); ok(o.y > 50, 'still runs'); W.kill()
 })

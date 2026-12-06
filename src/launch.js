@@ -27,7 +27,9 @@ registerProp('launch', (t, L, tw, i, ad) => {
     plan.y = [s * Math.sin(an), ac * Math.sin(aa), f]
   }
   const ks = Object.keys(plan), from = ks.map(k => +ad.get(t, k) || 0), ws = ks.map(k => ad.writer && ad.writer(t, k))
-  for (const k of ks) if (k in tw._props && k !== 'launch') console.warn(`mugitu: launch and '${k}' in one tween: launch wins`)
+  // launch wins: a clashing prop's track goes (built already) or is never built (still to come)
+  for (const k of ks) if (k in tw._props && k !== 'launch') { console.warn(`mugitu: launch and '${k}' in one tween: launch wins`); delete tw._props[k] }
+  for (let j = tw._tracks.length; j--;) { const tr = tw._tracks[j]; if (tr.t === t && ks.includes(tr.k)) tw._tracks.splice(j, 1) }
   return {
     t, k: 'launch', ks, i,
     // p: the raw progress (easing is ignored: the time is the physics')
