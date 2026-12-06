@@ -62,11 +62,9 @@ export class Sequence extends Animation {
     child._start = R(this._time(pos) + (child._delay || 0))
     child._parent = this
     child._root = false
-    // in order already (the usual case): no sort
-    const ch = this.children, n = ch.length
-    this.children = n && ch[n - 1]._start > child._start ? ch.concat(child).sort((a, b) => a._start - b._start) : ch.concat(child)
+    this.children = this.children.concat(child).sort((a, b) => a._start - b._start)
     this._last = child
-    this._dur = this._end() // every child again: one added earlier may have grown since
+    this._dur = this._end()
     return this
   }
 

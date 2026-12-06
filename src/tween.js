@@ -67,12 +67,12 @@ export class Tween extends Animation {
       const add = (k, points) => {
         // the value now, read only when needed (null or relative points, revert without a snapshot): a read after another
         // tween's write makes the browser restyle, once per tween
-        let start, got = 0, prev
-        const S = () => got ? start : (got = 1, start = ad.get(t, k))
+        let start, prev
+        const S = () => start === undefined ? start = ad.get(t, k) : start
         const vals = points.map(([at, v], j) => {
           if (typeof v === 'function') v = v(i, t, targets)
           if (v == null) v = S()
-          if (!j) prev = typeof v === 'string' && /^[+\-*]=/.test(v) ? S() : v
+          if (!j) prev = relative(v, 0) == null ? v : S()
           const r = relative(v, parseFloat(prev))
           if (r != null) v = typeof prev === 'string' ? prev.replace(/-?\d*\.?\d+/, r) : r
           prev = v
