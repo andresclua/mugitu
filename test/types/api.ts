@@ -70,3 +70,12 @@ alter('.card', () => {}, { duration: 0.6 }); alter.fit('.a', '.b', { scale: true
 st.compare(alter.capture('.card')).enter.length; alter.group('g').add({ capture: () => {}, animate: () => {} })
 // @ts-expect-error on.enter receives elements, not a state
 alter.from(st, { on: { enter: (s: number) => {} } })
+import { svg } from 'mugitu/svg'
+tweenTo('path', { trace: { start: 0.2, end: 0.8, wrap: false } }); tweenFromTo('path', { trace: [0, 1] })
+tweenTo('#blob', { morph: { to: '#star', mode: 'rotational', startPoint: 'auto', pair: 'size', decimals: 2 } })
+const len: number = svg.length(document.querySelector('path')!); svg.traced(document.querySelector('path')!).start
+const p0: SVGPathElement = svg.toPath(document.querySelector('rect')!, { replace: false })
+const at = svg.pointAt('M0 0 L10 10', 0.5, { angle: true }); const ax: number = at.x
+const tot: number = svg.measure(p0).total; const piece: string = svg.slice(p0, 0.2, 0.8)
+const am: DOMMatrix = svg.alignMatrix(p0, document.body, { pivot: { x: 0.5, y: 0.5 } })
+svg.defaults({ decimals: 1, mode: 'rotational' })

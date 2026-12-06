@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>svg bench</title>
+<style>body { margin: 0 } path { fill: none; stroke: #333 }</style>
+<body>
+<svg id="s" xmlns="http://www.w3.org/2000/svg" width="1000" height="800"></svg>
+<script type="module">
+// ?lib=mugitu|gsap|anime|vivus|flubber &kind=trace|morph
+// trace: 500 curved paths drawn from nothing to whole. morph: one path of 200 points to another of 200
+const q = new URLSearchParams(location.search), lib = q.get('lib'), kind = q.get('kind'), s = document.querySelector('#s')
+const NS = 'http://www.w3.org/2000/svg', mk = d => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); return p }
+let seed = 1
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const blob = (n, k) => { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, r = 150 + 60 * Math.sin(a * k) * rnd(); d += (i ? 'L' : 'M') + (400 + Math.cos(a) * r).toFixed(2) + ' ' + (400 + Math.sin(a) * r).toFixed(2) } return d + 'Z' }
+const paths = [], A = blob(200, 5), B = blob(200, 9)
+if (kind === 'trace') for (let i = 0; i < 500; i++) { const x = rnd() * 900, y = rnd() * 700; paths.push(mk(`M${x} ${y} C${x + 50} ${y - 80} ${x + 100} ${y + 80} ${x + 150} ${y} S${x + 250} ${y - 60} ${x + 300} ${y}`)) }
+else { paths.push(mk(A)); const t = mk(B); t.id = 'b'; t.style.display = 'none' }
+const el = paths[0]
+const load = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
+// start(): make the animation and draw its first frame; seek(p) moves it (null: cannot be sought); stop() puts things back
+let start, seek, stop
+const reset = () => { if (kind === 'trace') paths.forEach(p => p.removeAttribute('style')); else el.setAttribute('d', A) }
+if (lib === 'gsap') {
+  await load('/node_modules/gsap/dist/gsap.min.js'); await load('/node_modules/gsap/dist/DrawSVGPlugin.min.js'); await load('/node_modules/gsap/dist/MorphSVGPlugin.min.js'); gsap.registerPlugin(DrawSVGPlugin, MorphSVGPlugin)
+  let t
+  start = () => { t = kind === 'trace' ? gsap.fromTo(paths, { drawSVG: 0 }, { drawSVG: '100%', duration: 1, ease: 'none', paused: true }) : gsap.to(el, { morphSVG: B, duration: 1, ease: 'none', paused: true }); t.progress(0.001) }
+  seek = p => t.progress(p); stop = () => { t && t.kill(); reset() }
+} else if (lib === 'anime') {
+  const { animate, svg } = await import('/vendor/anime.js')
+  let t
+  start = () => { t = kind === 'trace' ? animate(svg.createDrawable(paths), { draw: ['0 0', '0 1'], duration: 1000, ease: 'linear', autoplay: false }) : animate(el, { d: svg.morphTo('#b'), duration: 1000, ease: 'linear', autoplay: false }); t.seek(1) }
+  seek = p => t.seek(p * 1000); stop = () => { t && t.revert(); reset() }
+} else if (lib === 'vivus') {
+  const { default: Vivus } = await import('/vendor/vivus.js')
+  let v
+  start = () => { v = new Vivus(s, { start: 'manual', duration: 100, type: 'sync' }); v.setFrameProgress(0.001) }
+  seek = p => v.setFrameProgress(p); stop = () => { v && v.destroy(); reset() }
+} else if (lib === 'flubber') {
+  const { interpolate } = await import('/vendor/flubber.js')
+  let f
+  start = () => { f = interpolate(A, B, { maxSegmentLength: 1e9 }); el.setAttribute('d', f(0.001)) }
+  seek = p => el.setAttribute('d', f(p)); stop = reset
+} else {
+  const src = q.has('src'), { tweenFromTo, tweenTo } = await import(src ? '/src/index.js' : '/dist/index.mjs')
+  await import(src ? '/src/svg.js' : '/dist/svg.mjs')
+  let t
+  start = () => { t = kind === 'trace' ? tweenFromTo(paths, { trace: [0, 1], duration: 1, easing: 'linear' }) : tweenTo(el, { morph: B, duration: 1, easing: 'linear' }); t.pause(); t.progress = 0.001 }
+  seek = p => { t.progress = p }; stop = () => { t && t.revert(); reset() }
+}
+// the start: make + first frame + the layout it leaves
+window.__start = () => {
+  stop(); document.body.offsetHeight
+  const t = performance.now()
+  start()
+  document.body.offsetHeight
+  return performance.now() - t
+}
+// a frame halfway: 20 seeks between 0.3 and 0.7 with their layout, after 20 untimed; ms per frame
+window.__frame = () => {
+  stop(); start()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  const t = performance.now()
+  for (let i = 0; i < 20; i++) { seek(0.3 + i * 0.02); document.body.offsetHeight }
+  return (performance.now() - t) / 20
+}
+window.__ready = true
+</script>

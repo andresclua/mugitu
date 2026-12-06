@@ -7,7 +7,8 @@ const files = new URLSearchParams(location.search).get('files').split(',').filte
 const results = []
 for (const f of files) {
   const before = tests.length
-  await import('./' + f)
+  // a file that does not load (a missing module) is one failure, not a page that never ends
+  try { await import('./' + f) } catch (e) { results.push({ file: f, name: '(import)', ok: false, error: e && e.message }); continue }
   for (const t of tests.slice(before)) {
     document.getElementById('stage').innerHTML = ''
     window.__current = f + ' › ' + t.name // a run that stops says where
