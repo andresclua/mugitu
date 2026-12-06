@@ -17,6 +17,9 @@ export interface WriteVars {
   rate?: { perChar: number; max?: number }
   /** value is HTML, trusted like any markup the author writes (its inline handlers run; never pass user text): each element is one step */
   html?: boolean
+  /** 'none': no aria-label nor aria-hidden span, the text written straight into the element (fastest; the screen reader
+   * reads every step) */
+  aria?: 'auto' | 'none'
 }
 export type WriteValue = string | WriteVars | ((index: number, target: any, targets: any[]) => string | WriteVars)
 
@@ -32,5 +35,8 @@ export interface ScrambleVars {
   growLength?: boolean
   by?: By
   reverse?: boolean
+  classes?: { done?: string; pending?: string }
+  /** 'none': no aria-label nor aria-hidden span (see WriteVars.aria) */
+  aria?: 'auto' | 'none'
 }
-export type ScrambleValue = string | true | ScrambleVars
+export type ScrambleValue = string | true | ScrambleVars | ((index: number, target: any, targets: any[]) => string | true | ScrambleVars)

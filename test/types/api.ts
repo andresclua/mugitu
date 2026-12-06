@@ -88,3 +88,5 @@ tweenTo('.a', { x: [0, 120, 240], y: [0, -80, 0], bend: 1, relative: false })
 import 'mugitu/text'
 tweenTo('.h', { write: 'Hola' }); tweenTo('.h', { write: { value: 'Hola <b>mundo</b>', html: true, by: 'word', classes: { done: 'a' }, pad: '·', spaces: 'keep', reverse: true, diff: true, rate: { perChar: 0.04, max: 3 } } })
 tweenTo('.h', { scramble: true }); tweenTo('.h', { scramble: { value: 'MUGITU', chars: 'upper', hold: 0.5, flicker: 1, growLength: true } })
+tweenTo('.h', { scramble: { value: 'A', classes: { done: 'a', pending: 'b' }, aria: 'none' } }); tweenTo('.h', { scramble: (i: number) => 'A' + i })
+tweenTo('.h', { write: { value: 'A', aria: 'none' } })

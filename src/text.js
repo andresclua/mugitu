@@ -47,20 +47,21 @@ const put = parts => {
 // (an SVG <text> gets its text written straight, as text)
 let hid
 const ours = new WeakSet()
-function stage(t, final) {
-  const kids = [...t.childNodes], label = t.getAttribute('aria-label'), svg = t instanceof SVGElement
+// aria 'none': no label, no span, written straight into the element (as the reference does)
+function stage(t, final, aria) {
+  const kids = [...t.childNodes], label = t.getAttribute('aria-label'), svg = t instanceof SVGElement, bare = aria === 'none'
   // the span cloned from one made once (cheaper than making and setting each)
   if (!hid) { hid = document.createElement('span'); hid.setAttribute('aria-hidden', 'true') }
-  const box = svg ? t : hid.cloneNode()
-  ours.add(box)
-  t.setAttribute('aria-label', final)
+  const box = svg || bare ? t : hid.cloneNode()
+  box !== t && ours.add(box)
+  bare || t.setAttribute('aria-label', final)
   // src: what the old text is made of; after another text tween, what its span shows
   const src = kids.length === 1 && ours.has(kids[0]) ? [...kids[0].childNodes] : kids
   return {
     box, svg, kids, src, live: 0,
     // (until the first change the element keeps its own children: the old text is what it shows)
     show(f) { this.live = 1; svg ? t.textContent = typeof f === 'string' ? f : f.textContent : typeof f === 'string' ? box.textContent = f : box.replaceChildren(f); box !== t && box.parentNode !== t && t.replaceChildren(box) },
-    revert() { t.replaceChildren(...kids); label == null ? t.removeAttribute('aria-label') : t.setAttribute('aria-label', label) }
+    revert() { t.replaceChildren(...kids); bare || (label == null ? t.removeAttribute('aria-label') : t.setAttribute('aria-label', label)) }
   }
 }
 
@@ -101,7 +102,7 @@ registerProp('write', (t, v, tw, i) => {
   const o = typeof v === 'object' ? v : { value: v }, d = delim(o.by)
   const keep = o.spaces === 'keep', c = o.classes || {}
   const fresh = nodesOf(String(o.value), o.html), final = text(fresh.map(n => n.textContent)).replace(keep ? /$^/ : /\s+/g, ' ')
-  const st = stage(t, final)
+  const st = stage(t, final, o.aria)
   let B = steps(fresh, d, keep), A = steps(st.src.map(n => n.cloneNode(true)), d, keep)
   if (o.diff) [B, A] = diff(B, A, d)
   const max = Math.max(A.length, B.length)
@@ -143,7 +144,7 @@ registerProp('scramble', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const o = v && typeof v === 'object' ? v : { value: v }, d = delim(o.by), c = o.classes || {}, on = c.done || c.pending
   const was = t.textContent.replace(/\s+/g, ' ').trim(), to = o.value === true || o.value == null ? was : String(o.value).replace(/\s+/g, ' ')
-  const st = stage(t, to), cut = x => d ? x.split(d) : graphemes(x), A = cut(was), B = cut(to)
+  const st = stage(t, to, o.aria), cut = x => d ? x.split(d) : graphemes(x), A = cut(was), B = cut(to)
   const set = chars(o.chars || 'upper'), hold = o.hold || 0, fl = o.flicker ?? 1, r = o.reverse
   const pick = () => set[Math.random() * set.length | 0]
   let slot, rnd, last
@@ -160,7 +161,7 @@ registerProp('scramble', (t, v, tw, i) => {
       // one random string per slot, cut to the length (a word scrambles to a word as long)
       if (s !== slot || !rnd) {
         slot = s; rnd = []
-        for (let k = 0, m = Math.max(A.length, B.length); k < m; k++) rnd.push(d ? (B[k] || A[k]).replace(/./gu, pick) : pick())
+        for (let k = 0, m = Math.max(A.length, B.length); k < m; k++) rnd.push(d ? graphemes(B[k] || A[k]).map(pick).join('') : pick())
       }
       // at the start (or the instant the hold ends) the old text itself
       const rest = (still ? A.slice(0, L) : r ? rnd.slice(0, L - n) : rnd.slice(n, L)).join(d)
