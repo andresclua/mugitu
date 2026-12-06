@@ -218,3 +218,34 @@ test('gesture: kill inside a callback', async stage => {
   wheel(t, 10); await step(); wheel(t, 10); await step()
   eq(got.join(), 'down', 'nothing after kill')
 })
+
+test('gesture: target window counts each move of a drag once', async stage => {
+  box(stage)
+  await same({ target: window, input: 'pointer' }, async () => {
+    await stroke(document.body, [[50, 50], [60, 50], [80, 60]])
+  })
+})
+
+test('gesture: no engine job without perFrame or rest', async stage => {
+  const t = box(stage), g = gesture({ target: t, input: 'wheel', perFrame: false, on: { change() {} } })
+  wheel(t, 10)
+  ok(!g._job, 'nothing armed'); g.kill()
+})
+
+test('gesture: an idle gesture adds no listener to the document', async stage => {
+  const t = box(stage), seen = [], add = document.addEventListener
+  document.addEventListener = function (type, ...a) { seen.push(type); return add.call(this, type, ...a) }
+  const g = gesture({ target: t, input: 'pointer' })
+  document.addEventListener = add
+  eq(seen.join(), '', 'none until a press'); g.kill()
+})
+
+test('gesture: a drag still hears moves a child stops, like the reference', async stage => {
+  stage.innerHTML = '<div style="width:300px;height:300px"><div class="s" style="width:50px;height:50px"></div></div>'
+  const t = stage.firstChild, s = t.firstChild, stop = e => e.stopPropagation()
+  s.addEventListener('pointermove', stop)
+  await same({ target: t, input: 'pointer' }, async () => {
+    pe(t, 'pointerdown', 100, 100); pe(s, 'pointermove', 110, 100); await step(); pe(s, 'pointerup', 110, 100); await step()
+  })
+  s.removeEventListener('pointermove', stop)
+})

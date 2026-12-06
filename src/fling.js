@@ -15,14 +15,14 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // velocity from samples (one a frame, kept when the value changed): the value now against the newest sample over 50 ms
 // older than the last one, over the time since it: it falls off after a stop, and is 0 once that sample is 0.3 s old
 export function sampler(cut = 0.3) {
-  const s = []
+  const s = [] // flat: time, value, time, value… (no array per sample)
   return {
     add(x, t = now()) {
-      if (s.length && s[s.length - 1][1] === x) return
-      s.push([t, x])
-      while (s.length > 2 && t - s[1][0] > 0.05) s.shift()
+      if (s.length && s[s.length - 1] === x) return
+      s.push(t, x)
+      while (s.length > 4 && t - s[2] > 0.05) { s.shift(); s.shift() }
     },
-    v(t = now(), x = s.length && s[s.length - 1][1]) { const d = s.length && t - s[0][0]; return s.length < 2 || d > cut ? 0 : (x - s[0][1]) / d }
+    v(t = now(), x = s[s.length - 1]) { const d = t - s[0]; return s.length < 4 || d > cut ? 0 : (x - s[1]) / d }
   }
 }
 
