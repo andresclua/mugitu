@@ -2,7 +2,7 @@ import type { Targets, Tween, Easing } from './index.js'
 export * from './bridge.js'
 
 type Num = number | ((i: number, target: unknown, targets: unknown[]) => number)
-/** `tweenTo(t, { launch })`: physics as a formula (needs `import 'mugitu/physics/launch'` or `'mugitu/physics'`) */
+/** `tweenTo(t, { launch })`: physics as a formula (needs `import 'mugitu/physics/launch'`) */
 export type LaunchValue =
   | { speed?: Num; angle?: Num; gravity?: Num; accel?: Num; accelAngle?: Num; air?: Num }
   | { [prop: string]: { speed?: Num; accel?: Num; air?: Num } }
