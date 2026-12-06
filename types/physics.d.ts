@@ -24,7 +24,8 @@ export interface PhysicsOptions {
   substeps?: boolean; rotate?: boolean
   /** don't add `bodies` yet (drop them later) */
   wait?: boolean
-  pointer?: { grab?: boolean; push?: number }
+  /** grab: every body, or only those inside elements matching a selector */
+  pointer?: { grab?: boolean | string; push?: number }
   /** objects: where x, y and rotate live, and the scale between their units and px */
   map?: { x?: string; y?: string; rotate?: string }; scale?: number
   debug?: boolean | CanvasRenderingContext2D

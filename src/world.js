@@ -129,7 +129,8 @@ export function physics(o = {}) {
     const had = bodies.find(b => b.el === el)
     if (had) { had.sleep = false; return had }
     if (!x.static && !x.sensor && !x.drop) stop(el) // its tweens stop; the transform stays
-    if (o.pointer?.grab && !x.static && !x.sensor) el.style.touchAction = 'none'
+    const g = o.pointer?.grab
+    if (g && !x.static && !x.sensor && (g === true || el.closest(g))) el.style.touchAction = 'none' // only what can be grabbed stops touch scrolling
     const m = measure(el), shape = x.shape || el.dataset.shape || o.shape, inset = o.inset || 0, d = el.dataset
     const round = shape ? shape === 'circle' : Math.abs(m.w - m.h) < 2 && parseFloat(getComputedStyle(el).borderTopLeftRadius) >= m.w / 2 - 1 // a pill hits like a box
     return make({ el, ...m, angle: (+read(el, 'rotate') || 0) / DEG, w: m.w - 2 * inset, h: m.h - 2 * inset, r: round ? m.w / 2 - inset : 0,
@@ -171,7 +172,8 @@ export function physics(o = {}) {
   // drop: into the world; a tween moving it is read for one more frame, then stopped, so the body keeps its velocity
   const dropNow = t => W.add(t, { drop: true })
   // home: out of the world, and a tween takes it back to its layout place (the shortest way round for rotate)
-  const homeNow = (t, x = {}) => toArray(t, root).forEach((el, i) => {
+  // a target that holds bodies (a split text) homes those bodies' elements; one that is no body (any more) homes itself
+  const homeNow = (t, x = {}) => toArray(t, root).flatMap(e => { const f = find(e).map(b => b.el || b.obj); return f.length ? f : [e] }).forEach((el, i) => {
     W.remove(el)
     const r = setter(el, 'rotate'), a = +read(el, 'rotate') || 0
     r(a - Math.round(a / 360) * 360)
@@ -202,7 +204,7 @@ export function physics(o = {}) {
     root.addEventListener('pointerdown', e => {
       if (!P.grab || e.button) return
       const [px, py] = local(e)
-      held = bodies.find(b => !b.static && !b.sensor && (b.el ? b.el.contains(e.target) : hit(b, px, py)))
+      held = bodies.find(b => !b.static && !b.sensor && (b.el ? b.el.contains(e.target) && (P.grab === true || b.el.closest(P.grab)) : hit(b, px, py))) // grab: true or a selector
       if (!held) return
       e.preventDefault(); W.wake(); pid = e.pointerId
       const c = Math.cos(held.angle), s = Math.sin(held.angle), dx = px - held.x, dy = py - held.y

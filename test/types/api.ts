@@ -121,10 +121,15 @@ sequence().add(wd.drop('.box')).add(wd.home('.box', { easing: 'out3', lag: 0.02 
 wd.push('.box', { x: 300, spin: 90 }); const lk = wd.link([100, 0], '.box', { length: 120, rigid: true }); wd.unlink(lk)
 wd.sensor('.cup', { on: { change: n => { n.toFixed() } } }); wd.refresh(); wd.pause(); wd.play(); wd.kill()
 const n1: number = wd.bodies.length; physics.get('.stage')?.wake()
-physics({ stage: { width: 800, height: 600 }, map: { x: 'pos.x', rotate: 'angle' }, scale: 2 })
+physics({ stage: { width: 800, height: 600 }, map: { x: 'pos.x', rotate: 'angle' }, scale: 2, pointer: { grab: '.handle' } })
 drag('.box', { world: wd })
 const br = bridge({ step: dt => { dt.toFixed() }, pairs: [[{}, '.box' as unknown as Element]], read: () => ({ x: 0, y: 0, rotate: 0 }), scale: 1, map: { x: 'x' } }); br.pause(); br.play(); br.kill()
 tweenTo('.ball', { launch: { speed: 800, angle: -60, gravity: 980, air: 0.1 }, duration: 2 })
 tweenTo('.ball', { launch: { x: { speed: 300, air: 0.2 }, rotate: { speed: 360, accel: -180 } }, duration: 2 })
 // @ts-expect-error speed is a number
 tweenTo('.ball', { launch: { speed: 'fast' } })
+
+import { auto, parse } from 'mugitu/auto'
+const ws: import('mugitu/physics').World[] = auto.scan(document.body); auto.revert(); const po: Record<string, unknown> = parse('a: 1')
+// @ts-expect-error root is an element or a document
+auto.scan(3)
