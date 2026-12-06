@@ -128,3 +128,8 @@ tweenTo('.ball', { launch: { speed: 800, angle: -60, gravity: 980, air: 0.1 }, d
 tweenTo('.ball', { launch: { x: { speed: 300, air: 0.2 }, rotate: { speed: 360, accel: -180 } }, duration: 2 })
 // @ts-expect-error speed is a number
 tweenTo('.ball', { launch: { speed: 'fast' } })
+
+import { auto, parse } from 'mugitu/auto'
+const ws: import('mugitu/physics').World[] = auto.scan(document.body); auto.revert(); const po: Record<string, unknown> = parse('a: 1')
+// @ts-expect-error root is an element or a document
+auto.scan(3)

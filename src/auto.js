@@ -1,9 +1,11 @@
 // mugitu/auto: HTML data- attributes that call the same API. A [data-world] is a physics() world, with its bodies, statics,
-// sensors, links and buttons. Pages that change without a reload call auto.scan(root) and auto.revert(root) (no
+// sensors, links and buttons; a [data-reveal] fades in once when it scrolls into view. The page is scanned on load. Pages that change without a reload call auto.scan(root) and auto.revert(root) (no
 // MutationObserver: it would cost on every page)
 import { track } from './engine.js'
 import { scope } from './scope.js'
 import { split } from './split.js'
+import { tweenFrom } from './tween.js'
+import './scroll.js'
 import { physics } from './world.js'
 
 // 'gravity.y: 2200; rotate: false' → { gravity: { y: 2200 }, rotate: false }
@@ -51,10 +53,14 @@ const world = st => {
 export const auto = {
   // once per element: a second scan finds the world the first one made
   scan(root = document) {
+    for (const el of all('[data-reveal]', root)) if (!done.has(el))
+      done.set(el, { s: scope(() => tweenFrom(el, { autoAlpha: 0, y: 40, duration: 0.8, ...parse(el.dataset.reveal), scroll: { el, once: true } })) })
     return all('[data-world]', root).map(st => {
       if (!done.has(st)) { let W; const s = scope(() => { W = world(st) }); done.set(st, { s, W }) }
       return done.get(st).W
     })
   },
-  revert(root = document) { for (const el of all('[data-world]', root)) { done.get(el)?.s.revert(); done.delete(el) } }
+  revert(root = document) { for (const el of all('[data-world],[data-reveal]', root)) { done.get(el)?.s.revert(); done.delete(el) } }
 }
+
+if (typeof document !== 'undefined') document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => auto.scan(), { once: true }) : auto.scan()

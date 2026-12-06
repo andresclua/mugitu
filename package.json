@@ -24,7 +24,9 @@
     "./dist/launch.*",
     "./src/launch.js",
     "./dist/physics.*",
-    "./src/physics.js"
+    "./src/physics.js",
+    "./dist/auto.*",
+    "./src/auto.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -91,6 +93,12 @@
       "import": "./dist/bridge.mjs",
       "require": "./dist/bridge.cjs"
     },
+    "./auto": {
+      "types": "./types/auto.d.ts",
+      "import": "./dist/auto.mjs",
+      "require": "./dist/auto.cjs"
+    },
+    "./auto.global.js": "./dist/mugitu-auto.iife.js",
     "./gesture": {
       "types": "./types/gesture.d.ts",
       "import": "./dist/gesture.mjs",

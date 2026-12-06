@@ -85,3 +85,22 @@ test('auto: scan twice is one world; revert then scan starts clean', async stage
   const [W3] = auto.scan(stage); ok(W3 && W3 !== W, 'a new world'); run(0.5); ok(body(W3, a), 'with its body')
   push.click(); auto.revert(stage)
 })
+
+test('auto: data-reveal fades an element in when it enters, once', async stage => {
+  stage.innerHTML = `<div style="height:1500px"></div><p data-reveal="y: 30; duration: 0.5">hi</p><div style="height:1500px"></div>`
+  const p = stage.children[1]
+  auto.scan(stage); run(0.1)
+  eq(getComputedStyle(p).opacity, '0', 'hidden below the fold'); eq(+read(p, 'y'), 30, 'from y 30')
+  p.scrollIntoView(); await new Promise(r => setTimeout(r, 50)); run(1)
+  eq(getComputedStyle(p).opacity, '1', 'shown'); eq(+read(p, 'y'), 0, 'in place')
+  auto.scan(stage); scrollTo(0, 0); await new Promise(r => setTimeout(r, 50)); run(1)
+  eq(getComputedStyle(p).opacity, '1', 'once: stays, and a second scan adds nothing'); auto.revert(stage)
+})
+
+test('auto: imported after load it scans once', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world>${box('a', 'left:50px;top:40px;width:30px;height:30px', 'data-body')}</div>`
+  const st = stage.firstChild, mod = await import('/src/auto.js?late')
+  const W = physics.get(st)
+  ok(W, 'the late import scanned the page'); eq(W.bodies.filter(b => b.el === st.firstChild).length, 1, 'once')
+  mod.auto.revert(stage)
+})
