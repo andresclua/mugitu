@@ -267,7 +267,7 @@ test('drag + fling: released with its velocity, natural landing like the referen
   near(a.landing.x, b.endX, Math.abs(b.endX - 180) * 0.25, 'landing like the reference (same gesture; its tracker reads ±10 % run to run)')
   eq(at.x, a.landing.x, 'landing known in release, before any render')
   const v = a._rv.x, D = Math.min(2, Math.max(0.5, Math.abs(v) / 1000))
-  near(a._fl.duration, D, 1e-6, 'duration |v| / 1000 within 0.5 … 2'); near(a.landing.x, 180 + K * v * D, 1e-6, 'natural end')
+  near(a._fl.duration, D, 1e-6, 'duration |v| / 1000 within 0.5 … 2'); near(a.landing.x, 200 + K * v * D, 1e-6, 'natural end (from the last move, 200)')
   ok(a.flinging, 'flinging'); a.kill(); b.kill(); await wait(320)
 })
 
@@ -278,7 +278,7 @@ test('drag + fling: within lands on the edge; 0.2 s + stretch more than the plai
     const a = drag(m, { axis: 'x', fling: true, within: bm, stretch }), b = Draggable.create(r, { type: 'x', inertia: true, bounds: br, ...(er != null && { edgeResistance: er }) })[0]
     await toss([m, r])
     eq(a.landing.x, b.endX, 'on the edge'); eq(a.landing.x, 550)
-    const v = a._rv.x, raw = 370 / (K * v)
+    const v = a._rv.x, raw = 350 / (K * v) // (from the last move, 200, to the edge, 550)
     near(a._fl.duration, Math.min(2, Math.max(raw, Math.min(raw + 0.2 + stretch, Math.min(2, v / 1000)))), 1e-6, 'duration ' + stretch)
     ok(b.tween && b.tween.duration() > 0, 'reference ran')
     a.kill(); b.kill(); await wait(320)
@@ -294,7 +294,7 @@ test('drag + fling: snap goes to the landing (not live)', async stage => {
   set(m, { x: 0 }); set(r, { x: 0 })
   const c = drag(m, { axis: 'x', fling: true, snap: 100 }), e = Draggable.create(r, { type: 'x', inertia: true, snap: v => Math.round(v / 100) * 100 })[0]
   await toss([m, r])
-  eq(c.landing.x % 100, 0, 'snapped landing'); near(c.landing.x, Math.round((180 + K * c._rv.x * Math.min(2, Math.max(0.5, c._rv.x / 1000))) / 100) * 100, 1e-6, 'the closest step to the natural end')
+  eq(c.landing.x % 100, 0, 'snapped landing'); near(c.landing.x, Math.round((200 + K * c._rv.x * Math.min(2, Math.max(0.5, c._rv.x / 1000))) / 100) * 100, 1e-6, 'the closest step to the natural end')
   near(c.landing.x, e.endX, Math.abs(e.endX - 180) * 0.25 + 100, 'like the reference (its tracker reads ±10 %), plus a step'); c.kill(); e.kill(); await wait(320)
 })
 
@@ -355,4 +355,91 @@ test('drag + fling: the velocity runs on the engine clock (manual ticks give the
   for (let i = 1; i <= 10; i++) { pe(document, 'pointermove', 120 + i * 10, 120); engine.tick(1 / 60) }
   pe(document, 'pointerup', 220, 120)
   near(a._rv.x, 600, 1e-6, '10 px a tick is 600 px/s'); a.kill()
+})
+
+// ---- final review fixes
+test('fix: no pointer capture on a plain press (a click reaches a link inside); captured once dragging', async stage => {
+  const [m] = two(stage), a = drag(m)
+  let n = 0; m.setPointerCapture = () => { n++ }
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 121, 120); pe(document, 'pointerup', 121, 120)
+  eq(n, 0, 'a click is not captured')
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120)
+  eq(n, 1, 'a drag is'); a.kill()
+})
+
+test('fix: a press starts from where the element is now (moved by set or a tween in between)', async stage => {
+  const [m] = two(stage), a = drag(m)
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 220, 120); await step(); pe(document, 'pointerup', 220, 120); eq(a.x, 100)
+  set(m, { x: 0 })
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 130, 120); await step(); pe(document, 'pointerup', 130, 120)
+  eq(a.x, 10, 'from 0, not from 100'); a.kill()
+})
+
+test('fix: within a smaller element (a carousel track inside its window) drags between the two edges', async stage => {
+  stage.innerHTML = '<div class="w" style="position:absolute;left:0;top:0;width:600px;height:100px"><div class="t" style="width:1500px;height:100px"></div></div>'
+  const t = stage.querySelector('.t'), a = drag(t, { axis: 'x', within: stage.querySelector('.w') }), xs = []
+  pe(t, 'pointerdown', 300, 50)
+  for (const x of [290, 250, 200, 150, -800]) { pe(document, 'pointermove', x, 50); await step(); xs.push(a.x) }
+  pe(document, 'pointerup', -800, 50)
+  eq(JSON.stringify(xs), JSON.stringify([-10, -50, -100, -150, -900])); a.kill()
+})
+
+test('fix: a fling released in the frame of the last move starts from that move', async stage => {
+  const [m] = two(stage), a = drag(m, { axis: 'x', fling: true })
+  pe(m, 'pointerdown', 120, 120); engine.tick(1 / 60)
+  for (let i = 1; i <= 5; i++) { pe(document, 'pointermove', 120 + i * 10, 120); engine.tick(1 / 60) }
+  pe(document, 'pointermove', 270, 120); pe(document, 'pointerup', 270, 120)
+  eq(a._fl._props.flingTo(0)[0].s, 150, 'starts at the last move'); a.kill()
+})
+
+test('fix: bounds and fling only touch the dragged axis', async stage => {
+  stage.innerHTML = '<div class="w" style="position:absolute;left:0;top:0;width:600px;height:20px"><div class="m" style="width:50px;height:60px"></div></div>'
+  const m = stage.querySelector('.m')
+  for (const fl of [false, true]) {
+    set(m, { x: 0, y: 0 }); const a = drag(m, { axis: 'x', within: stage.querySelector('.w'), fling: fl })
+    pe(m, 'pointerdown', 10, 10); pe(document, 'pointermove', 60, 10); await step(); pe(document, 'pointerup', 60, 10)
+    for (let i = 0; i < 200; i++) engine.tick(1 / 60)
+    eq(a.y, 0, 'y untouched, fling ' + fl); a.kill()
+  }
+})
+
+test('fix: an SVG child of a viewBox follows the pointer in its own units', async stage => {
+  stage.innerHTML = '<svg viewBox="0 0 100 100" style="position:absolute;left:0;top:0;width:400px;height:400px"><rect width="10" height="10"/></svg>'
+  const r = stage.querySelector('rect'), a = drag(r)
+  pe(r, 'pointerdown', 20, 20); pe(document, 'pointermove', 120, 20); await step(); pe(document, 'pointerup', 120, 20)
+  near(a.x, 25, 1e-6, '100 px is 25 units'); a.kill()
+})
+
+test('fix: disable mid-drag, then enable: the next drag works', async stage => {
+  const [m] = two(stage), a = drag(m)
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step()
+  a.disable(); ok(!a.pressed && !a.dragging, 'reset'); a.enable()
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 140, 120); await step(); pe(document, 'pointerup', 140, 120)
+  eq(a.x, 60, 'dragged again'); a.kill()
+})
+
+test('fix: grab while pressed leaves no engine job behind', async stage => {
+  const { _stats } = await import('/src/engine.js')
+  const [m] = two(stage), a = drag(m), jobs = () => engine._jobs ? 0 : 0
+  pe(m, 'pointerdown', 120, 120)
+  a.grab(new PointerEvent('pointerdown', { clientX: 120, clientY: 120, pointerId: 1 }))
+  a.drop(); a.kill()
+  let calls = 0; const orig = a._frame; a._frame = () => { calls++; orig.call(a) }
+  engine.tick(1 / 60); eq(calls, 0, 'no job left calling the drag')
+})
+
+test('fix: pointercancel is no click and no fling', async stage => {
+  const [m] = two(stage), log = [], a = drag(m, { fling: true, on: logger(log) })
+  pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 121, 120); pe(document, 'pointercancel', 121, 120)
+  eq(log.join(), 'press,release', 'no click')
+  pe(m, 'pointerdown', 120, 120); for (let i = 1; i < 5; i++) { pe(document, 'pointermove', 120 + i * 20, 120); engine.tick(1 / 60) } pe(document, 'pointercancel', 200, 120)
+  ok(!a.flinging, 'no fling'); a.kill()
+  pe(document, 'pointerup', 200, 120) // (the reference's scroll snap waits for a release after a cancel)
+})
+
+test('fix: scope() reverts a drag made inside it', async stage => {
+  const { scope } = await import('/src/index.js')
+  const [m] = two(stage), s = scope(() => { drag(m) })
+  s.revert()
+  eq(drag.get(m), undefined); eq(m.style.touchAction, ''); eq(m.style.cursor, '')
 })

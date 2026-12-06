@@ -2,7 +2,7 @@
 // scaled parents too) and written in the engine's frame, never in the event
 import { globalMatrix } from './matrix.js'
 import { setter, read, killers } from './control.js'
-import { engine } from './engine.js'
+import { engine, track } from './engine.js'
 import { toArray } from './targets.js'
 import { sampler, fling, K } from './fling.js'
 
@@ -24,17 +24,21 @@ class Drag {
     this.handle = (o.handle && (typeof o.handle === 'string' ? el.querySelector(o.handle) : o.handle)) || el
     const keys = this.axis === 'rotate' ? ['rotate'] : ['x', 'y']
     this.w = Object.fromEntries(keys.map(k => [k, setter(el, k)]))
+    // the values the pointer moves (the others are left alone, by bounds and fling too)
+    this._ax = this.axis === 'xy' ? keys : [this.axis]
     this.x = +read(el, 'x') || 0; this.y = +read(el, 'y') || 0; this.rotate = +read(el, 'rotate') || 0
     this.dx = this.dy = 0
     this.pointer = { x: 0, y: 0 }
     this.dragging = this.pressed = false
     this._s = { x: this.x, y: this.y, r: this.rotate }
     this._vx = this._vy = this._vr = sampler()
-    this._p = e => this._press(e); this._m = e => e.pointerId === this._id && this._move(e); this._u = e => e.pointerId === this._id && this._release(e)
+    this._p = e => this._press(e); this._m = e => e.pointerId === this._id && this._move(e); this._u = e => e.pointerId === this._id && this._release(e, e.type === 'pointercancel')
     // after a drag, the click that follows is stopped before it reaches anything inside
     this._c = e => { if (this._eat) { this._eat = false; e.stopPropagation(); e.preventDefault() } }
     this._cm = e => { this.o.contextMenu || e.preventDefault() }
     all.set(el, this)
+    // a scope() it is made in kills it on revert
+    track({ revert: () => this.kill() })
     this.enable()
   }
   _cursor(k) { const c = this.o.cursor ?? { idle: 'grab', active: 'grabbing' }; if (c) this.handle.style.cursor = c[k] ?? '' }
@@ -55,6 +59,7 @@ class Drag {
     h.removeEventListener('click', this._c, true)
     h.removeEventListener('contextmenu', this._cm)
     this._end()
+    this.pressed = this.dragging = false
     h.style.touchAction = h.style.cursor = ''
     this.enabled = false
     return this
@@ -77,13 +82,16 @@ class Drag {
   }
   // the bounds of each value: from within's element (its box against this element's, in the parent's coordinates) or ranges
   _measure() {
-    const w = this.o.within, P = globalMatrix(this.el.parentElement), det = P.a * P.d - P.b * P.c
+    // an SVG parent: its screen matrix (the viewBox included)
+    const w = this.o.within, pa = this.el.parentElement, P = pa instanceof SVGElement ? pa.getScreenCTM() : globalMatrix(pa), det = P.a * P.d - P.b * P.c
     // page → the parent's coordinates (only the linear part: a move has no offset)
     this._inv = [P.d / det, -P.b / det, -P.c / det, P.a / det]
     const r = (o = {}) => [o.min ?? -Infinity, o.max ?? Infinity]
     if (!w || w.x || w.y || w.rotate) return this._b = { x: r(w && w.x), y: r(w && w.y), rotate: r(w && w.rotate) }
     const B = (typeof w === 'string' ? DOC.querySelector(w) : w).getBoundingClientRect(), R = this.el.getBoundingClientRect(), [a, , , d] = this._inv
-    this._b = { x: [this.x + a * (B.left - R.left), this.x + a * (B.right - R.right)], y: [this.y + d * (B.top - R.top), this.y + d * (B.bottom - R.bottom)], rotate: ANY }
+    // (each pair in order: an element bigger than its bounds, like a carousel track, moves between the two)
+    const o2 = (p, q) => p < q ? [p, q] : [q, p]
+    this._b = { x: o2(this.x + a * (B.left - R.left), this.x + a * (B.right - R.right)), y: o2(this.y + d * (B.top - R.top), this.y + d * (B.bottom - R.bottom)), rotate: ANY }
   }
   // grab: start dragging from an event of anywhere (center: the element's center jumps under the pointer)
   grab(e, { center: c } = {}) {
@@ -116,7 +124,11 @@ class Drag {
     // links, buttons and fields inside are pressed as usual with grabClickables: false
     if (!forced && o.grabClickables === false && (o.isClickable ? o.isClickable(t) : t.closest && t.closest('a,button,input,select,textarea,label,[contenteditable]'))) return
     forced || o.passthrough || e.preventDefault()
+    // a grab while pressed: the first press's listeners and job go first
+    this.pressed && this._end()
     this._stop()
+    // from where the element is now (a set or a tween may have moved it since)
+    this.x = +read(el, 'x') || 0; this.y = +read(el, 'y') || 0; this.rotate = +read(el, 'rotate') || 0; this._la = undefined
     this.pressed = true; this._eat = false; this.locked = null
     this._vx = sampler(); this._vy = sampler(); this._vr = sampler()
     this._measure()
@@ -128,8 +140,7 @@ class Drag {
     }
     this.pointer = { x: e.clientX, y: e.clientY }
     // only this pointer's moves and release count (another finger may drag something else)
-    this._id = e.pointerId
-    try { forced || this.handle.setPointerCapture(e.pointerId) } catch {}
+    this._id = e.pointerId; this._forced = forced
     DOC.addEventListener('pointermove', this._m)
     DOC.addEventListener('pointerup', this._u)
     DOC.addEventListener('pointercancel', this._u)
@@ -183,14 +194,19 @@ class Drag {
 
     this.dx = this.x - px; this.dy = this.y - py
     if (this.on.move?.call(this, e) === false) { this.x = px; this.y = py; this.rotate = pr; P.x = qx; P.y = qy; return }
-    if (!this.dragging) { this.dragging = true; this.on.start?.call(this, e) }
+    if (!this.dragging) {
+      this.dragging = true
+      // captured only once it drags: a plain click still reaches a link or button inside
+      try { this._forced || this.handle.setPointerCapture(e.pointerId) } catch {}
+      this.on.start?.call(this, e)
+    }
   }
   // once a frame: the write, then on.drag (false puts the last written values back)
   _frame() {
     const w = this.w, r = this.axis === 'rotate', a = r ? this.rotate : this.x, b = this.y, la = this._la, lb = this._lb
     if (a === la && b === lb) return
     r ? w.rotate(a) : (w.x(a), w.y(b))
-    if (this.dragging && la !== undefined && this.on.drag?.call(this) === false) {
+    if (this.dragging && this.on.drag?.call(this) === false && la !== undefined) {
       r ? w.rotate(this.rotate = la) : (w.x(this.x = la), w.y(this.y = lb))
       return
     }
@@ -217,7 +233,7 @@ class Drag {
     }
   }
   _fling({ decay = 1000, duration = { min: 0.5, max: 2 } }) {
-    const t = this._tt ?? engine.time, keys = Object.keys(this.w), b = this._b, sn = this.o.snap, el = this.el
+    const t = this._tt ?? engine.time, keys = this._ax, b = this._b, sn = this.o.snap, el = this.el
     // the value now against the samples, over the time to the last frame
     const v = this._rv = { x: this._vx.v(t, this.x), y: this._vy.v(t, this.y), rotate: this._vr.v(t, this.rotate) }
     // the natural ends, for snap points (both axes at once)
@@ -250,19 +266,19 @@ class Drag {
     DOC.removeEventListener('pointercancel', this._u)
     this._job && this._job(); this._job = null
   }
-  _release(e) {
+  // cancel (the browser took the pointer, e.g. to scroll): no click and no fling
+  _release(e, cancel) {
     this._end()
-    const b = this._b, o = this.o, was = this.dragging, fl = was && o.fling
-    // fling: from the release velocity to a landing known now (snap and bounds included); else back inside the bounds
-    if (fl) this._fling(fl === true ? {} : fl)
-    else { this.x = edge(this.x, b.x, 0); this.y = edge(this.y, b.y, 0); this.rotate = edge(this.rotate, b.rotate, 0) }
-    // the last move written now (the frame job is gone)
-    this._frame()
+    const b = this._b, o = this.o, was = this.dragging, fl = was && !cancel && o.fling
+    // the last move written now (the frame job is gone); then the fling from there, to a landing known now (snap and bounds
+    // included), or else back inside the bounds
+    if (fl) { this._frame(); this._fling(fl === true ? {} : fl) }
+    else { for (const k of this._ax) this[k] = edge(this[k], b[k], 0); this._frame() }
     if (was) this._t = now()
     this.pressed = this.dragging = false
     this._cursor('idle')
     this.on.release?.call(this, e)
-    if (was) { this._eat = true; this.on.end?.call(this, e) } else this.on.click?.call(this, e)
+    if (was) { this._eat = true; this.on.end?.call(this, e) } else cancel || this.on.click?.call(this, e)
   }
 }
 
