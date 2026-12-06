@@ -84,3 +84,31 @@ test('write: going back steps back to the old text', stage => {
   const m = stage.querySelector('.m'), a = tweenTo(m, { write: 'Bye', duration: 1, easing: 'linear' }); a.pause()
   a.progress = 1; a.progress = 0.4; eq(copy(m).textContent, 'Byllo'); a.progress = 0; eq(copy(m).textContent, 'Hello')
 })
+
+// ---- HTML and SVG
+test('write html: each element is one step, <br> sticks to the step before, like the reference', async stage => {
+  for (const v of ['Hola <b>mundo</b><br>adiós', 'ab<b>cd</b>ef', 'ab<br>cd'])
+    await same(stage, { from: 'Hi', write: { value: v, html: true }, ref: v, html: true })
+})
+
+test('write html: without html: true the same string is text', stage => {
+  stage.innerHTML = `<div class="m">x</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: 'Hola <b>mundo</b>', duration: 1 }); a.pause(); a.progress = 1
+  eq(copy(m).textContent, 'Hola <b>mundo</b>'); ok(!m.querySelector('b'), 'no b')
+})
+
+test('write html: a <script> in it does not run', stage => {
+  stage.innerHTML = `<div class="m">x</div>`
+  const m = stage.querySelector('.m'), a = tweenTo(m, { write: { value: 'a<script>window.__s = 1</script>b', html: true }, duration: 1 }); a.pause(); a.progress = 1
+  ok(!window.__s, 'did not run')
+})
+
+test('write on an SVG <text>: written as text, like the reference', async stage => {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text class="m" y="20">Hello world</text><text class="r" y="40">Hello world</text></svg>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { write: 'Goodbye moon', duration: 1, easing: 'linear' }), b = gsap.to(r, { text: 'Goodbye moon', duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0.25, 0.5, 1]) { a.progress = p; b.progress(p); eq(m.textContent, r.textContent, `at ${p}`); eq(m.children.length, r.children.length) }
+  eq(m.getAttribute('aria-label'), 'Goodbye moon')
+})
