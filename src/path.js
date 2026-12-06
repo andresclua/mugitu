@@ -1,5 +1,5 @@
 // mugitu/path: along (move along a stroke). Importing it registers the key.
-import { registerProp } from './plugins.js'
+import { registerProp, registerOption } from './plugins.js'
 import { adapterFor } from './adapters.js'
 import { parse, shapeToRaw, measure, pointAt } from './geom.js'
 import { globalMatrix, size } from './matrix.js'
@@ -42,6 +42,63 @@ registerProp('along', (t, v, tw, i) => {
   if (typeof v === 'function') v = v(i, t, tw._targets)
   const o = v && typeof v === 'object' && !v.nodeType && !Array.isArray(v) ? v : { path: v }
   return track(t, toRaw(o.path), o, tw, i)
+})
+
+// ---- bend: keyframes joined by a curve through them
+// the reference's curve through points: at each inner point the handles follow the sum of the two sides' directions, the
+// one back (7·before + after) / 32 long and the one ahead (before + 7·after) / 32, times bend; the ends keep their handles
+function curve(P, c) {
+  const n = P.length - 1, out = [P[0][0], P[0][1]], h = []
+  for (let i = 0; i <= n; i++) {
+    if (!i || i === n) { h.push([P[i], P[i]]); continue }
+    const [a, b, d] = [P[i - 1], P[i], P[i + 1]], d1 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d2 = Math.hypot(d[0] - b[0], d[1] - b[1]) || 1
+    let ux = (b[0] - a[0]) / d1 + (d[0] - b[0]) / d2, uy = (b[1] - a[1]) / d1 + (d[1] - b[1]) / d2
+    const u = Math.hypot(ux, uy) || 1, l1 = c * (7 * d1 + d2) / 32, l2 = c * (d1 + 7 * d2) / 32
+    ux /= u; uy /= u
+    h.push([[b[0] - ux * l1, b[1] - uy * l1], [b[0] + ux * l2, b[1] + uy * l2]])
+  }
+  for (let i = 0; i < n; i++) out.push(...h[i][1], ...h[i + 1][0], ...P[i + 1])
+  return [out]
+}
+
+// the 1D curve, over the keyframes' even share of the time: Catmull-Rom slopes times bend (flat at the ends), so the
+// slope does not jump at a keyframe. As [_, v0, _, c1, _, c2, _, v1, …], read like a path's y
+function curve1(v, c) {
+  const n = v.length - 1, m = v.map((_, i) => i && i < n ? c * (v[i + 1] - v[i - 1]) / 2 : 0), out = [0, v[0]]
+  for (let i = 0; i < n; i++) out.push(0, v[i] + m[i] / 3, 0, v[i + 1] - m[i + 1] / 3, 0, v[i + 1])
+  return out
+}
+
+// with bend, numeric arrays become curves: x and y together go along the path through their points (relative: each
+// point counts from the one before), any other array follows its 1D curve
+const nums = v => Array.isArray(v) && v.length > 2 && v.every(n => typeof n === 'number')
+registerOption('relative', () => {})
+registerOption('bend', (tw, c) => {
+  const pr = tw._props
+  if (!c || !pr) return
+  if (nums(pr.x) && nums(pr.y) && pr.x.length === pr.y.length) {
+    let x = 0, y = 0
+    const P = pr.x.map((v, i) => tw.vars.relative ? [x += v, y += pr.y[i]] : [v, pr.y[i]])
+    pr.along = { path: curve(P, c) }
+    delete pr.x; delete pr.y
+  }
+  for (const k in pr) if (nums(pr[k])) {
+    const s = curve1(pr[k], c), n = pr[k].length - 1, key = 'bend:' + k
+    registerProp(key, (t, _, tw2, i) => {
+      const ad = adapterFor(t), orig = ad.get(t, k)
+      return {
+        t, k, i,
+        render(e) {
+          const j = Math.min(n - 1, Math.floor(e * n)), u = e * n - j, o = j * 6 + 1, w = 1 - u
+          ad.set(t, k, w * w * w * s[o] + 3 * w * w * u * s[o + 2] + 3 * w * u * u * s[o + 4] + u * u * u * s[o + 6])
+        },
+        revert() { ad.set(t, k, orig) }
+      }
+    })
+    pr[key] = 1
+    delete pr[k]
+  }
+  tw._tracks && tw.invalidate()
 })
 
 export const path = { _track: track }

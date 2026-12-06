@@ -31,6 +31,10 @@ export interface TweenOptions extends Callbacks<Tween> {
   delay?: number
   easing?: Easing
   easingEach?: Easing
+  /** needs `import 'mugitu/path'`: number arrays become a curve through their values (x with y: a path), this curved */
+  bend?: number
+  /** with bend: each x/y point counts from the one before */
+  relative?: boolean
   lag?: Lag
   repeat?: number
   repeatDelay?: number

@@ -88,3 +88,43 @@ test('along face: true and face: 90, like the reference', async stage => {
   await same(stage, { along: { path: '#p', face: 90 }, ref: { path: '#p', autoRotate: 90 }, keys: ['x', 'y', 'rotate'] })
   await onScreen(stage, { along: { path: '#p', alignTo: '#p', pivot: { x: 0.5, y: 0.5 }, face: true }, ref: { path: '#p', align: '#p', alignOrigin: [0.5, 0.5], autoRotate: true }, rot: true })
 })
+// ---- bend: keyframes joined by a curve
+async function sameBend(stage, { xs, ys, bend = 1, relative = false }) {
+  const { gsap } = await loadRef()
+  stage.innerHTML = `<div class="m" style="width:20px;height:10px"></div><div class="r" style="width:20px;height:10px"></div>`
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = tweenTo(m, { x: xs, y: ys, bend, relative, duration: 1, easing: 'linear' })
+  const b = gsap.to(r, { motionPath: { path: xs.map((x, i) => ({ x, y: ys[i] })), curviness: bend, relative, fromCurrent: false }, duration: 1, ease: 'none', paused: true })
+  a.pause()
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+    a.progress = p; b.progress(p)
+    const M = new DOMMatrix(getComputedStyle(m).transform)
+    ok(Math.abs(M.e - gsap.getProperty(r, 'x')) <= 0.5 && Math.abs(M.f - gsap.getProperty(r, 'y')) <= 0.5, `at ${p}: ${M.e},${M.f} vs ${gsap.getProperty(r, 'x')},${gsap.getProperty(r, 'y')}`)
+  }
+}
+
+test('bend: x and y arrays follow the reference\'s curve through the points', async stage => {
+  await sameBend(stage, { xs: [0, 120, 240], ys: [0, -80, 0] })
+  await sameBend(stage, { xs: [0, 120, 240], ys: [0, -80, 0], bend: 2 })
+  await sameBend(stage, { xs: [0, 100, 100, 300], ys: [0, 0, 100, 50] })
+})
+
+test('bend: relative points', stage => sameBend(stage, { xs: [0, 100, -100], ys: [0, 0, 100], relative: true }))
+
+test('bend: a 1D array (scale) goes through every value on a smooth curve', stage => {
+  const o = { s: 0 }
+  const a = tweenTo(o, { s: [0, 10, 4, 8], bend: 1, duration: 1, easing: 'linear' }); a.pause()
+  const at = p => { a.progress = p; return o.s }
+  for (const [p, v] of [[0, 0], [1 / 3, 10], [2 / 3, 4], [1, 8]]) ok(Math.abs(at(p) - v) < 1e-6, `through ${v} at ${p}: ${at(p)}`)
+  // no corner at a keyframe: the slope just before equals the slope just after
+  const h = 1e-4, k = 2 / 3, l = (at(k) - at(k - h)) / h, r = (at(k + h) - at(k)) / h
+  ok(Math.abs(l - r) < 0.05 * Math.max(1, Math.abs(l)), `slope ${l} vs ${r}`)
+  ok(at(0.5) !== 7, 'curved, not straight')
+})
+
+test('bend: 0 or absent leaves arrays as straight keyframes', () => {
+  for (const vars of [{}, { bend: 0 }]) {
+    const o = { s: 0 }, a = tweenTo(o, { s: [0, 10, 4], duration: 1, easing: 'linear', ...vars }); a.pause(); a.progress = 0.25
+    ok(Math.abs(o.s - 5) < 1e-6, `${JSON.stringify(vars)}: ${o.s}`)
+  }
+})
