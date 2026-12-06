@@ -339,3 +339,51 @@ test('svg.alignMatrix maps one element\'s box onto another\'s', async stage => {
     near(ra.top + ra.height * pivot.y, rb.top + rb.height * pivot.y, 0.5, `pivot ${pivot.y} y`)
   }
 })
+
+// ---- even (mugitu/svg-even): both shapes resampled to evenly spaced points
+const chords = s => { const o = []; for (let i = 6; i < s.length; i += 6) o.push(Math.hypot(s[i] - s[i - 6], s[i + 1] - s[i - 5])); return o }
+test('even: resamples both shapes to evenly spaced points', async stage => {
+  await import('/src/svg-even.js')
+  const [A, B] = svg.match(LEAF, CIRC, { even: true })
+  for (const s of [A[0], B[0]]) {
+    const c = chords(s), mean = c.reduce((a, b) => a + b) / c.length
+    for (const v of c) ok(Math.abs(v - mean) < mean * 0.05, `chord ${v} vs ${mean}`)
+  }
+  // like the reference: a point every 4 px of the longer shape
+  eq((A[0].length - 2) / 6, Math.ceil(Math.max(svg.measure(LEAF).total, svg.measure(CIRC).total) / 4))
+  eq((B[0].length - 2) / 6, (A[0].length - 2) / 6)
+  // the outline is kept: the resampled leaf measures as the leaf
+  near(svg.measure([A[0]]).total, svg.measure(LEAF).total, 0.5, 'same length')
+})
+
+test('even: n points and keepCorners', async stage => {
+  await import('/src/svg-even.js')
+  const [A] = svg.match(STAR, CIRC, { even: 37 })
+  eq((A[0].length - 2) / 6, 37)
+  const [K] = svg.match(STAR, CIRC, { even: { points: 37, keepCorners: true } })
+  const pts = []; for (let i = 0; i < K[0].length; i += 6) pts.push(K[0][i] + ',' + K[0][i + 1])
+  for (const c of ['50,5', '61,39', '97,39', '68,61', '79,95', '50,74', '21,95', '32,61', '3,39', '39,39']) ok(pts.some(p => { const [x, y] = p.split(',').map(Number), [a, b] = c.split(',').map(Number); return Math.hypot(x - a, y - b) < 0.01 }), 'corner ' + c)
+  // curviness 0: straight pieces (the handles sit on the points)
+  const [Z] = svg.match(LEAF, CIRC, { even: { points: 12, curviness: 0 } }), z = Z[0]
+  for (let i = 0; i + 8 <= z.length; i += 6) { near(z[i + 2], z[i], 0.001, 'handle x'); near(z[i + 5], z[i + 7], 0.001, 'handle y') }
+})
+
+test('even: ends with the target\'s exact d', async stage => {
+  await import('/src/svg-even.js')
+  stage.innerHTML = `<svg xmlns="${NS}" width="300" height="200"><path d="${STAR}"/></svg>`
+  const el = stage.querySelector('path'), a = tweenTo(el, { morph: { to: CIRC, even: true }, duration: 1 }); a.pause()
+  a.progress = 0.5; ok(parse(el.getAttribute('d'))[0].length > 100, 'resampled halfway')
+  a.progress = 1; eq(el.getAttribute('d'), CIRC)
+  a.revert()
+})
+
+test('even without the import throws a clear error', () => {
+  const h = svg._even
+  delete svg._even
+  try {
+    let err = ''
+    try { svg.match(STAR, CIRC, { even: true }) } catch (e) { err = e.message }
+    eq(err, "import 'mugitu/svg-even' to use even")
+  } finally { if (h) svg._even = h }
+})
+

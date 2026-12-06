@@ -12,14 +12,10 @@ function length(el) {
   let L
   if (tag === 'circle') L = 2 * PI * n('r')
   else if (tag === 'ellipse') { const a = n('rx'), b = n('ry'), h = ((a - b) / (a + b)) ** 2; L = PI * (a + b) * (1 + 3 * h / (10 + Math.sqrt(4 - 3 * h))) }
-  else if (tag === 'rect') L = n('rx') || n('ry') ? measure(shapeToRaw(el)).total : 2 * (n('width') + n('height'))
-  else if (tag === 'line') L = Math.hypot(n('x2') - n('x1'), n('y2') - n('y1'))
-  else if (tag === 'polyline' || tag === 'polygon') {
-    const p = el.getAttribute('points').trim().split(/[\s,]+/).map(Number)
-    if (tag === 'polygon') p.push(p[0], p[1])
-    L = 0
-    for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])
-  } else L = el.getTotalLength()
+  else if (tag === 'rect' && !n('rx') && !n('ry')) L = 2 * (n('width') + n('height'))
+  // straight pieces measure exactly; a rect with corners is measured with them
+  else if (/^(rect|line|poly)/.test(tag)) L = measure(shapeToRaw(el)).total
+  else L = el.getTotalLength()
   if (getComputedStyle(el).vectorEffect === 'non-scaling-stroke') {
     const m = el.getScreenCTM()
     m && (L *= (Math.hypot(m.a, m.b) + Math.hypot(m.c, m.d)) / 2)
@@ -85,12 +81,17 @@ const isD = v => typeof v === 'string' && /^\s*[Mm]/.test(v)
 const toRaw = v => Array.isArray(v) ? v : isD(v) ? parse(v) : shapeToRaw($(v))
 
 // a subpath's box, center and number of segments; a closed one loses a closing segment too short to see, like the reference
+// the box of every point of a raw path: [x0, y0, width, height]
+function box(raw) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const s of raw) for (let i = 0; i < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]) }
+  return [x0, y0, x1 - x0, y1 - y0]
+}
 function info(s) {
   const k = s.length
   if (s.closed && k > 8 && Math.hypot(s[k - 2] - s[k - 8], s[k - 1] - s[k - 7]) < 0.1) { const c = s.closed; s = s.slice(0, -6); s.closed = c }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (let i = 0; i < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]) }
-  return { s, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size: (x1 - x0) * (y1 - y0), n: (s.length - 2) / 6 }
+  const [x, y, w, h] = box([s])
+  return { s, cx: x + w / 2, cy: y + h / 2, size: w * h, n: (s.length - 2) / 6 }
 }
 // a subpath that is only a point (it grows from there): as many segments as its partner
 const dot = (o, n, closed) => { const d = [o.cx, o.cy]; for (let i = 0; i < n * 6; i++) d.push(i & 1 ? o.cy : o.cx); d.closed = closed; return d }
@@ -123,8 +124,11 @@ function match(a, b, o = {}) {
   for (let i = 0; i < Math.max(A.length, B.length); i++) {
     const p = A[i], q = B[i]
     let x = p ? p.s : dot(q, q.n, q.s.closed), y = q ? q.s : dot(p, p.n, p.s.closed)
-    const n = Math.max((x.length - 2) / 6, (y.length - 2) / 6)
-    x = grow(x, n); y = grow(y, n)
+    let n = Math.max((x.length - 2) / 6, (y.length - 2) / 6)
+    if (o.even) {
+      if (!svg._even) throw new Error("import 'mugitu/svg-even' to use even")
+      ;[x, y] = svg._even(x, y, o.even); n = (x.length - 2) / 6
+    } else { x = grow(x, n); y = grow(y, n) }
     // where b starts: every rotation (closed), and backwards too where nothing is filled; or as asked
     const sp = typeof startPoint === 'object' ? startPoint[i] : i ? 'auto' : startPoint
     let k = 0, back = sp === 'reverse' || sp < 0
@@ -148,10 +152,8 @@ function match(a, b, o = {}) {
 // the start to its place in the end); a handle turns round its anchor (handles: 'angle') or round the pivot like an anchor
 const ang = (a, b) => { let d = (b - a) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d }
 function pivotOf(raw, v) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const s of raw) for (let i = 0; i < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]) }
-  const [px, py = px] = String(v).trim().split(/\s+/).map(parseFloat)
-  return [x0 + (x1 - x0) * px / 100, y0 + (y1 - y0) * py / 100]
+  const [x, y, w, h] = box(raw), [px, py = px] = String(v).trim().split(/\s+/).map(parseFloat)
+  return [x + w * px / 100, y + h * py / 100]
 }
 function rotational(A, B, o) {
   const pv = o.pivot || '50% 50%', [ax, ay] = pivotOf(A, pv.from || pv), [bx, by] = pivotOf(B, pv.to || pv), hand = o.handles !== 'linear'
