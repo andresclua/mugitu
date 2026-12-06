@@ -6,6 +6,8 @@
 import { engine, track } from './engine.js'
 import { setter, read, kill, killers } from './control.js'
 import { toArray } from './targets.js'
+import { REG, tweenTo } from './tween.js'
+import { spring } from './easing.js'
 
 const DT = 1 / 120, CELL = 64, ITER = 8, BETA = 0.2, SLOP = 0.5, DEG = 180 / Math.PI
 const worlds = new Set(), byStage = new WeakMap()
@@ -13,6 +15,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const val = (v, i, n, t) => typeof v === 'function' ? v(i, t, n) : v
 const setPath = (o, p, v) => { const k = p.split('.'), last = k.pop(); k.reduce((a, c) => a[c], o)[last] = v }
 const getPath = (o, p) => p.split('.').reduce((a, c) => a && a[c], o)
+// a running tween moves this element's x, y or rotate (ponytail: root tweens only; a tween inside a playing sequence is not seen)
+const moved = el => (REG.get(el) || []).some(tw => tw._root && !tw._paused && tw._props && ('x' in tw._props || 'y' in tw._props || 'rotate' in tw._props))
 let uid = 0
 
 // ---- collision geometry: { nx, ny, pts: [{ x, y, pen, id }] }, the normal from A to B ----
@@ -97,18 +101,19 @@ export function physics(o = {}) {
     bodies.push(b); return b
   }
   const fixThin = () => { thin = 14; for (const b of bodies) if (!b.sensor && !walls.includes(b)) thin = Math.min(thin, b.w, b.h) }
-  W._make = make
-
+  
   // ---- an element or an object to a body ----
   const fromEl = (el, x = {}) => {
     const had = bodies.find(b => b.el === el)
     if (had) { had.sleep = false; return had }
-    if (!x.static && !x.sensor) { W._adding = el; kill(el); W._adding = null } // its tweens stop; the transform stays
+    if (!x.static && !x.sensor && !x.drop) stop(el) // its tweens stop; the transform stays
+    if (o.pointer?.grab && !x.static && !x.sensor) el.style.touchAction = 'none'
     const m = measure(el), shape = x.shape || el.dataset.shape || o.shape, inset = o.inset || 0, d = el.dataset
     const round = shape ? shape === 'circle' : Math.abs(m.w - m.h) < 2 && parseFloat(getComputedStyle(el).borderTopLeftRadius) >= m.w / 2 - 1 // a pill hits like a box
     return make({ el, ...m, angle: (+read(el, 'rotate') || 0) / DEG, w: m.w - 2 * inset, h: m.h - 2 * inset, r: round ? m.w / 2 - inset : 0,
       e: d.bounce ? +d.bounce : undefined, f: d.friction ? +d.friction : undefined, rotate: d.rotate === 'false' ? false : undefined, ...x })
   }
+  const stop = el => { W._adding = el; kill(el); W._adding = null }
   const fromObj = (obj, x = {}) => {
     const r = typeof obj.radius === 'number' ? obj.radius / scale : 0
     return make({ obj, x: +getPath(obj, map.x) / scale, y: +getPath(obj, map.y) / scale, angle: (map.rotate && +getPath(obj, map.rotate)) || 0, r,
@@ -129,12 +134,72 @@ export function physics(o = {}) {
   W.wake = () => { for (const b of bodies) { b.sleep = false; b.still = 0 } }
   W.refresh = () => {
     // statics take their new box; a dynamic body keeps its place on screen, with its layout origin measured again
-    for (const b of bodies) if (b.el) { const m = measure(b.el); if (b.static || b.sensor) Object.assign(b, m); else Object.assign(b, { x: m.x, y: m.y, ox: m.ox, oy: m.oy }) }
+    for (const b of bodies) if (b.el) { const m = measure(b.el); if (b.static || b.sensor) Object.assign(b, m); else { b.ox = m.ox; b.oy = m.oy } }
     buildWalls(); fixThin(); W.wake()
+    const s = sr()
+    for (const b of bodies) if (!b.static && !b.sensor) { b.x = clamp(b.x, b.w / 2, s.width - b.w / 2); b.y = clamp(b.y, b.h / 2, s.height - b.h / 2) } // still on screen
   }
   W.play = () => { running = true }
   W.pause = () => { running = false }
   W.kill = () => { off(); ac.abort(); worlds.delete(W); stage && byStage.delete(stage) }
+
+  // ---- the verbs ----
+  // drop and home are zero-length steps: alone they run on the next frame; in a sequence drop runs going forward and
+  // home going backward (and home the other way round)
+  const step0 = (fwd, back) => tweenTo({}, { duration: 0, onComplete: fwd, onReverseComplete: back })
+  // drop: into the world; a tween moving it is read for one more frame, then stopped, so the body keeps its velocity
+  const dropNow = t => W.add(t, { drop: true })
+  // home: out of the world, and a tween takes it back to its layout place (the shortest way round for rotate)
+  const homeNow = (t, x = {}) => toArray(t, root).forEach((el, i) => {
+    W.remove(el)
+    const r = setter(el, 'rotate'), a = +read(el, 'rotate') || 0
+    r(a - Math.round(a / 360) * 360)
+    tweenTo(el, { x: 0, y: 0, rotate: 0, easing: x.easing || spring({ stiffness: 170, damping: 15 }), delay: i * (x.lag ?? 0.015) })
+  })
+  W.drop = t => step0(() => dropNow(t), () => homeNow(t))
+  W.home = (t, x) => step0(() => homeNow(t, x), () => dropNow(t))
+  W.push = (t, x = {}) => find(t).forEach(b => { b.vx += x.x || 0; b.vy += x.y || 0; b.av += (x.spin || 0) / DEG; b.sleep = false; b.still = 0 })
+  // link: a spring, or rigid (a rod of fixed length); an end is a body's target or a point [x, y] of the stage
+  W.link = (a, b, x = {}) => {
+    const g = v => Array.isArray(v) ? { x: v[0], y: v[1], vx: 0, vy: 0, im: 0 } : find(v)[0] || v
+    const L = { a: g(a), b: g(b), length: 100, stiffness: 60, damping: 4, ...x }
+    L.a.awake = L.b.awake = true; links.push(L); return L
+  }
+  W.unlink = L => { const i = links.indexOf(L); if (i >= 0) links.splice(i, 1); L.a.awake = L.b.awake = false }
+  W.sensor = (t, x = {}) => toArray(t, root).forEach(el => sensors.push({ b: fromEl(el, { sensor: true }), n: 0, change: x.on?.change }))
+
+  // ---- the pointer: grab hangs a body from the pressed point (a spring to the pointer, so it turns); push shoves ----
+  const local = e => { const s = sr(); return [e.clientX - s.left, e.clientY - s.top] }
+  const hit = (b, px, py) => {
+    if (b.r) return Math.hypot(b.x - px, b.y - py) < b.r
+    const c = Math.cos(b.angle), s = Math.sin(b.angle), dx = px - b.x, dy = py - b.y
+    return Math.abs(dx * c + dy * s) < b.w / 2 && Math.abs(-dx * s + dy * c) < b.h / 2
+  }
+  const P = o.pointer
+  if (P && (P.grab || P.push)) {
+    let held = null, pid
+    root.addEventListener('pointerdown', e => {
+      if (!P.grab || e.button) return
+      const [px, py] = local(e)
+      held = bodies.find(b => !b.static && !b.sensor && (b.el ? b.el.contains(e.target) : hit(b, px, py)))
+      if (!held) return
+      e.preventDefault(); W.wake(); pid = e.pointerId
+      const c = Math.cos(held.angle), s = Math.sin(held.angle), dx = px - held.x, dy = py - held.y
+      held.held = { lx: held.spin ? dx * c + dy * s : dx, ly: held.spin ? -dx * s + dy * c : dy, tx: px, ty: py }
+    }, { signal })
+    document.addEventListener('pointermove', e => {
+      const [px, py] = local(e)
+      if (held) { if (e.pointerId === pid) { held.held.tx = px; held.held.ty = py } return }
+      const R = P.push
+      if (R) for (const b of bodies) {
+        if (b.static || b.sensor) continue
+        const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy)
+        if (d < R && d > 0) { b.vx += dx / d * 260; b.vy += dy / d * 260; b.sleep = false; b.still = 0 }
+      }
+    }, { signal })
+    const up = e => { if (held && e.pointerId === pid) { held.held = null; held = null } }
+    document.addEventListener('pointerup', up, { signal }); document.addEventListener('pointercancel', up, { signal })
+  }
 
   // ---- candidate pairs: a grid for moving bodies against each other, a short list for the fixed ones ----
   const ext = b => {
@@ -215,12 +280,31 @@ export function physics(o = {}) {
     for (const b of dyn) {
       if (b.sleep || b.kin) continue
       b.vx = (b.vx + g.x * dt) * k; b.vy = (b.vy + g.y * dt) * k; b.av *= k
-      W._held && W._held(b, dt)
+      const h = b.held
+      if (h) { // a critical spring to the pointer, at the grabbed point
+        const c = Math.cos(b.angle), s = Math.sin(b.angle), rx = h.lx * c - h.ly * s, ry = h.lx * s + h.ly * c
+        const ex = h.tx - b.x - rx, ey = h.ty - b.y - ry, dvx = ex / dt * 0.25 - (b.vx - b.av * ry), dvy = ey / dt * 0.25 - (b.vy + b.av * rx)
+        const K11 = b.im + b.iI * ry * ry, K12 = -b.iI * rx * ry, K22 = b.im + b.iI * rx * rx, det = K11 * K22 - K12 * K12 || 1
+        const px = (K22 * dvx - K12 * dvy) / det, py = (K11 * dvy - K12 * dvx) / det
+        b.vx += px * b.im; b.vy += py * b.im; b.av = (b.av + b.iI * (rx * py - ry * px)) * 0.92
+      }
     }
-    W._springs && W._springs(dt)
+    for (const L of links) {
+      if (L.rigid) continue
+      const { a, b } = L, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d
+      const f = (L.stiffness * (d - L.length) + L.damping * ((b.vx - a.vx) * nx + (b.vy - a.vy) * ny)) * dt, wa = a.im ? 1 : 0, wb = b.im ? 1 : 0, sh = (wa + wb) || 1
+      a.vx += nx * f * wa / sh * 2; a.vy += ny * f * wa / sh * 2; b.vx -= nx * f * wb / sh * 2; b.vy -= ny * f * wb / sh * 2
+    }
     // 3. sequential accumulated impulses: friction, then normal (a box's two supports at once)
     for (let it = 0; it < ITER; it++) {
-      W._ropes && W._ropes()
+      for (const L of links) { // rigid: the length is put back, and the velocity along it shared
+        if (!L.rigid) continue
+        const { a, b } = L, wa = a.im ? 1 : 0, wb = b.im ? 1 : 0, sh = wa + wb
+        if (!sh) continue
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, cc = (d - L.length) / sh, rv = ((b.vx - a.vx) * nx + (b.vy - a.vy) * ny) / sh
+        a.x += nx * cc * wa; a.y += ny * cc * wa; b.x -= nx * cc * wb; b.y -= ny * cc * wb
+        a.vx += nx * rv * wa; a.vy += ny * rv * wa; b.vx -= nx * rv * wb; b.vy -= ny * rv * wb
+      }
       for (const f of M) {
         for (const c of f.pts) { const lim = f.mu * c.Pn, P0 = c.Pt; c.Pt = clamp(P0 - c.mt * vtAt(f, c), -lim, lim); const d = c.Pt - P0; imp(f, c, f.tx * d, f.ty * d) }
         if (f.block) { // a 2×2 block solver: tries the four complementarity cases
@@ -286,6 +370,15 @@ export function physics(o = {}) {
     if (gk !== lastG) { lastG = gk; W.wake() } // an animated gravity wakes everyone
     const dyn = [], fixed = []
     for (const b of bodies) (b.static || b.sensor ? fixed : dyn).push(b)
+    // kinematic: while a tween or a drag moves an element, its body follows it, with the velocity of its moves
+    for (const b of dyn) {
+      if (!b.el) continue
+      if (!b.hand && !moved(b.el)) { b.kin = b.drop = false; continue }
+      const x = b.ox + (+read(b.el, 'x') || 0), y = b.oy + (+read(b.el, 'y') || 0), a = (+read(b.el, 'rotate') || 0) / DEG
+      if (b.kin && dt) { b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt; b.av = (a - b.angle) / dt }
+      Object.assign(b, { x, y, angle: a, sleep: false, still: 0 })
+      if (b.drop && b.kin) { b.drop = b.kin = false; stop(b.el) } else b.kin = true // dropped: one frame read, then free
+    }
     acc = Math.min(acc + dt * W.timeScale, 1 / 20)
     while (acc >= DT) {
       let v = 0
@@ -306,11 +399,9 @@ export function physics(o = {}) {
   if (stage) { addEventListener('resize', W.refresh, { signal }); byStage.set(stage, W) }
   worlds.add(W)
   track({ revert: W.kill })
-  for (const f of physics._ext) f(W, o, { fromEl, measure, sr, root, bodies })
   return W
 }
 physics.get = el => byStage.get(toArray(el)[0])
-physics._ext = [] // the verbs (drop, home, link…) plug in here
 
 // kill(el) takes the body out of its world; its transform stays where it was
 killers.push(el => { for (const W of worlds) if (W._adding !== el) W.bodies.splice(0, W.bodies.length, ...W.bodies.filter(b => b.el !== el)) })

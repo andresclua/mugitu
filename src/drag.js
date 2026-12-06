@@ -132,6 +132,9 @@ class Drag {
     this.pressed = true; this._eat = false; this.locked = null
     this._vx = sampler(); this._vy = sampler(); this._vr = sampler()
     this._measure()
+    // world: its body follows the drag (kinematic), and is thrown on release
+    const wb = this._wb = o.world && o.world.bodies.find(b => b.el === el)
+    if (wb) wb.hand = true
     this._s = { px: e.clientX, py: e.clientY, x: this.x, y: this.y, r: this.rotate }
     if (this.axis === 'rotate') {
       const b = el.getBoundingClientRect()
@@ -265,11 +268,13 @@ class Drag {
     DOC.removeEventListener('pointerup', this._u)
     DOC.removeEventListener('pointercancel', this._u)
     this._job && this._job(); this._job = null
+    if (this._wb) this._wb.hand = false
   }
   // cancel (the browser took the pointer, e.g. to scroll): no click and no fling
   _release(e, cancel) {
     this._end()
-    const b = this._b, o = this.o, was = this.dragging, fl = was && !cancel && o.fling
+    const b = this._b, o = this.o, was = this.dragging, wb = this._wb, fl = was && !cancel && o.fling && !wb
+    if (wb) { const t = this._tt ?? engine.time; wb.vx = this._vx.v(t, this.x); wb.vy = this._vy.v(t, this.y); this._wb = null }
     // the last move written now (the frame job is gone); then the fling from there, to a landing known now (snap and bounds
     // included), or else back inside the bounds
     if (fl) { this._frame(); this._fling(fl === true ? {} : fl) }

@@ -105,3 +105,112 @@ test('world: tweenTo(world, { gravity.y: -2200 }) wakes the bodies', async stage
   tweenTo(W, { 'gravity.y': -2200, duration: 0.1 }); run(0.5)
   ok(+read(a, 'y') < -100, `rose: ${read(a, 'y')}`); W.kill()
 })
+
+const pe = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }))
+const one = (css = 'left:50px;top:60px;width:30px;height:30px') => `<div style="${STAGE}"><div class="a" style="position:absolute;${css}"></div></div>`
+
+test('world: drop inherits the velocity of the tween that was moving it', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, gravity: { y: 0 }, air: 0 })
+  tweenTo(a, { x: 400, duration: 1, easing: 'linear' }); run(0.5)
+  W.drop(a); run(0.1)
+  const b = body(W, a)
+  ok(b && Math.abs(b.vx - 400) < 40, `vx ${b && b.vx}`)
+  const x = +read(a, 'x'); run(0.2)
+  ok(+read(a, 'x') > x + 60, 'keeps flying; the tween no longer writes'); W.kill()
+})
+
+test('world: home brings bodies back to their layout place with a tween, and kill(el) stops it', async stage => {
+  stage.innerHTML = `<div style="${STAGE}"><div class="a" style="position:absolute;left:50px;top:60px;width:30px;height:30px"></div><div class="b" style="position:absolute;left:150px;top:60px;width:30px;height:30px"></div></div>`
+  const st = stage.firstChild, [a, c] = st.children, W = physics({ stage: st, bodies: [a, c] })
+  run(1); W.home(a); W.home(c); run(0.1)
+  ok(!body(W, a) && !body(W, c), 'out of the world')
+  kill(c); const y = read(c, 'y')
+  run(2)
+  ok(Math.abs(+read(a, 'x')) < 0.5 && Math.abs(+read(a, 'y')) < 0.5 && Math.abs(+read(a, 'rotate')) < 0.5, `home: ${read(a, 'x')},${read(a, 'y')},${read(a, 'rotate')}`)
+  eq(read(c, 'y'), y, 'killed: stays'); W.kill()
+})
+
+test('world: push, and link as a spring and as a rope', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild
+  let W = physics({ stage: st, bodies: a, gravity: { y: 0 }, air: 0 })
+  W.push(a, { x: 500 }); ok(Math.abs(body(W, a).vx - 500) < 1e-9, 'push adds velocity')
+  W.kill(); set(a, { x: 0, y: 0 })
+  W = physics({ stage: st, bodies: a, gravity: { y: 0 } })
+  W.link([200, 300], a, { length: 100, stiffness: 60, damping: 4 }); run(5)
+  const b = body(W, a), d = Math.hypot(b.x - 200, b.y - 300)
+  ok(Math.abs(d - 100) < 3, `spring rests at its length: ${d}`); W.kill(); set(a, { x: 0, y: 0 })
+  W = physics({ stage: st, bodies: a })
+  const L = W.link([65, 75], a, { length: 120, rigid: true })
+  for (let i = 0; i < 120; i++) { engine.tick(1 / 60); const q = body(W, a); ok(Math.hypot(q.x - 65, q.y - 75) <= 121.5, 'rope never stretches') }
+  W.unlink(L); run(1); ok(Math.hypot(body(W, a).x - 65, body(W, a).y - 75) > 200, 'unlinked: falls'); W.kill()
+})
+
+test('world: sensor counts bodies inside', async stage => {
+  stage.innerHTML = `<div style="${STAGE}"><div class="cup" style="position:absolute;left:0;top:500px;width:400px;height:100px"></div><div class="a" style="position:absolute;left:50px;top:60px;width:30px;height:30px"></div><div class="b" style="position:absolute;left:250px;top:60px;width:30px;height:30px"></div></div>`
+  const st = stage.firstChild, [cup, a, c] = st.children, seen = []
+  const W = physics({ stage: st, bodies: [a, c] })
+  W.sensor(cup, { on: { change: n => seen.push(n) } }); run(2)
+  eq(seen[seen.length - 1], 2, `counts: ${seen}`); W.kill()
+})
+
+test('world: pointer grab hangs the body from the pressed point', async stage => {
+  stage.innerHTML = one('left:150px;top:500px;width:80px;height:20px')
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a, pointer: { grab: true } })
+  run(1)
+  const r = a.getBoundingClientRect(), x = r.right - 5, y = r.top + 10
+  pe(a, 'pointerdown', x, y)
+  for (let i = 1; i <= 30; i++) { pe(a, 'pointermove', x, y - i * 8); engine.tick(1 / 60) }
+  run(0.5)
+  ok(Math.abs(body(W, a).angle) > 0.5, `hangs and turns: ${body(W, a).angle}`)
+  ok(body(W, a).y < 480, `lifted: ${body(W, a).y}`)
+  pe(a, 'pointerup', x, y - 240); W.kill()
+})
+
+test('world: a tween to x makes a body kinematic, then dynamic with its velocity', async stage => {
+  stage.innerHTML = one()
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a, gravity: { y: 0 }, air: 0 })
+  tweenTo(a, { x: 100, duration: 0.5, easing: 'linear' }); run(0.25)
+  const b = body(W, a)
+  ok(b.kin, 'kinematic while the tween runs'); ok(Math.abs(b.x - b.ox - +read(a, 'x')) < 1e-6, 'the body follows the element')
+  run(0.3)
+  ok(!b.kin, 'dynamic after it'); ok(Math.abs(b.vx - 200) < 30, `keeps the tween's velocity: ${b.vx}`); W.kill()
+})
+
+test('world: drop/home as a sequence step: forward drops, backward homes', async stage => {
+  stage.innerHTML = one()
+  const { sequence } = await import('/src/index.js')
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st })
+  const s = sequence().add(tweenTo(a, { x: 50, duration: 0.2 })).add(W.drop(a))
+  run(0.5); ok(body(W, a), 'dropped going forward')
+  s.reverse(); run(0.5); ok(!body(W, a), 'homed going backward')
+  s.kill(); W.kill()
+})
+
+test('world: refresh after a resize keeps dynamic bodies in place and inside, and moves walls and statics', async stage => {
+  stage.innerHTML = `<div style="${STAGE}"><div class="shelf" style="position:absolute;left:0;top:300px;width:200px;height:10px"></div><div class="a" style="position:absolute;left:50%;top:550px;width:30px;height:30px"></div><div class="b" style="position:absolute;left:360px;top:550px;width:30px;height:30px"></div></div>`
+  const st = stage.firstChild, [shelf, a, c] = st.children, W = physics({ stage: st, bodies: [a, c], statics: shelf })
+  run(1)
+  const at = () => a.getBoundingClientRect().left - st.getBoundingClientRect().left, before = at()
+  st.style.width = '300px'; shelf.style.top = '200px'
+  W.refresh(); run(0.05)
+  ok(Math.abs(at() - before) < 1, `no jump when its layout place moves: ${at()} vs ${before}`)
+  eq(body(W, shelf).y, 205, 'the shelf moved')
+  ok(body(W, c).x <= 285 + 1e-6, `pulled inside the new walls: ${body(W, c).x}`)
+  W.push(a, { x: 3000 }); run(1)
+  ok(body(W, a).x <= 285 + 1e-6, `stays inside: ${body(W, a).x}`); W.kill()
+})
+
+test('world: drag(el, { world }) throws the body with the release velocity', async stage => {
+  stage.innerHTML = one('left:150px;top:300px;width:40px;height:40px')
+  const { drag } = await import('/src/drag.js')
+  const st = stage.firstChild, a = st.firstChild, W = physics({ stage: st, bodies: a, gravity: { y: 0 }, air: 0 })
+  const d = drag(a, { world: W }), r = a.getBoundingClientRect(), x = r.left + 20, y = r.top + 20
+  pe(a, 'pointerdown', x, y)
+  for (let i = 1; i <= 6; i++) { pe(document, 'pointermove', x + i * 10, y); engine.tick(1 / 60) }
+  ok(body(W, a).kin, 'kinematic while dragged')
+  pe(document, 'pointerup', x + 60, y); engine.tick(1 / 60)
+  ok(!body(W, a).kin && body(W, a).vx > 300, `thrown: ${body(W, a).vx}`)
+  d.kill(); W.kill()
+})
