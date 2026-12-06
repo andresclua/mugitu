@@ -14,8 +14,8 @@ const server = createServer(async (req, res) => {
   res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }).end(body)
 }).listen(0)
 const port = server.address().port
-const only = process.argv[2]
-const files = (await readdir(new URL('.', import.meta.url))).filter(f => f.endsWith('.test.js') && (!only || f.includes(only)))
+const only = process.argv.slice(2)
+const files = (await readdir(new URL('.', import.meta.url))).filter(f => f.endsWith('.test.js') && (!only.length || only.some(o => f.includes(o))))
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -27,7 +27,7 @@ try {
   await page.setViewport({ width: 800, height: 600 })
   page.on('pageerror', e => { console.log('page error:', e.message); failed++ })
   await page.goto(`http://localhost:${port}/test/dom/index.html?files=${files.join(',')}`)
-  const results = await page.waitForFunction(() => window.__results, { timeout: 120000 }).then(h => h.jsonValue())
+  const results = await page.waitForFunction(() => window.__results, { timeout: 600000 }).then(h => h.jsonValue())
     .catch(async e => { console.log('stopped in: ' + await page.evaluate(() => window.__current).catch(() => '?')); throw e })
   for (const r of results) {
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.file} › ${r.name}${r.ok ? '' : `\n     ${r.error}`}`)

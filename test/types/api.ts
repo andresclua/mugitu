@@ -90,3 +90,19 @@ tweenTo('.h', { write: 'Hola' }); tweenTo('.h', { write: { value: 'Hola <b>mundo
 tweenTo('.h', { scramble: true }); tweenTo('.h', { scramble: { value: 'MUGITU', chars: 'upper', hold: 0.5, flicker: 1, growLength: true } })
 tweenTo('.h', { scramble: { value: 'A', classes: { done: 'a', pending: 'b' }, aria: 'none' } }); tweenTo('.h', { scramble: (i: number) => 'A' + i })
 tweenTo('.h', { write: { value: 'A', aria: 'none' } })
+
+import { fling, track, velocity } from 'mugitu/fling'
+import type { Tween } from 'mugitu'
+const fl: Tween = fling('.c', { x: { velocity: 'auto', min: 0, max: 900, land: (v: number) => Math.round(v / 300) * 300 }, decay: 200, duration: { min: 0.3, max: 3 }, onComplete: () => {} })
+fling('.c', { y: { velocity: -500, land: [0, 300, 600] }, duration: 1 })
+const tk = track('.c', 'x,y'); const vx: number = velocity('.c', 'x'); tk.kill()
+
+import { drag, overlaps } from 'mugitu/drag'
+const dg = drag('.knob', { axis: 'x', handle: '.grip', cursor: { idle: 'grab', active: 'grabbing' }, raise: true, threshold: 2, nativeScroll: true, on: { drag() { return this.x > 100 ? false : undefined }, click(e) { e?.preventDefault() } } })
+const one = drag.get('.knob'); one && one.disable().enable().kill()
+const d3 = drag('.k', { within: '.track', stretch: 0.5, weight: 0.2, snap: { x: 50, y: [0, 100], live: true }, lock: true, passthrough: true, contextMenu: true, grabClickables: false, isClickable: el => el.tagName === 'A', on: { lock(axis) { axis === 'x' } } }) as import('mugitu/drag').Drag
+d3.refresh().setWithin({ x: { min: 0, max: 100 } }).grab(new PointerEvent('pointerdown'), { center: true }).drop()
+const dir: string = d3.direction('velocity'); const sd: number = d3.sinceDrag(); const ov: boolean = overlaps('.a', '.b', '50%')
+drag('.k', { snap: v => v, within: { rotate: { min: 0, max: 90 } }, axis: 'rotate' })
+const d4 = drag('.k', { fling: { decay: 800, duration: { min: 0.3, max: 3 } }, edgeScroll: { speed: 2, margin: 60 }, on: { fling() { this.landing.x }, rest() {} } }) as import('mugitu/drag').Drag
+const lx: number | undefined = d4.landing.x; const fl2: boolean = d4.flinging; drag('.k', { fling: true, edgeScroll: 1 })

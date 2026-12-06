@@ -3,7 +3,7 @@ const options = new Map(), props = new Map()
 const KNOWN = {
   scroll: 'mugitu/scroll', pin: 'mugitu/pin', snap: 'mugitu/snap',
   trace: 'mugitu/svg', morph: 'mugitu/svg', along: 'mugitu/path',
-  write: 'mugitu/text', scramble: 'mugitu/text', launch: 'mugitu/physics'
+  write: 'mugitu/text', scramble: 'mugitu/text', flingTo: 'mugitu/fling', launch: 'mugitu/physics'
 }
 
 export const registerOption = (key, fn) => { options.set(key, fn) }

@@ -18,7 +18,9 @@
     "./dist/path.*",
     "./src/path.js",
     "./dist/text.*",
-    "./src/text.js"
+    "./src/text.js",
+    "./dist/fling.*",
+    "./src/fling.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -64,6 +66,16 @@
       "types": "./types/path.d.ts",
       "import": "./dist/path.mjs",
       "require": "./dist/path.cjs"
+    },
+    "./drag": {
+      "types": "./types/drag.d.ts",
+      "import": "./dist/drag.mjs",
+      "require": "./dist/drag.cjs"
+    },
+    "./fling": {
+      "types": "./types/fling.d.ts",
+      "import": "./dist/fling.mjs",
+      "require": "./dist/fling.cjs"
     },
     "./text": {
       "types": "./types/text.d.ts",

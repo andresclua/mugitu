@@ -12,8 +12,10 @@ export const loadRef = () => ready ||= (async () => {
   await load('/node_modules/gsap/dist/MotionPathPlugin.min.js')
   await load('/node_modules/gsap/dist/TextPlugin.min.js')
   await load('/node_modules/gsap/dist/ScrambleTextPlugin.min.js')
-  gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText, Flip, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin, TextPlugin, ScrambleTextPlugin)
-  return { gsap, ScrollTrigger, SplitText, Flip, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin, TextPlugin, ScrambleTextPlugin }
+  await load('/node_modules/gsap/dist/Draggable.min.js')
+  await load('/node_modules/gsap/dist/InertiaPlugin.min.js')
+  gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText, Flip, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin, TextPlugin, ScrambleTextPlugin, Draggable, InertiaPlugin)
+  return { gsap, ScrollTrigger, SplitText, Flip, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin, TextPlugin, ScrambleTextPlugin, Draggable, InertiaPlugin }
 })()
 // one frame of the browser, so scroll events and observers fire
 export const frame = () => new Promise(r => requestAnimationFrame(() => r()))
