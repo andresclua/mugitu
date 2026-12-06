@@ -25,6 +25,11 @@ export interface DragVars {
   weight?: number
   /** while dragging (live, or always without fling) or on the landing: a step, values, a function, per axis, or points within a radius */
   snap?: SnapRule | { x?: SnapRule; y?: SnapRule; rotate?: SnapRule; values?: number[]; points?: { x: number; y: number }[]; radius?: number; live?: boolean }
+  /** inertia on release: true, or its decay (default 1000: |v| / decay seconds) and duration bounds (default 0.5 … 2 s);
+   * it lands where snap and within say, known before it renders (landing) */
+  fling?: boolean | { decay?: number; duration?: number | { min?: number; max?: number } }
+  /** near the edge of a scrolling ancestor (or the window) it scrolls: speed (1) and margin in px (40) */
+  edgeScroll?: number | { speed?: number; margin?: number }
   /** the first direction of the drag is the only one */
   lock?: boolean
   /** the press keeps its default (text selection, focus) */
@@ -36,7 +41,7 @@ export interface DragVars {
   /** what counts as clickable for grabClickables: false */
   isClickable?: (el: Element) => boolean
   /** returning false from drag or move undoes that move */
-  on?: { press?: Handler; start?: Handler; drag?: Handler; move?: Handler; release?: Handler; end?: Handler; click?: Handler; lock?: (this: Drag, axis: 'x' | 'y') => void }
+  on?: { press?: Handler; start?: Handler; drag?: Handler; move?: Handler; release?: Handler; end?: Handler; click?: Handler; fling?: Handler; rest?: Handler; lock?: (this: Drag, axis: 'x' | 'y') => void }
 }
 
 export interface Drag {
@@ -48,6 +53,9 @@ export interface Drag {
   dx: number
   dy: number
   pointer: { x: number; y: number }
+  /** where the fling lands, known from the release */
+  landing: { x?: number; y?: number; rotate?: number }
+  flinging: boolean
   dragging: boolean
   pressed: boolean
   enabled: boolean

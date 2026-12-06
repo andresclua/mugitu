@@ -4,7 +4,7 @@ import { globalMatrix } from './matrix.js'
 import { setter, read, killers } from './control.js'
 import { engine } from './engine.js'
 import { toArray } from './targets.js'
-import { sampler } from './fling.js'
+import { sampler, fling, K } from './fling.js'
 
 const all = new WeakMap()
 let z = 1000
@@ -59,7 +59,8 @@ class Drag {
     this.enabled = false
     return this
   }
-  kill() { this.disable(); all.delete(this.el) }
+  kill() { this.disable(); this._stop(); all.delete(this.el) }
+  _stop() { this._fl && this._fl.kill(); this.flinging = false }
   // the position read again from the element, and the bounds measured again
   refresh() {
     const el = this.el
@@ -115,6 +116,7 @@ class Drag {
     // links, buttons and fields inside are pressed as usual with grabClickables: false
     if (!forced && o.grabClickables === false && (o.isClickable ? o.isClickable(t) : t.closest && t.closest('a,button,input,select,textarea,label,[contenteditable]'))) return
     forced || o.passthrough || e.preventDefault()
+    this._stop()
     this.pressed = true; this._eat = false; this.locked = null
     this._vx = sampler(); this._vy = sampler(); this._vr = sampler()
     this._measure()
@@ -131,11 +133,19 @@ class Drag {
     DOC.addEventListener('pointercancel', this._u)
     this._cursor('active')
     if (this.o.raise !== false) el.style.zIndex = z++
-    this._job = engine.add(() => this._frame(), 'read')
+    // edgeScroll: the scrolling ancestors, nearest first, and the window last
+    if (o.edgeScroll) { this._sc = []; for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflow) && p !== DOC.body && p !== DOC.documentElement) this._sc.push(p); this._sc.push(window) }
+    // the velocity samples, one a frame (like the reference's tracker)
+    this._job = engine.add(dt => {
+      o.edgeScroll && this._edge(dt)
+      const t = this._tt = now(); this._vx.add(this.x, t); this._vy.add(this.y, t); this._vr.add(this.rotate, t)
+      this._frame()
+    }, 'read')
     this.on.press?.call(this, e)
   }
   _move(e) {
-    const s = this._s, mx = e.clientX - s.px, my = e.clientY - s.py
+    this._e = e
+    const s = this._s, mx = e.clientX - s.px + (s.sx || 0), my = e.clientY - s.py + (s.sy || 0)
     if (!this.dragging && Math.abs(mx) < (this.o.threshold ?? 2) && Math.abs(my) < (this.o.threshold ?? 2)) return
     const prev = [this.x, this.y, this.rotate, this.pointer]
     this.pointer = { x: e.clientX, y: e.clientY }
@@ -167,7 +177,7 @@ class Drag {
       if (this.axis !== 'y' && this.locked !== 'y') this.x = x
       if (this.axis !== 'x' && this.locked !== 'x') this.y = y
     }
-    const t = now(); this._vx.add(this.x, t); this._vy.add(this.y, t); this._vr.add(this.rotate, t)
+
     this.dx = this.x - prev[0]; this.dy = this.y - prev[1]
     if (this.on.move?.call(this, e) === false) { [this.x, this.y, this.rotate, this.pointer] = prev; return }
     if (!this.dragging) { this.dragging = true; this.on.start?.call(this, e) }
@@ -180,6 +190,52 @@ class Drag {
     if (this.dragging && this.on.drag?.call(this) === false && last) { k.forEach((x, i) => { this[x] = last[i]; w[x](last[i]) }); return }
     this._last = v
   }
+  // near a scroller's edge (margin px) it scrolls by floor(speed · 15 · (margin − distance) / margin) a frame; the element
+  // moves by as much, so it stays under the pointer
+  _edge(dt) {
+    const es = this.o.edgeScroll, sp = es.speed ?? (+es || 1), mg = es.margin ?? 40, e = this._e
+    if (!e || !this.dragging) return
+    for (const c of this._sc) {
+      const w = c === window, r = w ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : c.getBoundingClientRect()
+      const f = d => d < mg ? Math.floor(sp * 15 * (mg - Math.max(d, 0)) / mg * dt * 60) : 0
+      const ax = this.axis !== 'y' ? f(r.right - e.clientX) - f(e.clientX - r.left) : 0, ay = this.axis !== 'x' ? f(r.bottom - e.clientY) - f(e.clientY - r.top) : 0
+      if (!ax && !ay) continue
+      const x0 = w ? scrollX : c.scrollLeft, y0 = w ? scrollY : c.scrollTop
+      w ? scrollBy(ax, ay) : (c.scrollLeft += ax, c.scrollTop += ay)
+      const gx = (w ? scrollX : c.scrollLeft) - x0, gy = (w ? scrollY : c.scrollTop) - y0
+      if (!gx && !gy) continue
+      // what it scrolled counts as a move of the pointer
+      this._s.sx = (this._s.sx || 0) + gx; this._s.sy = (this._s.sy || 0) + gy
+      this._move(e)
+      return
+    }
+  }
+  _fling({ decay = 1000, duration = { min: 0.5, max: 2 } }) {
+    const t = this._tt || now(), keys = Object.keys(this.w), b = this._b, sn = this.o.snap, el = this.el
+    // the value now against the samples, over the time to the last frame
+    const v = this._rv = { x: this._vx.v(t, this.x), y: this._vy.v(t, this.y), rotate: this._vr.v(t, this.rotate) }
+    // the natural ends, for snap points (both axes at once)
+    const lo = typeof duration === 'number' ? duration : duration.min ?? 0.2, hi = typeof duration === 'number' ? duration : duration.max ?? 10
+    const Dn = Math.min(hi, Math.max(lo, Math.max(...keys.map(k => Math.abs(v[k]))) / decay))
+    let pt
+    if (sn && sn.points && !sn.live) {
+      const nx = this.x + K * v.x * Dn, ny = this.y + K * v.y * Dn
+      let dist = sn.radius ?? Infinity
+      for (const p of sn.points) { const q = Math.hypot(p.x - nx, p.y - ny); if (q <= dist) { dist = q; pt = p } }
+    }
+    const vars = {}
+    for (const k of keys) {
+      const rule = sn == null || sn.live ? null : pt ? pt[k] : sn[k] ?? sn.values ?? (typeof sn === 'object' && !Array.isArray(sn) ? null : sn)
+      vars[k] = { velocity: v[k], min: b[k][0], max: b[k][1], ...(rule != null && { land: typeof rule === 'number' && pt ? rule : n => snap1(rule, n) }) }
+    }
+    this.flinging = true
+    const f = this._fl = fling(el, { ...vars, decay, duration, over: 0.2 + (this.o.stretch || 0),
+      onUpdate: () => { for (const k of keys) this[k] = +read(el, k); this._last = keys.map(k => this[k]); this.on.fling?.call(this) },
+      onComplete: () => { this.flinging = false; this.on.rest?.call(this) } })
+    // where it lands, known before anything renders
+    this.landing = {}
+    for (const x of f._props.flingTo(0)) this.landing[x.k] = x.E
+  }
   _end() {
     DOC.removeEventListener('pointermove', this._m)
     DOC.removeEventListener('pointerup', this._u)
@@ -188,11 +244,12 @@ class Drag {
   }
   _release(e) {
     this._end()
-    // back inside the bounds (stretched past them), and the last move written now (the frame job is gone)
-    const b = this._b
-    this.x = edge(this.x, b.x, 0); this.y = edge(this.y, b.y, 0); this.rotate = edge(this.rotate, b.rotate, 0)
+    const b = this._b, o = this.o, was = this.dragging, fl = was && o.fling
+    // fling: from the release velocity to a landing known now (snap and bounds included); else back inside the bounds
+    if (fl) this._fling(fl === true ? {} : fl)
+    else { this.x = edge(this.x, b.x, 0); this.y = edge(this.y, b.y, 0); this.rotate = edge(this.rotate, b.rotate, 0) }
+    // the last move written now (the frame job is gone)
     this._frame()
-    const was = this.dragging
     if (was) this._t = now()
     this.pressed = this.dragging = false
     this._cursor('idle')

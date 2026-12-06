@@ -104,3 +104,5 @@ const d3 = drag('.k', { within: '.track', stretch: 0.5, weight: 0.2, snap: { x: 
 d3.refresh().setWithin({ x: { min: 0, max: 100 } }).grab(new PointerEvent('pointerdown'), { center: true }).drop()
 const dir: string = d3.direction('velocity'); const sd: number = d3.sinceDrag(); const ov: boolean = overlaps('.a', '.b', '50%')
 drag('.k', { snap: v => v, within: { rotate: { min: 0, max: 90 } }, axis: 'rotate' })
+const d4 = drag('.k', { fling: { decay: 800, duration: { min: 0.3, max: 3 } }, edgeScroll: { speed: 2, margin: 60 }, on: { fling() { this.landing.x }, rest() {} } }) as import('mugitu/drag').Drag
+const lx: number | undefined = d4.landing.x; const fl2: boolean = d4.flinging; drag('.k', { fling: true, edgeScroll: 1 })

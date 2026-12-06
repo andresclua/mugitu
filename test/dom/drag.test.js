@@ -244,3 +244,98 @@ test('overlaps: touching, pixels each way and a share of the smaller area, like 
   c.style.width = c.style.height = '400px'
   for (const t of ['16%', '16.1%']) eq(overlaps(a, c, t), Draggable.hitTest(a, c, t), 'smaller area ' + t)
 })
+
+// ---- Task 4: fling on release, edgeScroll
+const K = 0.05 / (1 - 0.95 ** 4)
+// a throw: 10 moves of 20 px, one per frame, then the release
+async function toss(els, n = 10, px = 20) {
+  for (const el of els) pe(el, 'pointerdown', 110, 110)
+  for (let i = 1; i <= n; i++) { await step(); pe(document, 'pointermove', 110 + i * px, 110) }
+  pe(document, 'pointerup', 110 + n * px, 110)
+}
+function box(stage, w = 600) {
+  stage.innerHTML = ['m', 'r'].map(c => `<div class="b${c}" style="position:absolute;left:100px;top:100px;width:${w}px;height:200px"><div class="${c}" style="width:50px;height:50px"></div></div>`).join('')
+  return [stage.querySelector('.m'), stage.querySelector('.r'), stage.querySelector('.bm'), stage.querySelector('.br')]
+}
+
+test('drag + fling: released with its velocity, natural landing like the reference', async stage => {
+  const { Draggable } = await loadRef()
+  const [m, r] = box(stage)
+  let at
+  const a = drag(m, { axis: 'x', fling: true, on: { release() { at = { ...this.landing } } } }), b = Draggable.create(r, { type: 'x', inertia: true })[0]
+  await toss([m, r])
+  near(a.landing.x, b.endX, Math.abs(b.endX - 180) * 0.25, 'landing like the reference (same gesture; its tracker reads ±10 % run to run)')
+  eq(at.x, a.landing.x, 'landing known in release, before any render')
+  const v = a._rv.x, D = Math.min(2, Math.max(0.5, Math.abs(v) / 1000))
+  near(a._fl.duration, D, 1e-6, 'duration |v| / 1000 within 0.5 … 2'); near(a.landing.x, 180 + K * v * D, 1e-6, 'natural end')
+  ok(a.flinging, 'flinging'); a.kill(); b.kill(); await wait(320)
+})
+
+test('drag + fling: within lands on the edge; 0.2 s + stretch more than the plain reach, like the reference', async stage => {
+  const { Draggable } = await loadRef()
+  for (const [stretch, er] of [[0, undefined], [0.5, 0.5]]) {
+    const [m, r, bm, br] = box(stage)
+    const a = drag(m, { axis: 'x', fling: true, within: bm, stretch }), b = Draggable.create(r, { type: 'x', inertia: true, bounds: br, ...(er != null && { edgeResistance: er }) })[0]
+    await toss([m, r])
+    eq(a.landing.x, b.endX, 'on the edge'); eq(a.landing.x, 550)
+    const v = a._rv.x, raw = 370 / (K * v)
+    near(a._fl.duration, Math.min(2, Math.max(raw, Math.min(raw + 0.2 + stretch, Math.min(2, v / 1000)))), 1e-6, 'duration ' + stretch)
+    ok(b.tween && b.tween.duration() > 0, 'reference ran')
+    a.kill(); b.kill(); await wait(320)
+  }
+})
+
+test('drag + fling: snap goes to the landing (not live)', async stage => {
+  const { Draggable } = await loadRef()
+  const [m, r] = box(stage)
+  const a = drag(m, { axis: 'x', fling: true, snap: 100 }), b = Draggable.create(r, { type: 'x', inertia: true, snap: v => Math.round(v / 100) * 100 })[0]
+  pe(m, 'pointerdown', 110, 110); pe(document, 'pointermove', 147, 110); await step(); eq(a.x, 37, 'not live while dragging'); pe(document, 'pointerup', 147, 110)
+  a.kill(); b.kill(); await wait(320)
+  set(m, { x: 0 }); set(r, { x: 0 })
+  const c = drag(m, { axis: 'x', fling: true, snap: 100 }), e = Draggable.create(r, { type: 'x', inertia: true, snap: v => Math.round(v / 100) * 100 })[0]
+  await toss([m, r])
+  eq(c.landing.x % 100, 0, 'snapped landing'); near(c.landing.x, Math.round((180 + K * c._rv.x * Math.min(2, Math.max(0.5, c._rv.x / 1000))) / 100) * 100, 1e-6, 'the closest step to the natural end')
+  near(c.landing.x, e.endX, Math.abs(e.endX - 180) * 0.25 + 100, 'like the reference (its tracker reads ±10 %), plus a step'); c.kill(); e.kill(); await wait(320)
+})
+
+test('drag + fling: on.fling each frame, on.rest at the end; zero velocity outside within goes back in 0.65 s', async stage => {
+  const [m, , bm] = box(stage)
+  let n = 0, rest = 0
+  const a = drag(m, { axis: 'x', fling: true, within: bm, stretch: 0.5, on: { fling() { n++ }, rest() { rest++ } } })
+  pe(m, 'pointerdown', 110, 110); await step(); pe(document, 'pointermove', 60, 110); for (let i = 0; i < 20; i++) await step()
+  eq(a.x, -25, 'stretched out'); pe(document, 'pointerup', 60, 110)
+  near(a._fl.duration, 0.65, 1e-9, 'back in the reference time'); eq(a.landing.x, 0)
+  for (let i = 0; i < 60; i++) engine.tick(1 / 60)
+  ok(n > 30, 'fling calls: ' + n); eq(rest, 1); eq(a.x, 0); ok(!a.flinging)
+  a.kill()
+})
+
+test('drag + fling: kill, kill(el) and a new press stop the fling', async stage => {
+  const [m] = box(stage)
+  let a = drag(m, { axis: 'x', fling: true })
+  await toss([m]); ok(a._fl.isActive(), 'running'); a.kill(); ok(!a._fl.isActive(), 'kill stops it')
+  a = drag(m, { axis: 'x', fling: true }); await wait(320)
+  await toss([m]); const f = a._fl; kill(m); ok(!f.isActive(), 'kill(el) stops it')
+  a = drag(m, { axis: 'x', fling: true }); await wait(320)
+  await toss([m]); const g = a._fl; pe(m, 'pointerdown', 300, 110); ok(!g.isActive(), 'a press stops it'); ok(!a.flinging)
+  pe(document, 'pointerup', 300, 110); a.kill()
+})
+
+test('drag: edgeScroll scrolls the nearest scroller by the distance to its edge (40 px margin), the element under the pointer', async stage => {
+  stage.innerHTML = '<div id="sc" style="position:absolute;left:0;top:0;width:400px;height:300px;overflow:auto"><div style="width:3000px;height:300px;position:relative"><div id="k" style="position:absolute;left:100px;top:100px;width:50px;height:50px"></div></div></div>'
+  const sc = stage.querySelector('#sc'), k = stage.querySelector('#k')
+  for (const [speed, px, from, per] of [[1, 395, 0, 13], [1, 380, 0, 7], [1, 361, 0, 0], [2, 380, 0, 15], [1, 30, 500, -3]]) {
+    sc.scrollLeft = from; set(k, { x: 0 })
+    const a = drag(k, { edgeScroll: speed })
+    pe(k, 'pointerdown', 120, 120); pe(document, 'pointermove', px, 120)
+    for (let i = 0; i < 3; i++) engine.tick(1 / 60)
+    eq(sc.scrollLeft - from, per * 3, `speed ${speed} at ${px}`)
+    eq(a.x, px - 120 + per * 3, 'stays under the pointer')
+    pe(document, 'pointerup', px, 120); a.kill()
+  }
+  // the window, when no element scroller is left
+  stage.innerHTML = '<div style="height:3000px"><div id="w" style="position:absolute;left:100px;top:100px;width:50px;height:50px"></div></div>'
+  const w = stage.querySelector('#w'), y0 = scrollY, a = drag(w, { edgeScroll: { speed: 1, margin: 40 } })
+  pe(w, 'pointerdown', 120, 120); pe(document, 'pointermove', 120, innerHeight - 5); for (let i = 0; i < 3; i++) engine.tick(1 / 60)
+  eq(scrollY - y0, 39, 'the window scrolls'); pe(document, 'pointerup', 120, innerHeight - 5); a.kill(); scrollTo(0, 0)
+})

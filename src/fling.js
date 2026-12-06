@@ -7,21 +7,21 @@ import { read } from './control.js'
 import { engine } from './engine.js'
 import { toArray } from './targets.js'
 
-const K = 0.05 / (1 - 0.95 ** 4)
+export const K = 0.05 / (1 - 0.95 ** 4)
 const now = () => performance.now() / 1000
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-// velocity from samples: against the newest sample at least 50 ms older than the last one, over the time since it
-// (so it falls off after a stop instead of dropping to 0)
+// velocity from samples (one a frame, kept when the value changed): the value now against the newest sample over 50 ms
+// older than the last one, over the time since it: it falls off after a stop, and is 0 once that sample is 0.3 s old
 export function sampler() {
   const s = []
   return {
     add(x, t = now()) {
       if (s.length && s[s.length - 1][1] === x) return
       s.push([t, x])
-      while (s.length > 2 && t - s[1][0] >= 0.05) s.shift()
+      while (s.length > 2 && t - s[1][0] > 0.05) s.shift()
     },
-    v(t = now()) { return s.length < 2 ? 0 : (s[s.length - 1][1] - s[0][1]) / (t - s[0][0]) }
+    v(t = now(), x = s.length && s[s.length - 1][1]) { const d = s.length && t - s[0][0]; return s.length < 2 || d > 0.3 ? 0 : (x - s[0][1]) / d }
   }
 }
 
@@ -36,8 +36,9 @@ export const velocity = (el, k) => { const m = tracked.get(toArray(el)[0]); retu
 
 // where each value lands and the one duration they share. items: { s, v, o: { land, min, max } }
 // Natural: D = |v|max / decay. A changed end E needs raw = |E − s| / (k·|v|) (a slow value, under 15 toward E or 45 away,
-// gets min + 10 % of the range instead) and takes max(raw, min(raw + 1, D)); the shortest of those is the duration
-export function landing(items, { decay = 100, duration: d = {} } = {}) {
+// gets min + 10 % of the range instead) and takes max(raw, min(raw + over, D)); the shortest of those is the duration.
+// over: 1 s (drag: 0.2 s + stretch, like the reference's Draggable)
+export function landing(items, { decay = 100, duration: d = {}, over = 1 } = {}) {
   const fixed = typeof d === 'number', lo = fixed ? d : d.min ?? 0.2, hi = fixed ? d : d.max ?? 10
   const Dn = clamp(Math.max(0, ...items.map(x => Math.abs(x.v))) / decay, lo, hi)
   let D = Infinity
@@ -48,7 +49,7 @@ export function landing(items, { decay = 100, duration: d = {} } = {}) {
     x.E = Math.abs(E - nat) < 1e-9 ? null : E
     if (x.E == null) continue
     const raw = Math.abs(v) < ((E - s) * v > 0 ? 15 : 45) ? lo + 0.1 * (hi - lo) : Math.abs(E - s) / (K * Math.abs(v))
-    D = Math.min(D, Math.max(raw, Math.min(raw + 1, Dn)))
+    D = Math.min(D, Math.max(raw, Math.min(raw + over, Dn)))
   }
   D = fixed ? d : D === Infinity ? Dn : clamp(D, lo, hi)
   for (const x of items) { x.N = K * x.v * D; if (x.E == null) x.E = x.s + x.N }
@@ -57,13 +58,13 @@ export function landing(items, { decay = 100, duration: d = {} } = {}) {
 
 // vars: { x: { velocity: n | 'auto', land, min, max }, …, decay, duration: n | { min, max }, …tween vars }
 export function fling(targets, vars) {
-  const { decay, duration, ...rest } = vars, els = toArray(targets), props = {}, all = []
+  const { decay, duration, over, ...rest } = vars, els = toArray(targets), props = {}, all = []
   for (const k in rest) if (rest[k] && typeof rest[k] === 'object' && 'velocity' in rest[k]) { props[k] = rest[k]; delete rest[k] }
   const per = els.map(el => Object.keys(props).map(k => {
     const o = props[k], x = { k, o, s: +read(el, k), v: o.velocity === 'auto' ? velocity(el, k) : +o.velocity }
     all.push(x); return x
   }))
-  const D = landing(all, { decay, duration })
+  const D = landing(all, { decay, duration, over })
   return createTween(els, { ...rest, flingTo: i => per[i], duration: D, easing: 'linear' })
 }
 
