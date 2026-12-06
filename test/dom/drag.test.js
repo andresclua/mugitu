@@ -1,6 +1,6 @@
 import { test, ok, eq } from './assert.js'
 import { loadRef, frame } from './ref.js'
-import { kill, engine } from '/src/index.js'
+import { kill, engine, set } from '/src/index.js'
 import { drag } from '/src/drag.js'
 
 const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`)
@@ -142,4 +142,105 @@ test('drag: enable, disable, drag.get, kill and kill(el)', async stage => {
   kill(m); eq(drag.get(m), undefined, 'kill(el) kills the drag'); eq(m.style.cursor, '')
   pe(m, 'pointerdown', 120, 120); pe(document, 'pointermove', 180, 120); await step(); pe(document, 'pointerup', 180, 120); eq(a.x, 40, 'no listeners left')
   const many = drag([m, m.parentNode.nextSibling.firstChild]); ok(Array.isArray(many) && many.length === 2, 'one per element'); many.forEach(d => d.kill())
+})
+
+// ---- Task 3: within, stretch, weight, snap, lock and methods
+const wait = ms => new Promise(r => setTimeout(r, ms))
+// the same gesture on mugitu's drag and the reference's, inside a 300×200 box: x, y after each move and after the release
+async function sameIn(stage, mv, rv, pts) {
+  const { Draggable } = await loadRef()
+  stage.innerHTML = ['m', 'r'].map(c => `<div class="b${c}" style="position:absolute;left:100px;top:100px;width:300px;height:200px"><div class="${c}" style="width:50px;height:50px"></div></div>`).join('')
+  const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  const a = drag(m, { within: stage.querySelector('.bm'), ...mv }), b = Draggable.create(r, { bounds: stage.querySelector('.br'), ...rv })[0]
+  for (const el of [m, r]) pe(el, 'pointerdown', ...pts[0])
+  for (const p of pts.slice(1)) { pe(document, 'pointermove', ...p); await step(); near(a.x, b.x, 1e-3, `x at ${p}`); near(a.y, b.y, 1e-3, `y at ${p}`) }
+  pe(document, 'pointerup', ...pts.at(-1)); await step(); await step()
+  near(a.x, b.x, 1e-3, 'x released'); near(a.y, b.y, 1e-3, 'y released')
+  a.kill(); b.kill(); await wait(320) // (the reference ignores a press right after a release)
+  return a
+}
+const OUT = [[110, 110], [200, 110], [143.37, 121.61], [400.37, 121.61], [500, 300], [60, 60]]
+
+test('drag: within an element and stretch past its edges, like the reference', async stage => {
+  await sameIn(stage, {}, {}, OUT)
+  await sameIn(stage, { stretch: 0.5 }, { edgeResistance: 0.5 }, OUT)
+  await sameIn(stage, { stretch: 0.25 }, { edgeResistance: 0.75 }, OUT)
+})
+
+test('drag: within ranges, and weight', async stage => {
+  await sameIn(stage, { within: { x: { min: -20, max: 100 }, y: { min: 0, max: 50 } } }, { bounds: { minX: -20, maxX: 100, minY: 0, maxY: 50 } }, OUT)
+  await sameIn(stage, { weight: 0.5 }, { dragResistance: 0.5 }, OUT)
+  await sameIn(stage, { weight: 0.3, stretch: 0.5 }, { dragResistance: 0.3, edgeResistance: 0.5 }, OUT)
+})
+
+test('drag: snap while dragging (a step, a function, values, points with a radius)', async stage => {
+  const P = [[110, 110], [130, 117], [150, 140], [190, 190], [220, 200]]
+  await sameIn(stage, { snap: { x: 50, y: 50, live: true } }, { liveSnap: true, snap: v => Math.round(v / 50) * 50 }, P)
+  await sameIn(stage, { snap: { x: [0, 100, 200], live: true } }, { liveSnap: true, snap: { x: [0, 100, 200] } }, P)
+  await sameIn(stage, { snap: { points: [{ x: 0, y: 0 }, { x: 100, y: 100 }], radius: 30, live: true } }, { liveSnap: { points: [{ x: 0, y: 0 }, { x: 100, y: 100 }], radius: 30 } }, P)
+  // a function for both axes; without fling, snap is live
+  await sameIn(stage, { snap: v => Math.round(v / 40) * 40 }, { liveSnap: true, snap: v => Math.round(v / 40) * 40 }, P)
+})
+
+test('drag: lock keeps the first direction and calls on.lock', async stage => {
+  let axis
+  const a = await sameIn(stage, { lock: true, on: { lock(ax) { axis = ax } } }, { lockAxis: true }, [[110, 110], [111, 110], [113, 111], [150, 160], [200, 210]])
+  eq(axis, 'x', 'locked to x'); eq(a.locked, 'x')
+  await sameIn(stage, { lock: true }, { lockAxis: true }, [[110, 110], [111, 113], [150, 160], [200, 210]])
+})
+
+test('drag: press options (passthrough, contextMenu, grabClickables, isClickable)', async stage => {
+  const [m] = two(stage)
+  let a = drag(m), ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 120, clientY: 120, pointerId: 1 })
+  m.dispatchEvent(ev); ok(ev.defaultPrevented, 'press default prevented'); pe(document, 'pointerup', 120, 120)
+  let cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); m.dispatchEvent(cm); ok(cm.defaultPrevented, 'no context menu'); a.kill()
+  a = drag(m, { passthrough: true, contextMenu: true }); ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 120, clientY: 120, pointerId: 1 })
+  m.dispatchEvent(ev); ok(!ev.defaultPrevented, 'passthrough'); pe(document, 'pointerup', 120, 120)
+  cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); m.dispatchEvent(cm); ok(!cm.defaultPrevented, 'context menu allowed'); a.kill()
+  const link = m.querySelector('a')
+  a = drag(m, { grabClickables: false })
+  pe(link, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120); eq(a.x, 0, 'not from a link'); a.kill()
+  a = drag(m, { grabClickables: false, isClickable: () => false })
+  pe(link, 'pointerdown', 120, 120); pe(document, 'pointermove', 160, 120); await step(); pe(document, 'pointerup', 160, 120); eq(a.x, 40, 'isClickable says no'); a.kill()
+})
+
+test('drag: refresh and setWithin take new bounds', async stage => {
+  stage.innerHTML = '<div class="b" style="position:absolute;left:100px;top:100px;width:300px;height:200px"><div class="m" style="width:50px;height:50px"></div></div>'
+  const b = stage.querySelector('.b'), m = stage.querySelector('.m'), a = drag(m, { within: b })
+  b.style.width = '150px'; a.refresh()
+  pe(m, 'pointerdown', 110, 110); pe(document, 'pointermove', 400, 110); await step(); pe(document, 'pointerup', 400, 110); eq(a.x, 100, 'refreshed bounds')
+  a.setWithin({ x: { min: 0, max: 20 } }); eq(a.x, 20, 'moved inside the new bounds')
+  a.kill()
+})
+
+test('drag: grab, drop, direction and sinceDrag', async stage => {
+  const { Draggable } = await loadRef()
+  stage.innerHTML = '<div class="o" style="position:absolute;left:300px;top:300px;width:50px;height:50px"></div><div class="m" style="position:absolute;left:100px;top:100px;width:50px;height:50px"></div>'
+  const m = stage.querySelector('.m'), a = drag(m)
+  eq(a.sinceDrag(), Infinity, 'never dragged')
+  a.grab(new PointerEvent('pointerdown', { clientX: 10, clientY: 10, pointerId: 1 }), { center: true })
+  ok(a.pressed, 'grabbed'); near(a.x, -115, 1e-6, 'center under the pointer x'); near(a.y, -115, 1e-6, 'y')
+  a.drop(); ok(!a.pressed, 'dropped')
+  for (const [dx, dy, want] of [[40, -10, 'right'], [40, -20, 'right'], [40, -21, 'right-up'], [21, 40, 'right-down'], [-40, 0, 'left'], [0, 40, 'down']]) {
+    pe(m, 'pointerdown', 110, 110); pe(document, 'pointermove', 110 + dx, 110 + dy); await step()
+    eq(a.direction('start'), want, `${dx},${dy}`); eq(a.direction(), want, 'start is the default')
+    eq(a.sinceDrag(), 0, 'dragging'); pe(document, 'pointerup', 110 + dx, 110 + dy)
+    set(m, { x: 0, y: 0 }); a.refresh()
+  }
+  eq(a.direction(stage.querySelector('.o')), 'left-up', 'from another element')
+  pe(m, 'pointerdown', 110, 110); for (let i = 1; i < 6; i++) { pe(document, 'pointermove', 110 + i * 10, 110); await step() }
+  eq(a.direction('velocity'), 'right'); pe(document, 'pointerup', 160, 110)
+  await wait(100); near(a.sinceDrag(), 0.1, 0.05, 'seconds since the drag ended')
+  a.kill()
+})
+
+test('overlaps: touching, pixels each way and a share of the smaller area, like the reference', async stage => {
+  const { Draggable } = await loadRef()
+  const { overlaps } = await import('/src/drag.js')
+  stage.innerHTML = '<div id="a" style="position:absolute;left:0;top:0;width:100px;height:100px"></div><div id="c" style="position:absolute;left:60px;top:60px;width:100px;height:100px"></div><div id="f" style="position:absolute;left:500px;top:0;width:10px;height:10px"></div>'
+  const a = stage.querySelector('#a'), c = stage.querySelector('#c'), f = stage.querySelector('#f')
+  for (const t of [undefined, 39, 40, 41, '10%', '16%', '16.1%']) eq(overlaps(a, c, t), Draggable.hitTest(a, c, t), String(t))
+  eq(overlaps(a, f), false)
+  c.style.width = c.style.height = '400px'
+  for (const t of ['16%', '16.1%']) eq(overlaps(a, c, t), Draggable.hitTest(a, c, t), 'smaller area ' + t)
 })

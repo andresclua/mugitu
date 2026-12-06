@@ -4,10 +4,18 @@ import { globalMatrix } from './matrix.js'
 import { setter, read, killers } from './control.js'
 import { engine } from './engine.js'
 import { toArray } from './targets.js'
+import { sampler } from './fling.js'
 
 const all = new WeakMap()
 let z = 1000
 const DOC = typeof document !== 'undefined' ? document : null
+const now = () => performance.now() / 1000
+const center = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] }
+// a snap rule on one value: a step, a function, or the closest of some values
+const snap1 = (r, v) => typeof r === 'number' ? Math.round(v / r) * r : typeof r === 'function' ? r(v) : Array.isArray(r) ? r.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a) : v
+// past an edge: stopped there, or (stretch) moved by that share of the way past it, rounded like the reference
+const edge = (v, [lo, hi], st) => v < lo ? (st ? Math.round(lo + (v - lo) * st) : lo) : v > hi ? (st ? Math.round(hi + (v - hi) * st) : hi) : v
+const ANY = [-Infinity, Infinity]
 
 class Drag {
   constructor(el, o) {
@@ -20,9 +28,12 @@ class Drag {
     this.dx = this.dy = 0
     this.pointer = { x: 0, y: 0 }
     this.dragging = this.pressed = false
+    this._s = { x: this.x, y: this.y, r: this.rotate }
+    this._vx = this._vy = this._vr = sampler()
     this._p = e => this._press(e); this._m = e => this._move(e); this._u = e => this._release(e)
     // after a drag, the click that follows is stopped before it reaches anything inside
     this._c = e => { if (this._eat) { this._eat = false; e.stopPropagation(); e.preventDefault() } }
+    this._cm = e => { this.o.contextMenu || e.preventDefault() }
     all.set(el, this)
     this.enable()
   }
@@ -34,6 +45,7 @@ class Drag {
     this._cursor('idle')
     h.addEventListener('pointerdown', this._p)
     h.addEventListener('click', this._c, true)
+    h.addEventListener('contextmenu', this._cm)
     this.enabled = true
     return this
   }
@@ -41,19 +53,71 @@ class Drag {
     const h = this.handle
     h.removeEventListener('pointerdown', this._p)
     h.removeEventListener('click', this._c, true)
+    h.removeEventListener('contextmenu', this._cm)
     this._end()
     h.style.touchAction = h.style.cursor = ''
     this.enabled = false
     return this
   }
   kill() { this.disable(); all.delete(this.el) }
-
-  _press(e) {
-    if (e.button || this.pressed) return
-    this.pressed = true; this._eat = false
-    const el = this.el, P = globalMatrix(el.parentElement), det = P.a * P.d - P.b * P.c
+  // the position read again from the element, and the bounds measured again
+  refresh() {
+    const el = this.el
+    this.x = +read(el, 'x') || 0; this.y = +read(el, 'y') || 0; this.rotate = +read(el, 'rotate') || 0
+    this._last = null; this._measure()
+    return this
+  }
+  setWithin(w) {
+    this.o.within = w; this.refresh()
+    const b = this._b
+    this.x = edge(this.x, b.x, 0); this.y = edge(this.y, b.y, 0); this.rotate = edge(this.rotate, b.rotate, 0)
+    this._frame()
+    return this
+  }
+  // the bounds of each value: from within's element (its box against this element's, in the parent's coordinates) or ranges
+  _measure() {
+    const w = this.o.within, P = globalMatrix(this.el.parentElement), det = P.a * P.d - P.b * P.c
     // page → the parent's coordinates (only the linear part: a move has no offset)
     this._inv = [P.d / det, -P.b / det, -P.c / det, P.a / det]
+    const r = (o = {}) => [o.min ?? -Infinity, o.max ?? Infinity]
+    if (!w || w.x || w.y || w.rotate) return this._b = { x: r(w && w.x), y: r(w && w.y), rotate: r(w && w.rotate) }
+    const B = (typeof w === 'string' ? DOC.querySelector(w) : w).getBoundingClientRect(), R = this.el.getBoundingClientRect(), [a, , , d] = this._inv
+    this._b = { x: [this.x + a * (B.left - R.left), this.x + a * (B.right - R.right)], y: [this.y + d * (B.top - R.top), this.y + d * (B.bottom - R.bottom)], rotate: ANY }
+  }
+  // grab: start dragging from an event of anywhere (center: the element's center jumps under the pointer)
+  grab(e, { center: c } = {}) {
+    this._press(e, true)
+    if (c) {
+      const [cx, cy] = center(this.el), [a, b, cc, d] = this._inv, mx = e.clientX - cx, my = e.clientY - cy
+      if (this.axis !== 'y') this._s.x = this.x += a * mx + cc * my
+      if (this.axis !== 'x') this._s.y = this.y += b * mx + d * my
+    }
+    return this
+  }
+  drop() { this.pressed && this._release(); return this }
+  // where it is going: from where the drag started, by its velocity, or from another element. Two words when the smaller
+  // part is over half the bigger one
+  direction(from = 'start') {
+    let dx, dy
+    if (from === 'velocity') { dx = this.axis === 'rotate' ? this._vr.v() : this._vx.v(); dy = this._vy.v() }
+    else if (from === 'start') { dx = this.axis === 'rotate' ? this.rotate - this._s.r : this.x - this._s.x; dy = this.y - this._s.y }
+    else { const [ax, ay] = center(this.el), [bx, by] = center(typeof from === 'string' ? DOC.querySelector(from) : from); dx = ax - bx; dy = ay - by }
+    if (this.axis === 'rotate' && typeof from === 'string') return dx < 0 ? 'counter-clockwise' : 'clockwise'
+    const X = dx > 0 ? 'right' : 'left', Y = dy > 0 ? 'down' : 'up', h = Math.abs(dx), v = Math.abs(dy)
+    return v > h / 2 && h > v / 2 ? X + '-' + Y : h >= v ? X : Y
+  }
+  // seconds since the last drag ended (0 while dragging)
+  sinceDrag() { return this.dragging ? 0 : this._t ? now() - this._t : Infinity }
+
+  _press(e, forced) {
+    if (!forced && (e.button || this.pressed)) return
+    const o = this.o, t = e.target, el = this.el
+    // links, buttons and fields inside are pressed as usual with grabClickables: false
+    if (!forced && o.grabClickables === false && (o.isClickable ? o.isClickable(t) : t.closest && t.closest('a,button,input,select,textarea,label,[contenteditable]'))) return
+    forced || o.passthrough || e.preventDefault()
+    this.pressed = true; this._eat = false; this.locked = null
+    this._vx = sampler(); this._vy = sampler(); this._vr = sampler()
+    this._measure()
     this._s = { px: e.clientX, py: e.clientY, x: this.x, y: this.y, r: this.rotate }
     if (this.axis === 'rotate') {
       const b = el.getBoundingClientRect()
@@ -61,7 +125,7 @@ class Drag {
       this._a = Math.atan2(e.clientY - this._s.cy, e.clientX - this._s.cx)
     }
     this.pointer = { x: e.clientX, y: e.clientY }
-    try { this.handle.setPointerCapture(e.pointerId) } catch {}
+    try { forced || this.handle.setPointerCapture(e.pointerId) } catch {}
     DOC.addEventListener('pointermove', this._m)
     DOC.addEventListener('pointerup', this._u)
     DOC.addEventListener('pointercancel', this._u)
@@ -75,18 +139,35 @@ class Drag {
     if (!this.dragging && Math.abs(mx) < (this.o.threshold ?? 2) && Math.abs(my) < (this.o.threshold ?? 2)) return
     const prev = [this.x, this.y, this.rotate, this.pointer]
     this.pointer = { x: e.clientX, y: e.clientY }
+    const o = this.o, k = 1 - (o.weight || 0), st = o.stretch || 0, b = this._b, sn = o.snap
+    // without fling, snap acts while dragging; with it, only when live
+    const live = sn != null && (sn.live || !o.fling)
+    // lock: the first direction of the drag is the only one
+    if (o.lock && !this.locked) { this.locked = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; this.on.lock?.call(this, this.locked) }
     if (this.axis === 'rotate') {
       // the angle keeps counting past a turn: each step adds its change, wrapped to ±180°
       const a = Math.atan2(e.clientY - s.cy, e.clientX - s.cx)
       let d = (a - this._a) * 180 / Math.PI
       d -= Math.round(d / 360) * 360
-      this._a = a; this.rotate += d
+      this._a = a; s.ra = (s.ra || 0) + d
+      this.rotate = edge(s.r + s.ra * k, b.rotate, st)
+      if (live) this.rotate = snap1(sn.rotate ?? sn.values ?? sn, this.rotate)
     } else {
-      const [a, b, c, d] = this._inv
-      const lx = a * mx + c * my, ly = b * mx + d * my
-      if (this.axis !== 'y') this.x = s.x + lx
-      if (this.axis !== 'x') this.y = s.y + ly
+      const [a, bb, c, d] = this._inv
+      let x = s.x + (a * mx + c * my) * k, y = s.y + (bb * mx + d * my) * k
+      x = edge(x, b.x, st); y = edge(y, b.y, st)
+      if (live) {
+        if (sn.points) {
+          // the closest point, if within the radius
+          let best, dist = sn.radius ?? Infinity
+          for (const p of sn.points) { const q = Math.hypot(p.x - x, p.y - y); if (q <= dist) { dist = q; best = p } }
+          if (best) { x = best.x; y = best.y }
+        } else { x = snap1(sn.x ?? sn.values ?? (sn.y == null ? sn : null), x); y = snap1(sn.y ?? sn.values ?? (sn.x == null ? sn : null), y) }
+      }
+      if (this.axis !== 'y' && this.locked !== 'y') this.x = x
+      if (this.axis !== 'x' && this.locked !== 'x') this.y = y
     }
+    const t = now(); this._vx.add(this.x, t); this._vy.add(this.y, t); this._vr.add(this.rotate, t)
     this.dx = this.x - prev[0]; this.dy = this.y - prev[1]
     if (this.on.move?.call(this, e) === false) { [this.x, this.y, this.rotate, this.pointer] = prev; return }
     if (!this.dragging) { this.dragging = true; this.on.start?.call(this, e) }
@@ -107,14 +188,26 @@ class Drag {
   }
   _release(e) {
     this._end()
-    // the last move is written now (the frame job is gone)
+    // back inside the bounds (stretched past them), and the last move written now (the frame job is gone)
+    const b = this._b
+    this.x = edge(this.x, b.x, 0); this.y = edge(this.y, b.y, 0); this.rotate = edge(this.rotate, b.rotate, 0)
     this._frame()
     const was = this.dragging
+    if (was) this._t = now()
     this.pressed = this.dragging = false
     this._cursor('idle')
     this.on.release?.call(this, e)
     if (was) { this._eat = true; this.on.end?.call(this, e) } else this.on.click?.call(this, e)
   }
+}
+
+// whether two elements overlap: at all, by more than n px each way, or by a share ('50%') of the smaller one's area
+export function overlaps(a, b, t) {
+  const A = toArray(a)[0].getBoundingClientRect(), B = toArray(b)[0].getBoundingClientRect()
+  const w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top)
+  if (w < 0 || h < 0) return false
+  if (typeof t === 'string') return w * h >= parseFloat(t) / 100 * Math.min(A.width * A.height, B.width * B.height)
+  return t ? w > t && h > t : true
 }
 
 export function drag(targets, o = {}) {
