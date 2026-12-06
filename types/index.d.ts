@@ -57,6 +57,8 @@ export type TweenVars = TweenOptions & {
   trace?: import('./svg.js').TraceValue | import('./svg.js').TraceValue[]
   /** needs `import 'mugitu/svg'` */
   morph?: import('./svg.js').MorphValue
+  /** needs `import 'mugitu/path'` */
+  along?: import('./path.js').AlongValue
   [prop: string]: unknown
 }
 
