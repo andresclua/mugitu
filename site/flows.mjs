@@ -175,6 +175,18 @@ const FLOWS = {
     must(await page.$eval('.demo.example iframe', f => !!f.getAttribute('src')), 'reduced motion: the example waits for Play')
     must(!errs.length, errs.join(' | '))
   },
+  'examples-scroll-filter': async page => {
+    await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)
+    must(await page.$('.filters button[data-type=scroll]'), 'no Scroll filter on /examples/')
+    await page.click('.filters button[data-type=scroll]'); await wait(400)
+    const cards = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).map(c => ({ href: c.getAttribute('href'), np: c.hasAttribute('data-no-pagefold'), tags: c.querySelector('.tags')?.textContent || '' })))
+    must(cards.length === 6, `Scroll shows ${cards.length} cards`)
+    for (const c of cards) must(/^\/examples\/scroll\/[a-z-]+\/$/.test(c.href) && c.np, `card ${JSON.stringify(c)}`)
+    must(cards.every(c => /Expand|Pin|Reveal|Path|Horizontal|Text/.test(c.tags)), 'a card does not show its category')
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.goto(base + cards[0].href, { waitUntil: 'networkidle0' }); await wait(600)
+    must(!errs.length, errs.join(' | '))
+  },
   'demo-replay': async page => {
     await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
     await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1200)

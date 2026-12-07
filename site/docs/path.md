@@ -292,6 +292,8 @@ const sprite = { x: 0, y: 0 }
 tweenTo(sprite, { along: 'M0 0 Q150 -120 300 0', duration: 2, onUpdate: () => draw(sprite) })
 ```
 
+See it in a real layout → [follow the delivery](/examples/scroll/path/).
+
 ## Not supported
 
 | feature | why | use instead |

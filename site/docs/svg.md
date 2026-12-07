@@ -317,6 +317,8 @@ const p = svg.toPath(circle)
 tweenTo(p, { morph: '#heart' })
 ```
 
+See it in a real layout → [follow the delivery](/examples/scroll/path/).
+
 ## Not supported
 
 | feature | why | use instead |
