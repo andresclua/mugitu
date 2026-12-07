@@ -8,11 +8,11 @@ import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
 import { exampleMeta, indexDiff } from './examples.mjs'
+import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const slugify = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html')).then(() => true, () => false) : true, () => false)
 
