@@ -3,7 +3,7 @@ title: Gesture
 description: Wheel, touch, pointer and scroll as one stream of deltas, with direction callbacks, velocity and a rest event. Build swipe and wheel navigation.
 order: 12
 import: import { gesture } from 'mugitu/gesture'
-size: +1.90 kB gz over the core
+size: +1.92 kB gz over the core
 ---
 
 ## Gesture

@@ -3,7 +3,7 @@ title: Auto
 description: Physics worlds and scroll reveals from HTML data- attributes, with no JavaScript to write. One script tag or one import.
 order: 14
 import: import 'mugitu/auto'
-size: +1.06 kB gz over core + split + scroll + physics
+size: +1.04 kB gz over core + split + scroll + physics
 ---
 
 ## Auto

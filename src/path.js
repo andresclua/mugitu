@@ -22,17 +22,22 @@ function track(t, raw, o, tw, i, ad, m = measure(raw, o.samples)) {
   const { start = 0, end = 1 } = o.span || {}, { x: ox = 0, y: oy = 0 } = o.offset || {}
   const al = o.alignTo, face = o.face === true ? 0 : o.face, { x = 0, y = 0 } = o.pivot || {}
   // what it writes (overwrite sees these), face round the pivot: its transformOrigin too
-  const ks = face == null ? KEYS.slice(0, 2) : al && al !== 'self' ? [...KEYS, 'transformOrigin'] : KEYS
+  const ks = face == null ? KEYS.slice(0, 2) : al && al !== 'self' && o.pivot ? [...KEYS, 'transformOrigin'] : KEYS
   const snap = ks.map(k => ad.snapshot ? ad.snapshot(t, k) : ad.get(t, k))
-  const x0 = parseFloat(ad.get(t, 'x')) || 0, y0 = parseFloat(ad.get(t, 'y')) || 0
+  let x0 = parseFloat(ad.get(t, 'x')) || 0, y0 = parseFloat(ad.get(t, 'y')) || 0
   let C, turn = 0, px = 0, py = 0
   if (al === 'self') { px = raw[0][0]; py = raw[0][1] }
   else if (al) {
     // the path's units → t's own box (t's own place included, so the result adds to where t is)
-    C = globalMatrix(t).inverse().multiply(globalMatrix($(al)))
+    // HTML: measured from where t sits before its own transform, so a turned or moved t lands the same; its x and y are replaced
+    const G = globalMatrix(t), O = G._o
+    C = (O ? G.multiply(O.inverse()) : G).inverse().multiply(globalMatrix($(al)))
     turn = Math.atan2(C.b, C.a) * 180 / Math.PI
     const b = t.getBBox ? t.getBBox() : { x: 0, y: 0 }, [w, h] = t.getBBox ? [b.width, b.height] : size(t)
     px = b.x + w * x; py = b.y + h * y
+    // the pivot where t's turn and scale at the start put it (none when the origin moves to the pivot: it stays put)
+    if (O && !ks[3]) ({ x: px, y: py } = new DOMMatrix().translate(-x0, -y0).multiply(O).transformPoint({ x: px, y: py }))
+    if (O) x0 = y0 = 0
     ks[3] && ad.set(t, 'transformOrigin', `${x * 100}% ${y * 100}%`)
   }
   return {

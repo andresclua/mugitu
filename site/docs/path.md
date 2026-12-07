@@ -3,7 +3,7 @@ title: Path
 description: Move elements along an SVG path with along, turn them with the curve, and join keyframes with a smooth curve using bend.
 order: 10
 import: import 'mugitu/path'
-size: +3.85 kB gz over the core
+size: +3.92 kB gz over the core
 ---
 
 ## Path

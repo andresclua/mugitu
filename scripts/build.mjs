@@ -4,8 +4,8 @@ import { readFile, writeFile, readdir, rm } from 'node:fs/promises'
 // private "_x" properties get short names; the cache keeps them stable between builds and entries
 const cacheFile = new URL('./mangle-cache.json', import.meta.url)
 const mangleCache = JSON.parse(await readFile(cacheFile, 'utf8').catch(() => '{}'))
-const common = { bundle: true, minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
-const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling', 'drag', 'gesture', 'launch', 'physics', 'bridge', 'auto']
+const common = { bundle: true, external: ['react'], minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
+const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling', 'drag', 'gesture', 'launch', 'physics', 'bridge', 'auto', 'react']
 
 await rm('dist', { recursive: true, force: true }) // old chunk hashes would pile up
 

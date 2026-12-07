@@ -1,0 +1,93 @@
+<!--{"title":"mugitu/split: text, in pieces","description":"Split any text into characters, words and lines you can animate. Masks for reveals, CSS index variables, a clean revert, screen readers still read it."}-->
+<style>
+[data-feature=split]{
+.hero h1{max-width:none}
+.c-mask{padding-bottom:.14em;margin-bottom:-.14em}
+.demo{display:grid;gap:8px}
+.drop,.wave,.cut{margin:0;font-weight:900;letter-spacing:-.045em;line-height:1}
+.drop{font-size:clamp(44px,8.5vw,140px);color:var(--ink)}
+.drop em{font-style:normal;color:var(--em2)}
+.quote{margin:0;font-weight:800;font-size:clamp(28px,4.2vw,62px);line-height:1.08;letter-spacing:-.03em;max-width:22ch}
+.quote b{color:var(--em2);font-weight:900}
+.quote i{font-style:normal;color:var(--pk)}
+.ln-mask{padding-bottom:.12em;margin-bottom:-.12em}
+.wave{font-size:clamp(56px,13vw,220px);line-height:1.1;padding:.1em 0}
+.wave .ch{color:color-mix(in oklab,var(--pk) calc(var(--char-index) / var(--char-total) * 100%),var(--em2));animation:bob 1.2s calc(var(--char-index) * -80ms) ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(.12em) rotate(-4deg)}to{transform:translateY(-.12em) rotate(4deg)}}
+.cut{font-size:clamp(36px,6.5vw,104px);line-height:1.15}
+.cut em{font-style:normal;color:var(--pk)}
+.cut a{color:var(--em2);text-decoration-thickness:.06em;text-underline-offset:.12em}
+.cut .wd{outline:1.5px dashed var(--em2);outline-offset:2px;border-radius:6px}
+.cut .lt{box-shadow:inset 0 -2px 0 rgba(244,241,230,.25)}
+.out b{color:var(--em2);font-weight:600}
+@media (prefers-reduced-motion:reduce){.wave .ch{animation:none}.replay{display:none}}
+}
+</style>
+<section class="sec hero"><div class="wrap">
+  <span class="num">import { split } from 'mugitu/split' · adds 1.97 kB gz</span>
+  <h1 class="big" id="title">Text, in pieces.</h1>
+  <p class="lead">One call cuts any text into characters, words and lines. Each piece is an element you can move, and a screen reader still hears one sentence, not a string of letters.</p>
+  <p class="hint">scroll ↓</p>
+</div></section>
+
+<section class="sec" id="chars"><div class="wrap two">
+  <div><span class="num">01 · chars + lag</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">One letter at a time.</h2><p class="lead">Split into characters, hand the array to one tween, and <code>lag</code> starts each letter 0.03 s after the one before. Inner tags like <code>&lt;em&gt;</code> stay where they were.</p></div>
+  <div class="code"><h3>running below</h3><pre>const { chars } = split('.drop', 'chars,words')
+const t = tweenFrom(chars, {
+  y: -140, rotate: -60, autoAlpha: 0,
+  lag: 0.03, duration: 0.9, easing: 'outBack',
+  scroll: { el: '.drop' }
+})
+replay.onclick = () =&gt; t.restart()</pre></div>
+</div><div class="wrap"><div class="demo">
+  <h3 class="drop" id="drop">Small code. <em>Big result.</em></h3>
+  <div class="tools"><button type="button" class="replay" id="replay">Replay</button></div>
+</div></div></section>
+
+<section class="sec" id="lines"><div class="wrap two">
+  <div><span class="num">02 · lines + mask + scroll</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Lines rise from behind a mask.</h2><p class="lead">Lines are found from where the words land. <code>mask: 'lines'</code> wraps each one in a clipped box, and <code>autoSplit</code> measures again when the width changes: resize the window and the reveal still fits.</p></div>
+  <div class="code"><h3>running below</h3><pre>split('.quote', 'lines', {
+  mask: 'lines', autoSplit: true, classes: { line: 'ln' },
+  on: { split: s =&gt; tweenFrom(s.lines, {
+    yPercent: 110, lag: 0.12, duration: 0.9,
+    easing: 'out3', scroll: { el: '.quote' }
+  }) }
+})</pre></div>
+</div><div class="wrap"><div class="demo">
+  <blockquote class="quote" id="quote">Every line is measured where it really breaks, so the <b>reveal follows the layout</b> on a phone, on a wide screen and after the <i>web font</i> loads.</blockquote>
+</div></div></section>
+
+<section class="sec" id="index"><div class="wrap two">
+  <div><span class="num">03 · index + CSS</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Let CSS do the counting.</h2><p class="lead">With <code>index: true</code> each piece carries <code>--char-index</code> and the element <code>--char-total</code>. The colour and the wave below are plain CSS: no tween, no JavaScript per frame.</p></div>
+  <div class="code"><h3>running below</h3><pre>split('.wave', 'chars,words', {
+  index: true, classes: { char: 'ch' }
+})
+
+.wave .ch {
+  color: color-mix(in oklab, var(--pk)
+    calc(var(--char-index) / var(--char-total) * 100%), var(--em2));
+  animation: bob 1.2s calc(var(--char-index) * -80ms) infinite alternate;
+}</pre></div>
+</div><div class="wrap"><div class="demo">
+  <h3 class="wave" id="wave">Pure CSS wave</h3>
+</div></div></section>
+
+<section class="sec" id="revert"><div class="wrap two">
+  <div><span class="num">04 · revert</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Split it, then put it back.</h2><p class="lead">Words are outlined, characters underlined. <code>revert()</code> restores the original HTML, the link and the <code>aria</code> attributes included. Press the button as often as you like.</p></div>
+  <div class="code"><h3>running below</h3><pre>let s = null
+button.onclick = () =&gt; {
+  if (s) { s.revert(); s = null; return }
+  s = split('.cut', 'words,chars', { classes: { word: 'wd', char: 'lt' } })
+  tweenFrom(s.chars, { scale: 0, lag: { each: 0.015, from: 'center' }, easing: 'outBack' })
+}</pre></div>
+</div><div class="wrap"><div class="demo">
+  <h3 class="cut" id="cut">Inner <em>tags</em> stay. <a href="/docs/split">Links</a> too.</h3>
+  <div class="tools"><button type="button" id="toggle" aria-pressed="false">Split</button><span class="out" id="out" aria-live="polite">not split · <b>0</b> words · <b>0</b> chars</span></div>
+</div></div></section>
+
+<section class="sec end"><div class="wrap">
+  <span class="num">import { split } from 'mugitu/split'</span>
+  <h2 class="big">Cut the text. Keep the meaning.</h2>
+  <p class="lead">Every tween on this page sits behind <code>prefers-reduced-motion</code>, with <code>responsive</code> from the core. Ask your system for less motion and the text simply stays in place, still readable.</p>
+  <div class="ctas"><a class="btn fill" href="/#features">All features</a><a class="btn" href="/docs/split">Read the docs</a><a class="btn" href="/features/text">Next: text</a></div>
+</div></section>

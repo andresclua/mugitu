@@ -89,6 +89,11 @@
       "import": "./dist/launch.mjs",
       "require": "./dist/launch.cjs"
     },
+    "./react": {
+      "types": "./types/react.d.ts",
+      "import": "./dist/react.mjs",
+      "require": "./dist/react.cjs"
+    },
     "./physics/bridge": {
       "types": "./types/bridge.d.ts",
       "import": "./dist/bridge.mjs",
@@ -161,9 +166,19 @@
     "matter-js": "^0.20.0",
     "motion": "^15.0.1",
     "puppeteer-core": "^26.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "split-type": "^0.3.4",
     "splitting": "^1.1.0",
     "typescript": "^5.9.3",
     "vivus": "^0.4.6"
+  },
+  "peerDependencies": {
+    "react": ">=16.8"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
 import { build } from 'esbuild'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, '_site'), here = join(root, 'site')
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const slugify = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -98,6 +98,39 @@ for (const name of await readdir(join(here, 'tools'))) {
   await cp(dir, join(out, path), { recursive: true, filter: p => !/(page\.html|script\.js|build\.mjs)$/.test(p) })
   await build({ entryPoints: [join(dir, 'script.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, path, 'script.js'), logLevel: 'warning' })
   await writeFile(join(out, path, 'index.html'), shell({ ...meta, path, cur: name, body: page.replace(/<!--\{[\s\S]*?\}-->/, ''), head: `\n<script type="module" src="${path}/script.js"></script>` }))
+  urls.push(path)
+}
+
+// ---- feature pages on the real library: site/features/<name>/page.html (+ script.js, bundled from src/) in the landing's look
+const featShell = ({ title, description, path, name, body }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/features.css">
+<script type="module" src="${path}/script.js"></script>
+</head>
+<body>
+<div data-page="feature" data-feature="${name}">
+<nav aria-label="Main"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a><span class="crumb">/ features / ${name}</span><a class="crumb" style="flex:none" href="/docs/${name}">docs</a></nav>
+<main>${body}</main>
+</div>
+</body>
+</html>
+`
+if (await exists(join(here, 'features.css'))) await cp(join(here, 'features.css'), join(out, 'features.css'))
+for (const name of (await readdir(join(here, 'features'), { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory()).map(d => d.name)) {
+  const dir = join(here, 'features', name), page = await readFile(join(dir, 'page.html'), 'utf8')
+  const meta = JSON.parse(page.match(/<!--(\{[\s\S]*?\})-->/)[1]), path = `/features/${name}`
+  await mkdir(join(out, path), { recursive: true })
+  await build({ entryPoints: [join(dir, 'script.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, path, 'script.js'), logLevel: 'warning' })
+  await writeFile(join(out, path, 'index.html'), featShell({ ...meta, path, name, body: page.replace(/<!--\{[\s\S]*?\}-->/, '') }))
   urls.push(path)
 }
 

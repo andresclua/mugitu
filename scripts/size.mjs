@@ -28,7 +28,7 @@ const cases = [
   { name: 'core + svg + even', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}svg-even.mjs'` },
   { name: '  svg-even (adds)', minus: 'core + svg', of: 'core + svg + even', budget: 2 },
   { name: 'core + path', code: `${CORE}; import '${root}path.mjs'` },
-  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.9 },
+  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.95 }, // 3.9 → 3.95: alignTo on an element already moved or turned lands like the reference (2026-12-07)
   { name: 'core + svg + path', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}path.mjs'` },
   { name: '  path (adds over svg)', minus: 'core + svg', of: 'core + svg + path' },
   { name: 'core + text', code: `${CORE}; import '${root}text.mjs'` },
@@ -41,6 +41,8 @@ const cases = [
   { name: '  gesture (adds)', minus: 'core', of: 'core + gesture', budget: 2 },
   { name: 'core + launch', code: `${CORE}; import '${root}launch.mjs'` },
   { name: '  launch (adds)', minus: 'core', of: 'core + launch', budget: 1.2 },
+  { name: 'core + react', code: `${CORE}; export * from '${root}react.mjs'` },
+  { name: '  react (adds)', minus: 'core', of: 'core + react', budget: 0.3 },
   { name: 'core + bridge', code: `${CORE}; export * from '${root}bridge.mjs'` },
   { name: '  bridge (adds)', minus: 'core', of: 'core + bridge', budget: 1 },
   { name: 'core + physics', code: `${CORE}; export * from '${root}physics.mjs'` },
@@ -58,7 +60,7 @@ for (const c of cases) {
   let kB
   if (c.minus) kB = Math.round((got[c.of] - got[c.minus]) * 1000) / 1000 // in whole bytes: no float residue
   else {
-    const r = await build({ stdin: { contents: c.code, resolveDir: root }, bundle: true, minify: true, format: 'esm', target: 'es2020', write: false, logLevel: 'error' })
+    const r = await build({ stdin: { contents: c.code, resolveDir: root }, bundle: true, external: ['react'], minify: true, format: 'esm', target: 'es2020', write: false, logLevel: 'error' })
     kB = got[c.name] = gzipSync(r.outputFiles[0].contents, { level: 9 }).length / 1000
   }
   const bad = c.budget != null && kB > c.budget

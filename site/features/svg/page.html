@@ -1,0 +1,137 @@
+<!--{"title":"mugitu/svg: draw strokes and morph shapes","description":"trace draws any SVG stroke, morph turns one shape into another. Live demos with the real library: scroll-drawn lines, running dashes, morphing icons."}-->
+<style>
+[data-feature=svg]{
+.sig{display:block;width:100%;height:auto;max-height:22vh;margin:0 0 clamp(20px,4vh,48px);overflow:visible}
+.sig path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sig .a{stroke:var(--em2);stroke-width:9}
+.sig .b{stroke:var(--pk);stroke-width:6}
+h2.big{font-size:clamp(44px,6vw,92px)}
+.waves{display:block;width:100%;height:auto;overflow:visible}
+.waves path{fill:none;stroke-linecap:round;stroke-width:8}
+.waves path:nth-child(1){stroke:var(--em2)}.waves path:nth-child(2){stroke:var(--pk)}.waves path:nth-child(3){stroke:var(--ink)}
+.laps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,3vw,40px)}
+.laps svg{display:block;width:100%;height:auto;overflow:visible}
+.laps .track{fill:none;stroke:var(--line);stroke-width:6}
+.laps .lap{fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.laps svg:nth-child(1) .lap{stroke:var(--em2)}.laps svg:nth-child(2) .lap{stroke:var(--pk)}.laps svg:nth-child(3) .lap{stroke:var(--ink)}
+.icons{display:flex;flex-wrap:wrap;gap:clamp(14px,3vw,32px);justify-content:center}
+.icon{width:clamp(72px,22vw,150px);aspect-ratio:1;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);display:grid;place-items:center;cursor:pointer;padding:0;color:var(--em2)}
+.icon:nth-child(2){color:var(--pk)}.icon:nth-child(3){color:var(--ink)}
+.icon svg{width:52%;height:auto;fill:currentColor}
+.icon:hover{border-color:currentColor}
+.icon:focus-visible,.tools button:focus-visible{outline:3px solid var(--em2);outline-offset:3px}
+.cap{text-align:center;font:14px "JetBrains Mono",monospace;color:var(--soft);margin:18px auto 0;max-width:none}
+.stage{display:grid;place-items:center}
+.stage svg{width:min(380px,100%);height:auto;overflow:visible}
+.stage #shape{fill:var(--pk)}
+.stage .tools{justify-content:center}
+}
+</style>
+
+<section class="sec hero">
+  <div class="wrap">
+    <svg class="sig" viewBox="0 0 1200 360" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false">
+      <path class="a" d="M30 250 C120 250 150 90 230 90 C300 90 300 260 250 260 C200 260 230 120 350 110 C450 100 430 280 520 270 C600 262 570 110 660 110 C760 110 720 300 650 280 C590 262 760 150 860 160 C960 170 910 290 990 280 C1070 270 1090 150 1170 130"/>
+      <path class="b" d="M120 320 C400 296 800 300 1100 316"/>
+    </svg>
+    <span class="num">import 'mugitu/svg' · adds 6.19 kB gz</span>
+    <h1 class="big">Draw it. Morph it.</h1>
+    <p class="lead">Two new properties for every tween. <code>trace</code> draws a stroke, <code>morph</code> turns one shape into another. The scribble above is one tween on two paths.</p>
+    <p class="hint">scroll ↓</p>
+  </div>
+</section>
+
+<section class="sec" id="scroll"><div class="wrap two">
+  <div><span class="num">01 · trace + scroll</span><h2 class="big">Ink that follows your thumb.</h2><p class="lead"><code>trace: [0, 1]</code> draws each line from nothing to whole. Tie it to the scroll with <code>attached: true</code> and the page becomes the pen. Scroll back up and it undraws.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenFromTo('.waves path', {
+  trace: [0, 1], easing: 'linear', lag: 0.15,
+  scroll: { el: '.waves', attached: true,
+    to: { element: 'bottom', screen: 'center' } }
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo">
+    <svg class="waves" viewBox="0 0 1000 300" aria-hidden="true" focusable="false">
+      <path d="M10 150 C90 30 170 30 250 150 S410 270 490 150 S650 30 730 150 S890 270 990 150"/>
+      <path d="M10 190 C90 70 170 70 250 190 S410 290 490 190 S650 70 730 190 S890 290 990 190"/>
+      <path d="M10 230 C90 110 170 110 250 230 S410 290 490 230 S650 110 730 230 S890 290 990 230"/>
+    </svg>
+  </div>
+</div></section>
+
+<section class="sec" id="laps"><div class="wrap two">
+  <div><span class="num">02 · trace a part</span><h2 class="big">A dash that runs laps.</h2><p class="lead">Two values are a start and an end: <code>'0% 25%'</code> is the first quarter. Move both past 100% and the dash wraps round the shape, so the loop has no seam. Circles, rects and polygons all work.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenFromTo('.lap', {
+  trace: ['0% 25%', '100% 125%'],
+  duration: 2.4, easing: 'inOut2', repeat: -1
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo">
+    <div class="laps" aria-hidden="true">
+      <svg viewBox="-10 -10 220 220" focusable="false"><circle class="track" cx="100" cy="100" r="90"/><circle class="lap" cx="100" cy="100" r="90"/></svg>
+      <svg viewBox="-10 -10 220 220" focusable="false"><rect class="track" x="12" y="12" width="176" height="176" rx="36"/><rect class="lap" x="12" y="12" width="176" height="176" rx="36"/></svg>
+      <svg viewBox="-10 -10 220 220" focusable="false"><polygon class="track" points="100,16 122.3,75.3 185.6,78.2 136.1,117.7 152.9,178.8 100,144 47.1,178.8 63.9,117.7 14.4,78.2 77.7,75.3"/><polygon class="lap" points="100,16 122.3,75.3 185.6,78.2 136.1,117.7 152.9,178.8 100,144 47.1,178.8 63.9,117.7 14.4,78.2 77.7,75.3"/></svg>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="icons"><div class="wrap two">
+  <div><span class="num">03 · morph on press</span><h2 class="big">One icon, two states.</h2><p class="lead"><code>morph</code> takes any <code>d</code> string. The shapes do not need the same number of points or parts: they are matched for you, and the end is the exact target. Press a button, press it again mid-way.</p></div>
+  <div class="code"><h3>running below</h3><pre>btn.addEventListener('click', () => {
+  const on = btn.getAttribute('aria-pressed') !== 'true'
+  btn.setAttribute('aria-pressed', on)
+  tweenTo(icon, { morph: on ? btn.dataset.b : btn.dataset.a,
+    duration: 0.5, easing: 'inOut3' })
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo">
+    <div class="icons">
+      <button class="icon" type="button" aria-pressed="false" aria-label="Play"
+        data-a="M7 4 L13 8 L13 16 L7 20 Z M13 8 L19 12 L19 12 L13 16 Z"
+        data-b="M6 4 L10 4 L10 20 L6 20 Z M14 4 L18 4 L18 20 L14 20 Z"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4 L13 8 L13 16 L7 20 Z M13 8 L19 12 L19 12 L13 16 Z"/></svg></button>
+      <button class="icon" type="button" aria-pressed="false" aria-label="Menu"
+        data-a="M4 5.5 L20 5.5 L20 8.5 L4 8.5 Z M4 10.5 L20 10.5 L20 13.5 L4 13.5 Z M4 15.5 L20 15.5 L20 18.5 L4 18.5 Z"
+        data-b="M6.1 4 L20 17.9 L17.9 20 L4 6.1 Z M17.9 4 L20 6.1 L6.1 20 L4 17.9 Z M12 12 L12 12 L12 12 L12 12 Z"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5 L20 5.5 L20 8.5 L4 8.5 Z M4 10.5 L20 10.5 L20 13.5 L4 13.5 Z M4 15.5 L20 15.5 L20 18.5 L4 18.5 Z"/></svg></button>
+      <button class="icon" type="button" aria-pressed="false" aria-label="Add"
+        data-a="M10.5 4 L13.5 4 L13.5 10.5 L20 10.5 L20 13.5 L13.5 13.5 L13.5 20 L10.5 20 L10.5 13.5 L4 13.5 L4 10.5 L10.5 10.5 Z"
+        data-b="M3.5 12.5 L5.6 10.4 L9.5 14.3 L18.4 5.4 L20.5 7.5 L9.5 18.5 Z"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4 L13.5 4 L13.5 10.5 L20 10.5 L20 13.5 L13.5 13.5 L13.5 20 L10.5 20 L10.5 13.5 L4 13.5 L4 10.5 L10.5 10.5 Z"/></svg></button>
+    </div>
+    <p class="cap">play ↔ pause · menu ↔ close · add ↔ done</p>
+  </div>
+</div></section>
+
+<section class="sec" id="shapes"><div class="wrap two">
+  <div><span class="num">04 · mode + even</span><h2 class="big">Turn, don't fold.</h2><p class="lead"><code>mode: 'rotational'</code> swings each point round the centre instead of sliding it straight, so shapes spin into each other. <code>even</code> spreads points evenly along both outlines for a smoother blend; it lives in <code>mugitu/svg-even</code>, 0.40 kB gz more.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('#shape', {
+  morph: { to: '#' + name, mode, even: 64 },
+  duration: 1, easing: 'inOut3'
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo stage">
+    <svg viewBox="0 0 200 200" role="img" aria-labelledby="shape-t" focusable="false">
+      <title id="shape-t">A shape that morphs into the one you pick</title>
+      <defs>
+        <path id="blob" d="M108 16 C160 20 190 62 172 104 C156 142 178 176 128 184 C82 192 30 168 24 120 C18 78 56 12 108 16 Z"/>
+        <polygon id="star" points="100,16 122.3,75.3 185.6,78.2 136.1,117.7 152.9,178.8 100,144 47.1,178.8 63.9,117.7 14.4,78.2 77.7,75.3"/>
+        <path id="heart" d="M100 176 C40 132 12 100 22 66 C32 32 76 24 100 60 C124 24 168 32 178 66 C188 100 160 132 100 176 Z"/>
+        <circle id="circle" cx="100" cy="100" r="84"/>
+      </defs>
+      <path id="shape" d="M108 16 C160 20 190 62 172 104 C156 142 178 176 128 184 C82 192 30 168 24 120 C18 78 56 12 108 16 Z"/>
+    </svg>
+    <div class="tools" role="group" aria-label="Pick a shape">
+      <button type="button" data-shape="blob" aria-pressed="true">blob</button>
+      <button type="button" data-shape="star" aria-pressed="false">star</button>
+      <button type="button" data-shape="heart" aria-pressed="false">heart</button>
+      <button type="button" data-shape="circle" aria-pressed="false">circle</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="mode" aria-pressed="false">mode: rotational</button>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec end"><div class="wrap">
+  <span class="num">import 'mugitu/svg' · import 'mugitu/svg-even'</span>
+  <h2 class="big">Every line, every shape.</h2>
+  <p class="lead">trace and morph work on paths, rects, circles, ellipses, lines and polygons, with the same tweens, sequences and scroll you already use.</p>
+  <div class="ctas"><a class="btn fill" href="/#features">All features</a><a class="btn" href="/docs/svg">Read the docs</a><a class="btn" href="/features/path">Next: path</a></div>
+</div></section>
