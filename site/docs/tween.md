@@ -46,6 +46,30 @@ tweenFrom('.title', { y: 40, autoAlpha: 0 })
 | `set(targets, vars)` | writes the values now, with no animation |
 | `defaults(vars)` | changes the default options of the tweens created after it, and returns the new defaults |
 
+The four side by side: each row is a copy of the same box.
+
+```html demo
+<div class="row"><span class="mono">to</span><div class="box a"></div></div>
+<div class="row"><span class="mono">from</span><div class="box b"></div></div>
+<div class="row"><span class="mono">fromTo</span><div class="box c"></div></div>
+<div class="row"><span class="mono">set</span><div class="box d"></div></div>
+```
+
+```css demo
+.row { width: 300px; justify-content: flex-start; align-items: center }
+.mono { width: 56px; color: #b3ae9f }
+.box { width: 36px; height: 36px }
+```
+
+```js demo
+import { tweenTo, tweenFrom, tweenFromTo, set } from 'mugitu'
+
+tweenTo('.a', { x: 160, duration: 1 })
+tweenFrom('.b', { x: 160, duration: 1 })
+tweenFromTo('.c', { x: [80, 160], duration: 1 })
+set('.d', { x: 160 })
+```
+
 ```js
 tweenFromTo('.bar', { scaleX: [0, 1], autoAlpha: [0, 1] })
 set('.item', { y: -40, autoAlpha: 0 })
@@ -68,6 +92,24 @@ On plain objects, the value is assigned directly. Use a dotted key for nested va
 ```js
 const mesh = { position: { x: 0, y: 0 } }
 tweenTo(mesh, { 'position.y': 2, duration: 1 })
+```
+
+A plain object has no look of its own: here `onUpdate` writes its value into the page.
+
+```html demo
+<p class="big mono" id="out">0.00</p>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const mesh = { position: { x: 0, y: 0 } }
+const out = document.getElementById('out')
+tweenTo(mesh, {
+  'position.y': 2,
+  duration: 2,
+  onUpdate: () => { out.textContent = mesh.position.y.toFixed(2) }
+})
 ```
 
 ## Options
@@ -96,6 +138,28 @@ tweenTo(mesh, { 'position.y': 2, duration: 1 })
 
 The callbacks are listed under [events](#events).
 
+The same move with three curves, and `repeat` with `yoyo` so it runs back and forth.
+
+```html demo
+<div class="row"><span class="mono">linear</span><div class="dot e1"></div></div>
+<div class="row"><span class="mono">out3</span><div class="dot e2"></div></div>
+<div class="row"><span class="mono">inOut3</span><div class="dot e3"></div></div>
+```
+
+```css demo
+.row { width: 320px; justify-content: flex-start; align-items: center }
+.mono { width: 64px; color: #b3ae9f }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const loop = { x: 220, duration: 1.2, repeat: -1, yoyo: true, repeatDelay: 0.3 }
+tweenTo('.e1', { ...loop, easing: 'linear' })
+tweenTo('.e2', { ...loop, easing: 'out3' })
+tweenTo('.e3', { ...loop, easing: 'inOut3' })
+```
+
 ## Values
 
 | value | example |
@@ -119,6 +183,26 @@ tweenTo('.dot', {
 })
 ```
 
+
+```html demo
+<div class="row"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+```
+
+```css demo
+.row { width: 300px; justify-content: flex-start; gap: 4px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+tweenTo('.dot', {
+  x: (i) => i * 40,
+  backgroundColor: 'hsl(200, 80%, 50%)',
+  width: '+=20',
+  duration: 1
+})
+```
+
 ### DOM properties
 
 | property | what it is |
@@ -138,6 +222,30 @@ tweenTo('.dot', {
 
 All transform properties are combined into one `transform`. The element's existing transform (and the CSS `translate`, `rotate` and `scale` properties) is read the first time and kept, not overwritten. While a tween runs, the transform goes 3D so the browser can give it its own layer; at rest it is 2D again.
 
+`autoAlpha`, `transformOrigin` and a CSS variable, each on its own box.
+
+```html demo
+<div class="row">
+  <div class="box fade"></div>
+  <div class="box corner"></div>
+  <div class="box glow"></div>
+</div>
+```
+
+```css demo
+.row { gap: 48px }
+.glow { --size: 0px; box-shadow: 0 0 var(--size) #fff447 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const loop = { duration: 1, repeat: -1, yoyo: true }
+tweenTo('.fade', { autoAlpha: 0, ...loop })
+tweenTo('.corner', { rotate: 90, transformOrigin: '0% 100%', ...loop })
+tweenTo('.glow', { '--size': '28px', ...loop })
+```
+
 ### Keyframes
 
 An array is a list of values the property passes through, evenly spaced.
@@ -145,6 +253,21 @@ An array is a list of values the property passes through, evenly spaced.
 ```js
 tweenTo('.ball', { y: [0, -120, 0], duration: 1 })
 tweenTo('.ball', { x: [null, 100, 50] }) // null: start where it is
+```
+
+
+```html demo
+<div class="dot ball"></div>
+```
+
+```css demo
+.ball { margin-top: 120px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+tweenTo('.ball', { y: [0, -120, 0], duration: 1, repeat: -1, repeatDelay: 0.3 })
 ```
 
 To move several properties together with steps at chosen points, use `keyframes` with percentages. `easingEach` is the curve inside each step; `easing` is applied to the whole tween.
@@ -155,6 +278,27 @@ tweenTo('.card', {
   easingEach: 'inOut2',
   easing: 'linear',
   duration: 1.2
+})
+```
+
+
+```html demo
+<div class="box card"></div>
+```
+
+```css demo
+.card { width: 120px; height: 80px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+tweenTo('.card', {
+  keyframes: { '50%': { y: -40, rotate: 5 }, '100%': { y: 0, rotate: 0 } },
+  easingEach: 'inOut2',
+  easing: 'linear',
+  duration: 1.2,
+  repeat: -1
 })
 ```
 
@@ -185,9 +329,54 @@ tweenFrom('.grid .cell', {
 })
 ```
 
+A number, then the grid spreading from its center.
+
+```html demo
+<div class="row line"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+<div class="grid"></div>
+```
+
+```css demo
+.grid { display: grid; grid-template-columns: repeat(8, 18px); gap: 6px }
+.cell { width: 18px; height: 18px; border-radius: 4px; background: #e02bd1 }
+```
+
+```js demo
+import { tweenFrom } from 'mugitu'
+
+const grid = document.querySelector('.grid')
+grid.innerHTML = '<i class="cell"></i>'.repeat(48)
+
+tweenFrom('.line .dot', { y: -30, autoAlpha: 0, lag: 0.1 })
+tweenFrom('.grid .cell', {
+  scale: 0,
+  lag: { each: 0.05, from: 'center', grid: [6, 8] }
+})
+```
+
 ## overwrite
 
 A standalone tween is created with `overwrite` on. When it starts, it takes its properties away from other running tweens on the same targets. Those tweens get `onInterrupt`, and a tween left with no properties is killed. Set `overwrite: false` to let both run. Children of a [sequence](/docs/sequence) never overwrite each other.
+
+The second tween starts halfway and takes `x` away from the first one.
+
+```html demo
+<div class="row"><div class="box"></div></div>
+<p class="mono" id="log">running</p>
+```
+
+```css demo
+.row { width: 100% }
+```
+
+```js demo
+import { tweenTo, wait } from 'mugitu'
+
+const log = document.getElementById('log')
+tweenTo('.box', { x: 200, rotate: 180, duration: 2,
+  onInterrupt: () => { log.textContent = 'x taken: rotate keeps going' } })
+wait(0.8, () => tweenTo('.box', { x: -200, duration: 1 }))
+```
 
 ## The returned animation
 
@@ -222,6 +411,30 @@ Every tween function returns an animation. Sequences have the same methods.
 
 Writing `progress`, `time` and the other read / write properties jumps, like `seek`.
 
+The methods on buttons. The number is `progress`.
+
+```html demo
+<div class="row" style="width:300px;justify-content:flex-start"><div class="box"></div></div>
+<div class="row">
+  <button data-do="play">play</button><button data-do="pause">pause</button>
+  <button data-do="reverse">reverse</button><button data-do="restart">restart</button>
+</div>
+<p class="mono" id="p">0.00</p>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const p = document.getElementById('p')
+const anim = tweenTo('.box', {
+  x: 240, rotate: 180, duration: 2, paused: true,
+  onUpdate: a => { p.textContent = a.progress.toFixed(2) }
+})
+document.querySelectorAll('[data-do]').forEach(b =>
+  b.addEventListener('click', () => anim[b.dataset.do]()))
+anim.play()
+```
+
 An animation is also a promise that resolves when it completes:
 
 ```js
@@ -243,6 +456,26 @@ async function intro() {
 | `onInterrupt` | another tween took its properties (overwrite) |
 
 Every callback receives the animation. Jumps (`seek`, writing `progress`) do not fire callbacks.
+
+
+```html demo
+<div class="row" style="width:340px;justify-content:flex-start"><div class="box"></div></div>
+<p class="mono" id="log">waiting</p>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const log = document.getElementById('log')
+tweenTo('.box', {
+  x: 280,
+  duration: 1.5,
+  delay: 0.3,
+  onStart: () => { log.textContent = 'onStart' },
+  onUpdate: anim => { log.textContent = 'onUpdate ' + anim.progress.toFixed(2) },
+  onComplete: () => { log.textContent = 'onComplete' }
+})
+```
 
 ```js
 tweenTo('.box', {
@@ -277,6 +510,29 @@ window.addEventListener('pointermove', e => { followX(e.clientX); setY(e.clientY
 ```
 
 `follow` reuses one tween while it runs, so calling it on every pointer event is cheap.
+
+Move the pointer over the demo: `follow` eases `x`, `setter` writes `y` at once.
+
+```html demo
+<div class="dot cursor"></div>
+<p class="mono hint">move the pointer here</p>
+```
+
+```css demo
+.cursor { position: absolute; left: 50%; top: 50%; margin: -12px }
+.hint { position: absolute; bottom: 12px; color: #b3ae9f }
+```
+
+```js demo
+import { setter, follow } from 'mugitu'
+
+const setY = setter('.cursor', 'y', 'px')
+const followX = follow('.cursor', 'x', { duration: 0.4 })
+addEventListener('pointermove', e => {
+  followX(e.clientX - innerWidth / 2)
+  setY(e.clientY - innerHeight / 2)
+})
+```
 
 An adapter is checked before the DOM and plain objects. The last one added wins.
 
@@ -319,6 +575,29 @@ tweenTo('.marquee .item', {
 })
 ```
 
+
+```html demo
+<div class="marquee"><div class="item big">download less · animate more · download less · animate more · download less · animate more · download less · animate more · </div></div>
+```
+
+```css demo
+.marquee { width: 100%; overflow: hidden }
+.item { white-space: nowrap; width: max-content }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { wrap } from 'mugitu/utils'
+
+tweenTo('.marquee .item', {
+  x: '-=500',
+  duration: 10,
+  easing: 'linear',
+  repeat: -1,
+  modify: { x: v => wrap(-500, 0, parseFloat(v)) }
+})
+```
+
 A counter: animate a plain object and show it.
 
 ```js
@@ -332,6 +611,24 @@ tweenTo(counter, {
 })
 ```
 
+
+```html demo
+<p class="big mono count">0</p>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const counter = { value: 0 }
+const out = document.querySelector('.count')
+tweenTo(counter, {
+  value: 1250,
+  duration: 2,
+  round: 'value',
+  onUpdate: () => { out.textContent = String(counter.value) }
+})
+```
+
 Hover in and out with one tween:
 
 ```js
@@ -339,6 +636,24 @@ const hover = tweenTo('.button', { scale: 1.1, duration: 0.2, paused: true })
 const btn = document.querySelector('.button')
 btn?.addEventListener('pointerenter', () => hover.play())
 btn?.addEventListener('pointerleave', () => hover.reverse())
+```
+
+
+```html demo
+<button class="button">Hover me</button>
+```
+
+```css demo
+.button { font-size: 18px; padding: 14px 26px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const hover = tweenTo('.button', { scale: 1.1, duration: 0.2, paused: true })
+const btn = document.querySelector('.button')
+btn.addEventListener('pointerenter', () => hover.play())
+btn.addEventListener('pointerleave', () => hover.reverse())
 ```
 
 ## Not supported
