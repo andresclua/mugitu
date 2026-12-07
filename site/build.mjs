@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
 import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
+import { demos } from './demo.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -18,6 +19,7 @@ await rm(out, { recursive: true, force: true })
 await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
+for (const f of ['demo.css', 'demo-frame.css', 'demo.js']) await cp(join(here, f), join(out, f))
 // the landing's pages get the shared nav and footer where they mark them
 for await (const f of walk(out)) if (f.endsWith('.html')) {
   const s = await readFile(f, 'utf8')
@@ -36,7 +38,7 @@ const pages = await Promise.all(files.map(async f => {
   for (const k of ['title', 'description', 'group', 'order']) if (!meta[k]) throw new Error(`site/docs/${f}: no ${k}`)
   if (!GROUPS.includes(meta.group)) throw new Error(`site/docs/${f}: group "${meta.group}" is not one of ${GROUPS.join(', ')}`)
   const toc = []
-  const html = marked.parse(src.slice(m[0].length)).replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, t) => {
+  const html = marked.parse(await demos(src.slice(m[0].length), f.slice(0, -3), out)).replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, t) => {
     const id = slugify(t)
     if (n === '2') toc.push([id, t])
     return `<h${n} id="${id}"><a href="#${id}">${t}</a></h${n}>`
@@ -62,7 +64,9 @@ const shell = ({ title, description, path, body, cur, head = '', bare = false })
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff447'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/docs.css">
-<link rel="stylesheet" href="/chrome.css">${head}
+<link rel="stylesheet" href="/chrome.css">
+<link rel="stylesheet" href="/demo.css">
+<script type="module" src="/demo.js"></script>${head}
 </head>
 <body class="docs${bare ? ' bare' : ''}">
 <a class="skip" href="#content">Skip to content</a>

@@ -1,7 +1,7 @@
 // Behaviour checks of the built site in headless Chrome: what a visitor does (navigate, scroll, click) and what must
 // hold afterwards. Run after `npm run site`: node site/flows.mjs [name…]. Prints "ok: N flows" or the failures.
 import { createServer } from 'node:http'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile, rm, mkdir } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import puppeteer from 'puppeteer-core'
 
@@ -100,6 +100,12 @@ const FLOWS = {
     })
     must(n === 4, `story has ${n} steps with text`)
     must(seen, 'first step not visible with reduced motion')
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(800)
+    must(!(await page.$eval('.demo iframe', f => f.getAttribute('src'))), 'reduced motion: demo loaded before Play')
+    must(await page.$eval('.demo .replay', b => b.textContent) === 'Play', 'reduced motion: no Play button')
+    await page.click('.demo .replay'); await wait(800)
+    must(await page.$eval('.demo iframe', f => f.getAttribute('src')), 'Play did not load the demo')
   },
   'products-explore': async page => {
     await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(800)
@@ -128,6 +134,39 @@ const FLOWS = {
     await page.goto(base + '/docs/', { waitUntil: 'domcontentloaded' })
     const h2 = await page.$$eval('main h2', h => h.map(e => e.textContent.trim()))
     must(JSON.stringify(h2) === JSON.stringify(want.slice(0, -1)), `docs index groups ${JSON.stringify(h2)}`)
+  },
+  'demo-loads': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    must(await page.$('.demo'), 'no .demo on /docs/tween')
+    must(!(await page.$eval('.demo:last-of-type iframe', f => f.getBoundingClientRect().top > innerHeight + 400 && f.getAttribute('src'))), 'a demo far below loaded before it was seen')
+    await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1500)
+    const moved = await page.$eval('.demo iframe', f => !!f.getAttribute('src') && [...f.contentDocument.querySelectorAll('body *')].some(e => getComputedStyle(e).transform !== 'none'))
+    must(moved, 'the first demo did not load or nothing moved after 1.5 s')
+  },
+  'demo-replay': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1200)
+    const n = await page.$eval('.demo iframe', f => new Promise(r => { f.addEventListener('load', () => r(1), { once: true }); f.closest('.demo').querySelector('.replay').click(); setTimeout(() => r(0), 3000) }))
+    must(n, 'Replay did not reload the iframe')
+  },
+  'demo-tabs': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    const tabs = await page.$$eval('.demo:first-of-type [role=tab]', t => t.map(e => e.textContent))
+    must(JSON.stringify(tabs) === '["HTML","CSS","JS"]', `tabs ${tabs}`)
+    await page.focus('.demo [role=tab][aria-selected=true]'); await page.keyboard.press('ArrowRight')
+    const [focus, shown] = await page.evaluate(() => { const t = document.activeElement; return [t.textContent, !document.getElementById(t.getAttribute('aria-controls')).hidden] })
+    must(focus === 'HTML' && shown, `after ArrowRight focus is ${focus}, panel shown ${shown}`)
+  },
+  'demo-errors-stay-inside': async page => {
+    await mkdir(join(out, 'demos/_flow'), { recursive: true })
+    await writeFile(join(out, 'demos/_flow/err.html'), '<!DOCTYPE html><script>throw new Error("inside")</script>')
+    try {
+      await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+      await page.evaluate(() => { window.__errs = []; addEventListener('error', e => __errs.push(e.message)); document.querySelector('.demo iframe').src = '/demos/_flow/err.html' }); await wait(1200)
+      must(await page.$eval('.demo iframe', f => f.getAttribute('src')) === '/demos/_flow/err.html', 'test demo did not load')
+      const errs = await page.evaluate(() => __errs)
+      must(!errs.length, `the page saw the demo error: ${errs}`)
+    } finally { await rm(join(out, 'demos/_flow'), { recursive: true, force: true }) }
   },
   'no-snap-in-source': async () => {
     for (const f of ['site.js', 'ink.js', 'physics.js']) {

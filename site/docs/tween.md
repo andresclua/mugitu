@@ -18,6 +18,24 @@ tweenTo('.box', { x: 200, rotate: 90, duration: 1, easing: 'out3' })
 tweenFrom('.title', { y: 40, autoAlpha: 0 })
 ```
 
+Here is one running. Press Replay to see it again, and open the HTML and CSS tabs to see the whole page.
+
+```html demo
+<div class="box"></div>
+<p class="title big">Hello</p>
+```
+
+```css demo
+.title { margin: 0 }
+```
+
+```js demo
+import { tweenTo, tweenFrom } from 'mugitu'
+
+tweenTo('.box', { x: 120, rotate: 90, duration: 1, easing: 'out3' })
+tweenFrom('.title', { y: 40, autoAlpha: 0 })
+```
+
 ## Functions
 
 | function | what it does |
