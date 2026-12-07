@@ -1,0 +1,7 @@
+# la web: site/build.mjs genera _site/ (landing, docs, examples, cheatsheet, compare, tools, _redirects, sitemap)
+[build]
+  command = "node site/build.mjs"
+  publish = "_site"
+
+[build.environment]
+  NODE_VERSION = "24"
