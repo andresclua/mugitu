@@ -48,6 +48,9 @@ tweenFrom('.card', { y: 40, autoAlpha: 0, lag: 0.1, scroll: {
   toggleClass: 'active', once: true, markers: true, scroller: '.panel', inPin: '.pinned', remeasure: true, fastEnd: true
 } })
 const zone = scrollZone({ el: '.precios', toggleClass: { targets: '.nav', className: 'dark' } })
+scrollZone({ el: '.precios', markers: { startColor: '#fff447', endColor: 'orange', indent: 20 } })
+// @ts-expect-error fontSize is not an option
+scrollZone({ el: '.precios', markers: { fontSize: 12 } })
 zone.disable(); zone.enable(); zone.kill()
 scrollZone.batch('.tile', { interval: 0.1, max: 6, on: { enter: els => tweenTo(els, { y: 0 }) } })
 scrollZone.refresh(); const off: () => void = scrollZone.onRefresh(() => {}); off()
