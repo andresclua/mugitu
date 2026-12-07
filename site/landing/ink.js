@@ -78,7 +78,8 @@ void main(){
   float strokes = .5 + .5*sin((q.x*.6 + q.y + bend*.12)*uRes.y/uPx*.55);
   d *= mix(1., .82 + .18*strokes, smoothstep(.15, .5, d)*(1. - smoothstep(.75, 1., d)));
   // tramado aleatorio con grano que tiembla en pasos
-  float r = h21(floor(fc/uPx) + floor(t*14.)*vec2(7.31, 3.17));
+  // ponytail: mod keeps the hash input small; with a raw t the float runs out of precision after ~5 min and the grain freezes
+  float r = h21(floor(fc/uPx) + mod(floor(t*14.), 61.)*vec2(7.31, 3.17));
   float edge = mix(.16, .32, grM);
   float yel = smoothstep(.5 - edge, .5 + edge, d);
   float mag = smoothstep(.16 - edge*.5, .5, d);
