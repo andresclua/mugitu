@@ -1,0 +1,267 @@
+{
+ "measured": "2026-12-07",
+ "versions": {
+  "mugitu": "0.1.0-dev",
+  "gsap": "3.15.1",
+  "anime": "5.0.0",
+  "motion": "15.0.1"
+ },
+ "jobs": [
+  {
+   "id": "tween",
+   "job": "One tween",
+   "libs": {
+    "mugitu": {
+     "imports": "tweenTo",
+     "kB": 8.761
+    },
+    "gsap": {
+     "imports": "gsap.to",
+     "kB": 27.817
+    },
+    "anime": {
+     "imports": "animate",
+     "kB": 14.508
+    },
+    "motion": {
+     "imports": "animate",
+     "kB": 29.533
+    }
+   }
+  },
+  {
+   "id": "sequence",
+   "job": "A timeline of three tweens",
+   "libs": {
+    "mugitu": {
+     "imports": "sequence",
+     "kB": 9.93
+    },
+    "gsap": {
+     "imports": "gsap.timeline",
+     "kB": 27.839
+    },
+    "anime": {
+     "imports": "createTimeline",
+     "kB": 17.763
+    },
+    "motion": {
+     "imports": "animate (sequence)",
+     "kB": 29.559
+    }
+   }
+  },
+  {
+   "id": "scroll",
+   "job": "A tween scrubbed by scroll",
+   "libs": {
+    "mugitu": {
+     "imports": "tweenTo + scroll",
+     "kB": 12.166
+    },
+    "gsap": {
+     "imports": "gsap.to + ScrollTrigger",
+     "kB": 45.465
+    },
+    "anime": {
+     "imports": "animate + onScroll",
+     "kB": 18.818
+    },
+    "motion": {
+     "imports": "animate + scroll",
+     "kB": 32.229
+    }
+   }
+  },
+  {
+   "id": "pin",
+   "job": "Scroll with a pinned section",
+   "libs": {
+    "mugitu": {
+     "imports": "tweenTo + scroll + pin",
+     "kB": 13.103
+    },
+    "gsap": {
+     "imports": "gsap.to + ScrollTrigger",
+     "kB": 45.471
+    },
+    "anime": null,
+    "motion": null
+   }
+  },
+  {
+   "id": "split",
+   "job": "Split text into words and animate them in",
+   "libs": {
+    "mugitu": {
+     "imports": "split + tweenFrom",
+     "kB": 10.744
+    },
+    "gsap": {
+     "imports": "SplitText + gsap.from",
+     "kB": 30.983
+    },
+    "anime": {
+     "imports": "splitText + animate",
+     "kB": 19.284
+    },
+    "motion": null
+   }
+  },
+  {
+   "id": "layout",
+   "job": "Animate a layout change (FLIP)",
+   "libs": {
+    "mugitu": {
+     "imports": "alter",
+     "kB": 14.087
+    },
+    "gsap": {
+     "imports": "Flip",
+     "kB": 36.627
+    },
+    "anime": {
+     "imports": "createLayout",
+     "kB": 26.552
+    },
+    "motion": {
+     "imports": "animateLayout",
+     "kB": 37.068
+    }
+   }
+  },
+  {
+   "id": "draw",
+   "job": "Draw an SVG stroke",
+   "libs": {
+    "mugitu": {
+     "imports": "svg (trace)",
+     "kB": 14.957
+    },
+    "gsap": {
+     "imports": "DrawSVG",
+     "kB": 29.469
+    },
+    "anime": {
+     "imports": "svg.createDrawable",
+     "kB": 15.782
+    },
+    "motion": {
+     "imports": "animate (pathLength)",
+     "kB": 29.532
+    }
+   }
+  },
+  {
+   "id": "morph",
+   "job": "Morph one SVG shape into another",
+   "libs": {
+    "mugitu": {
+     "imports": "svg (morph)",
+     "kB": 14.96
+    },
+    "gsap": {
+     "imports": "MorphSVG",
+     "kB": 36.729
+    },
+    "anime": {
+     "imports": "svg.morphTo",
+     "kB": 15.779
+    },
+    "motion": null
+   }
+  },
+  {
+   "id": "along",
+   "job": "Move along an SVG path, turning with it",
+   "libs": {
+    "mugitu": {
+     "imports": "path (along)",
+     "kB": 12.637
+    },
+    "gsap": {
+     "imports": "MotionPath",
+     "kB": 36.592
+    },
+    "anime": {
+     "imports": "svg.createMotionPath",
+     "kB": 15.775
+    },
+    "motion": null
+   }
+  },
+  {
+   "id": "scramble",
+   "job": "Scramble text into new text",
+   "libs": {
+    "mugitu": {
+     "imports": "text (scramble)",
+     "kB": 10.72
+    },
+    "gsap": {
+     "imports": "ScrambleText",
+     "kB": 31.367
+    },
+    "anime": {
+     "imports": "scrambleText",
+     "kB": 16.393
+    },
+    "motion": null
+   }
+  },
+  {
+   "id": "drag",
+   "job": "Drag with inertia on release",
+   "libs": {
+    "mugitu": {
+     "imports": "drag + fling",
+     "kB": 13.676
+    },
+    "gsap": {
+     "imports": "Draggable + Inertia",
+     "kB": 43.348
+    },
+    "anime": {
+     "imports": "createDraggable",
+     "kB": 22.276
+    },
+    "motion": {
+     "imports": "drag",
+     "kB": 28.072
+    }
+   }
+  },
+  {
+   "id": "gesture",
+   "job": "Wheel, touch and pointer gestures",
+   "libs": {
+    "mugitu": {
+     "imports": "gesture",
+     "kB": 3.077
+    },
+    "gsap": {
+     "imports": "Observer",
+     "kB": 31.583
+    },
+    "anime": null,
+    "motion": null
+   }
+  },
+  {
+   "id": "launch",
+   "job": "Throw with speed, angle and gravity",
+   "libs": {
+    "mugitu": {
+     "imports": "launch",
+     "kB": 9.3
+    },
+    "gsap": {
+     "imports": "Physics2D",
+     "kB": 28.552
+    },
+    "anime": null,
+    "motion": null
+   }
+  }
+ ]
+}

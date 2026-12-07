@@ -38,6 +38,7 @@ pages.sort((a, b) => a.order - b.order)
 const side = cur => `<nav class="side" aria-label="Docs"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a>
 <p class="side-h">Docs</p><ul>${pages.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>
 <p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul>
+<p class="side-h">Compare</p><ul>${[['/compare', 'All libraries'], ['/compare/gsap', 'vs GSAP'], ['/compare/anime', 'vs anime.js'], ['/compare/motion', 'vs Motion']].map(([h, t]) => `<li><a href="${h}"${cur === h ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul>
 <p class="side-h">Site</p><ul><li><a href="/examples/">Examples</a></li><li><a href="/">Home</a></li></ul></nav>`
 
 const shell = ({ title, description, path, body, cur, head = '' }) => `<!DOCTYPE html>
@@ -98,6 +99,13 @@ for (const name of await readdir(join(here, 'tools'))) {
   await build({ entryPoints: [join(dir, 'script.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, path, 'script.js'), logLevel: 'warning' })
   await writeFile(join(out, path, 'index.html'), shell({ ...meta, path, cur: name, body: page.replace(/<!--\{[\s\S]*?\}-->/, ''), head: `\n<script type="module" src="${path}/script.js"></script>` }))
   urls.push(path)
+}
+
+// ---- pages built from data (each module returns [{ path, title, description, body }])
+for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {
+  await mkdir(join(out, pg.path), { recursive: true })
+  await writeFile(join(out, pg.path, 'index.html'), shell({ ...pg, cur: pg.path }))
+  urls.push(pg.path)
 }
 
 // ---- sitemap

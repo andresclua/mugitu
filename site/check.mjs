@@ -14,14 +14,15 @@ const server = createServer(async (req, res) => {
 }).listen(0)
 const base = `http://localhost:${server.address().port}`
 const paths = ['/docs/', ...(await readdir(join(out, 'docs'), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => `/docs/${d.name}`),
-  ...(await readdir(join(out, 'tools'))).map(n => `/tools/${n}`)]
+  ...(await readdir(join(out, 'tools'))).map(n => `/tools/${n}`), '/compare', ...['gsap', 'anime', 'motion'].map(n => `/compare/${n}`),
+  '/', ...(await readdir(join(out, 'features'))).map(f => `/features/${f}`), '/examples/']
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 const bad = []
 for (const path of paths) {
   // the text is in the HTML: the first paragraph of the body must be there with JS off
   const html = await (await fetch(base + path)).text()
-  if (!/<main id="content">[\s\S]*<p[ >]/.test(html)) bad.push(`${path}: no text in the served HTML`)
+  if (!/<main[^>]*>[\s\S]*<p[ >]/.test(html)) bad.push(`${path}: no text in the served HTML`)
   for (const width of [1440, 390]) {
     const page = await browser.newPage()
     const errs = []

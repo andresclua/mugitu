@@ -3,7 +3,8 @@ const NUM = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi
 // the 18 names the reference knows; transparent is white at alpha 0
 const NAMES = { aqua: '0ff', lime: '0f0', silver: 'c0c0c0', black: '000', maroon: '800000', teal: '008080', blue: '00f', navy: '000080', white: 'fff',
   olive: '808000', yellow: 'ff0', orange: 'ffa500', gray: '808080', purple: '800080', green: '008000', red: 'f00', pink: 'ffc0cb', cyan: '0ff', transparent: 'fff0' }
-const COLOR = RegExp(`#[\\da-f]{3,8}\\b|(?:rgba?|hsla?)\\([^)]*\\)|\\b(?:${Object.keys(NAMES).join('|')})\\b`, 'gi')
+// built on first use: top-level code a bundle cannot drop would stay in every bundle that touches this file
+let COLOR
 export const r4 = x => Math.round(x * 1e4) / 1e4
 
 function hsl(h, s, l) {
@@ -29,7 +30,7 @@ export function toRgba(c) {
 export function parse(v) {
   if (typeof v === 'number') return { num: true, nums: [v], parts: ['', ''], unit: '', round: [] }
   let s = String(v).trim()
-  s = s.replace(COLOR, c => { const [r, g, b, a] = toRgba(c); return `rgba(${r}, ${g}, ${b}, ${a})` })
+  s = s.replace(COLOR ||= RegExp(`#[\\da-f]{3,8}\\b|(?:rgba?|hsla?)\\([^)]*\\)|\\b(?:${Object.keys(NAMES).join('|')})\\b`, 'gi'), c => { const [r, g, b, a] = toRgba(c); return `rgba(${r}, ${g}, ${b}, ${a})` })
   const nums = [], round = [], parts = []
   let last = 0, m
   NUM.lastIndex = 0
