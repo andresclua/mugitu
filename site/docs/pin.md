@@ -51,6 +51,7 @@ import 'mugitu/pin'
 tweenTo('.intro h2', {
   scale: 1.5,
   scroll: {
+    markers: true,
     el: '.intro',
     pin: true,
     to: '+=400',
@@ -117,6 +118,7 @@ import 'mugitu/pin'
 
 // pinned 20 px below the top of the demo, for the height of .steps
 scrollZone({
+  markers: true,
   el: '.steps',
   pin: '.steps .visual',
   from: { element: 'top', screen: 'top+=20' },
@@ -196,6 +198,7 @@ tweenTo('.gallery .track', {
   xPercent: -75,
   easing: 'linear',
   scroll: {
+    markers: true,
     el: '.gallery',
     pin: true,
     to: '+=1200',
@@ -233,7 +236,7 @@ import { sequence } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/pin'
 
-sequence({ scroll: { el: '.chapter', pin: true, to: '+=900', attached: true, anticipatePin: 1 } })
+sequence({ scroll: { markers: true, el: '.chapter', pin: true, to: '+=900', attached: true, anticipatePin: 1 } })
   .tweenFrom('.chapter .title', { y: 60, autoAlpha: 0 })
   .tweenFrom('.chapter .image', { scale: 0.4, autoAlpha: 0 }, '<0.2')
   .tweenTo('.chapter .title', { autoAlpha: 0 }, '+=0.5')
@@ -288,7 +291,7 @@ import { scrollZone } from 'mugitu/scroll'
 import 'mugitu/pin'
 
 document.querySelectorAll('.stack .card').forEach(card => {
-  scrollZone({ el: card, pin: true, pinSpacing: false, to: '+=100%' })
+  scrollZone({ markers: true, el: card, pin: true, pinSpacing: false, to: '+=100%' })
 })
 ```
 

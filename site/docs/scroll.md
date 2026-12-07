@@ -40,7 +40,7 @@ tweenFrom('.card', {
   y: 40,
   autoAlpha: 0,
   lag: 0.1,
-  scroll: { el: '.cards' }
+  scroll: { markers: true, el: '.cards' }
 })
 ```
 
@@ -211,6 +211,7 @@ tweenTo('.badge', {
   x: 200,
   duration: 1.5,
   scroll: {
+    markers: true,
     el: '.section',
     on: {
       enter: 'play',
@@ -270,7 +271,7 @@ Scroll fast, then stop: with `friction` the boxes catch up a moment later.
 import { sequence } from 'mugitu'
 import 'mugitu/scroll'
 
-sequence({ scroll: { el: '.story', attached: true, friction: 0.4 } })
+sequence({ scroll: { markers: true, el: '.story', attached: true, friction: 0.4 } })
   .tweenTo('.story .a', { x: 150 })
   .tweenTo('.story .b', { rotate: 90 })
 ```
@@ -311,6 +312,7 @@ The bar turns pink while `.pricing` is in its zone:
 import { scrollZone } from 'mugitu/scroll'
 
 scrollZone({
+  markers: true,
   el: '.pricing',
   toggleClass: { targets: '.nav', className: 'dark' }
 })
@@ -494,6 +496,7 @@ import 'mugitu/snap'
 
 sequence({
   scroll: {
+    markers: true,
     el: '.steps',
     from: { element: 'top', screen: 'top' },
     to: '+=400',
@@ -545,7 +548,7 @@ tweenFromTo('.progress', {
   scaleX: [0, 1],
   transformOrigin: 'left center',
   easing: 'linear',
-  scroll: { el: 'body', from: { element: 'top', screen: 'top' }, to: { element: 'bottom', screen: 'bottom' }, attached: true }
+  scroll: { markers: true, el: 'body', from: { element: 'top', screen: 'top' }, to: { element: 'bottom', screen: 'bottom' }, attached: true }
 })
 ```
 
@@ -580,6 +583,7 @@ import { tweenTo } from 'mugitu'
 import { scrollZone } from 'mugitu/scroll'
 
 scrollZone({
+  markers: true,
   el: 'main',
   on: { update: self => tweenTo('.card', { skewY: self.velocity / -300, duration: 0.4 }) }
 })
