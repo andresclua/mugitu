@@ -16,7 +16,7 @@ const base = `http://localhost:${server.address().port}`
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const must = (ok, msg) => { if (!ok) throw new Error(msg) }
 
-const CHROME_PAGES = ['/', '/features/split', '/features/scroll.html', '/examples/', '/examples/slingshot.html', '/docs/', '/docs/tween', '/tools/easing', '/compare']
+const CHROME_PAGES = ['/', '/features/split', '/features/scroll.html', '/examples/', '/examples/expand/', '/docs/', '/docs/tween', '/tools/easing', '/compare']
 const NAV = ['mugitu', 'Features', 'Examples', 'Docs', 'Join Discord']
 const EXTERNAL = ['https://discord.gg/Ffa4dqaUk', 'https://www.npmjs.com/package/mugitu']
 
@@ -70,19 +70,19 @@ const FLOWS = {
       must(Math.abs(y2 - y) <= 5, `${label}: let go at ${y}, then moved to ${y2}`)
     }
     await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(1200)
-    await page.click('#nav a[href="/examples/"]'); await wait(3000)
-    await settle('home → examples', 1200)
+    await page.click('a[href="features/scroll.html"]'); await wait(3000)
+    await settle('home → scroll feature', 1200)
     await page.goto(base + '/features/scroll.html', { waitUntil: 'networkidle0' }); await wait(1200)
     await page.click('#nav a.logo'); await wait(3000)
     await settle('scroll page → home', 1400)
   },
   'old-page-zones-die': async page => {
-    await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(1200)
+    await page.goto(base + '/features/gesture.html', { waitUntil: 'networkidle0' }); await wait(1200)
     const alone = await page.evaluate(() => mugitu.scrollZone.all().length)
     await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(1200)
-    await page.click('#nav a[href="/examples/"]'); await wait(3000)
+    await page.click('a[href="features/gesture.html"]'); await wait(3000)
     const after = await page.evaluate(() => mugitu.scrollZone.all().length)
-    must(after <= alone, `examples has ${alone} scroll zones alone but ${after} after leaving home`)
+    must(after <= alone, `gesture has ${alone} scroll zones alone but ${after} after leaving home`)
   },
   'nav-steady': async page => {
     await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(800)
@@ -153,8 +153,8 @@ const FLOWS = {
   },
   'example-page': async page => {
     await page.setViewport({ width: 1440, height: 900 })
-    const r = await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' })
-    must(r.status() === 200, `/examples/scroll/expand/ answered ${r.status()}`)
+    const r = await page.goto(base + '/examples/expand/', { waitUntil: 'networkidle0' })
+    must(r.status() === 200, `/examples/expand/ answered ${r.status()}`)
     const got = await page.evaluate(() => {
       const d = document.querySelector('.demo.example'), f = d && d.querySelector('iframe'), tabs = d && d.querySelector('[role=tablist]')
       return { h1: document.querySelector('main h1')?.textContent.trim(), lead: !!document.querySelector('main .lead')?.textContent.trim(),
@@ -171,13 +171,13 @@ const FLOWS = {
   'example-reduced-motion': async page => {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
     const errs = []; page.on('pageerror', e => errs.push(e.message))
-    await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' }); await wait(800)
+    await page.goto(base + '/examples/expand/', { waitUntil: 'networkidle0' }); await wait(800)
     must(await page.$eval('.demo.example iframe', f => !!f.getAttribute('src')), 'reduced motion: the example waits for Play')
     must(!errs.length, errs.join(' | '))
   },
   'example-pin-reduced-motion': async page => {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-    await page.goto(base + '/demos/scroll-pin/1.html', { waitUntil: 'networkidle0' }); await wait(600)
+    await page.goto(base + '/demos/example-pin/1.html', { waitUntil: 'networkidle0' }); await wait(600)
     const seen = await page.evaluate(() => ['.step:nth-of-type(1)', '.step:nth-of-type(3)', '.s3'].map(q => getComputedStyle(document.querySelector(q)).visibility))
     must(seen.join() === 'hidden,visible,visible', `reduced motion shows the end state: step 1, step 3, .s3 = ${seen}`)
   },
@@ -204,13 +204,76 @@ const FLOWS = {
     for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => document.activeElement.classList.contains('cs-line'))) break }
     must(await page.evaluate(() => document.activeElement.classList.contains('cs-line')), 'Tab never reaches a line')
   },
+  'examples-index': async page => {
+    await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(400)
+    must(await page.$('body[data-no-pagefold]') && !(await page.$('#pagefold')), '/examples/ is still a Pagefold page')
+    const names = await page.$$eval('.filters button', bs => bs.map(b => b.textContent))
+    must(names[0] === 'All' && names.includes('Scroll') && !names.includes('CTA') && !names.includes('Canvas'), 'filters ' + names)
+    const cards = await page.$$eval('.ex', cs => cs.map(c => c.getAttribute('href')))
+    must(cards.length >= 6 && cards.every(h => /^\/examples\/[a-z-]+\/$/.test(h)), 'cards ' + cards.slice(0, 3))
+    for (const slug of ['product-slider', 'pricing', 'launch-hero', 'checkout-done', 'kanban', 'swipe-reviews', 'onboarding-path', 'magnetic-buttons', 'gallery-to-detail'])
+      must(cards.includes(`/examples/${slug}/`), `no card for ${slug}`)
+    for (const [type, n] of [['scroll', 6], ['physics', 6]]) {
+      await page.goto(base + '/examples/?type=' + type, { waitUntil: 'networkidle0' }); await wait(300)
+      const shown = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).length)
+      must(shown === n, `?type=${type} shows ${shown}, not ${n}`)
+      must(await page.$eval(`.filters button[data-type=${type}]`, b => b.getAttribute('aria-pressed') === 'true'), `?type=${type} is not pressed`)
+    }
+    // old bookmarks land on the new pages (Netlify reads _site/_redirects)
+    const red = await readFile(join(out, '_redirects'), 'utf8')
+    for (const o of ['shake-to-reveal', 'drop-it-in', 'pull-to-reveal', 'knock-down-the-tower', 'clear-the-path', 'slingshot'])
+      must(red.includes(`/examples/${o}.html /examples/${o}/ 301`), `no redirect for /examples/${o}.html`)
+  },
+  'examples-all': async page => {
+    await page.goto(base + '/examples/', { waitUntil: 'networkidle0' })
+    const hrefs = await page.$$eval('.ex', cs => cs.map(c => c.getAttribute('href')))
+    for (const still of [false, true]) {
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
+      for (const h of hrefs) {
+        const errs = []; const on = e => errs.push(e.message); page.on('pageerror', on)
+        await page.goto(base + h, { waitUntil: 'networkidle0' }); await wait(still ? 300 : 1200)
+        const f = await (await page.$('.demo.example iframe')).contentFrame()
+        const cta = await f.evaluate(() => { const c = document.querySelectorAll('[data-cta]'), r = c[0]?.getBoundingClientRect()
+          return { n: c.length, tag: c[0]?.tagName, text: c[0]?.textContent.trim(), seen: !!r && r.width > 0 && r.height > 0 && getComputedStyle(c[0]).visibility !== 'hidden' } })
+        page.off('pageerror', on)
+        must(!errs.length, `${h}${still ? ' (reduced)' : ''}: ${errs.join(' | ')}`)
+        must(cta.n === 1 && /^(A|BUTTON)$/.test(cta.tag) && cta.text && !/click me|locked/i.test(cta.text), `${h}: CTA ${JSON.stringify(cta)}`)
+        if (still || !(await f.$('[data-cta-later]'))) must(cta.seen, `${h}${still ? ' (reduced)' : ''}: the CTA is not visible`)
+        // nobody has to play to convert: with reduced motion the first click goes through, otherwise the second at most
+        // (data-cta-action: the click is the action itself, like switching to dark mode)
+        if (!(await f.$('[data-cta-later]'))) {
+          const through = await f.evaluate(n => { const c = document.querySelector('[data-cta]'); if (c.hasAttribute('data-cta-action')) return true
+            let ok = false; const spy = e => { ok = !e.defaultPrevented; e.preventDefault() }
+            addEventListener('click', spy); for (let i = 0; i < n && !ok; i++) c.click(); removeEventListener('click', spy); return ok }, still ? 1 : 2)
+          must(through, `${h}${still ? ' (reduced)' : ''}: clicking the CTA ${still ? 'once' : 'twice'} does not go through`)
+        }
+        const drag = await f.$('[data-drag-demo]')
+        if (drag && !still) {
+          // press in the middle of the part of it that is on screen (a track can be wider than the screen)
+          const b = await drag.boundingBox(), t0 = await drag.evaluate(e => getComputedStyle(e).transform), vp = page.viewport()
+          const cx = (Math.max(b.x, 0) + Math.min(b.x + b.width, vp.width)) / 2, cy = (Math.max(b.y, 0) + Math.min(b.y + b.height, vp.height)) / 2
+          await page.mouse.move(cx, cy); await page.mouse.down()
+          for (let i = 1; i <= 8; i++) { await page.mouse.move(cx - i * 15, cy); await wait(16) }
+          await page.mouse.up(); await wait(400)
+          must(t0 !== await drag.evaluate(e => getComputedStyle(e).transform), `${h}: dragging [data-drag-demo] did not move it`)
+        }
+      }
+    }
+  },
+  'product-slider-every-pack': async page => {
+    await page.goto(base + '/demos/example-product-slider/1.html', { waitUntil: 'networkidle0' }); await wait(500)
+    await page.mouse.move(700, 450)
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: 120 }); await wait(800) }
+    const t = await page.$eval('[data-cta]', c => c.textContent)
+    must(/\$159/.test(t), `the wheel stops at "${t}", the last pack is $159`)
+  },
   'examples-scroll-filter': async page => {
     await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)
     must(await page.$('.filters button[data-type=scroll]'), 'no Scroll filter on /examples/')
     await page.click('.filters button[data-type=scroll]'); await wait(400)
     const cards = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).map(c => ({ href: c.getAttribute('href'), np: c.hasAttribute('data-no-pagefold'), tags: c.querySelector('.tags')?.textContent || '' })))
     must(cards.length === 6, `Scroll shows ${cards.length} cards`)
-    for (const c of cards) must(/^\/examples\/scroll\/[a-z-]+\/$/.test(c.href) && c.np, `card ${JSON.stringify(c)}`)
+    for (const c of cards) must(/^\/examples\/[a-z-]+\/$/.test(c.href) && c.np, `card ${JSON.stringify(c)}`)
     must(cards.every(c => /Expand|Pin|Reveal|Path|Horizontal|Text/.test(c.tags)), 'a card does not show its category')
     const errs = []; page.on('pageerror', e => errs.push(e.message))
     await page.goto(base + cards[0].href, { waitUntil: 'networkidle0' }); await wait(600)

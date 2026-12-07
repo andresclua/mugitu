@@ -2,7 +2,8 @@
 title: Follow the delivery
 lead: The route draws itself and the rider moves along it, step by step, as the page scrolls.
 category: Path
-tags: Scroll, SVG, Pin
+tags: Scroll
+word: route.
 order: 4
 ---
 
@@ -22,7 +23,7 @@ order: 4
   </div>
   <ol class="status"><li>Picked up</li><li>Crossing the park</li><li>Almost there</li><li>Delivered</li></ol>
 </section>
-<section class="after"><p>Enjoy your meal.</p></section>
+<section class="after"><p>Enjoy your meal.</p><a class="cta" href="#" data-cta>Order lunch</a></section>
 ```
 
 ```css demo
@@ -39,6 +40,7 @@ h1 { font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.03em
 .status li.on { color: #f4f1e6 } .status li.on::before { content: '● '; color: #fff447 }
 .after { min-height: 70vh; display: grid; place-items: center; font-size: 22px; color: #b3ae9f }
 @media (max-width: 700px) { .map { grid-template-columns: 1fr; align-content: center } .status { grid-template-columns: 1fr 1fr; font-size: 14px } }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo

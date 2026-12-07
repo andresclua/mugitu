@@ -2,7 +2,8 @@
 title: A gallery that slides
 lead: Scroll down and the projects pass sideways, with a bar that tells you how far you are.
 category: Horizontal
-tags: Scroll, Pin
+tags: Scroll
+word: slide.
 order: 5
 ---
 
@@ -19,7 +20,7 @@ order: 5
   </div>
   <div class="progress"><i></i></div>
 </section>
-<section class="after"><p>Have a project in mind? hello@studiohale.example</p></section>
+<section class="after"><p>Have a project in mind? hello@studiohale.example</p><a class="cta" href="#" data-cta>Start a project</a></section>
 ```
 
 ```css demo
@@ -38,6 +39,7 @@ h1 { font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.03em
 .after { min-height: 70vh; display: grid; place-items: center; font-size: 22px; color: #b3ae9f; padding: 0 8vw; text-align: center }
 @media (max-width: 600px) { .card { width: 72vw } }
 @media (prefers-reduced-motion: reduce) { .gallery { overflow-x: auto } .progress { display: none } }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo

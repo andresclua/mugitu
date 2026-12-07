@@ -2,7 +2,8 @@
 title: Words that light up
 lead: A manifesto that reads itself to you: each word brightens as the scroll reaches it.
 category: Text
-tags: Scroll, Split
+tags: Scroll
+word: read.
 order: 6
 ---
 
@@ -12,7 +13,7 @@ order: 6
 <section class="read">
   <p class="manifesto">We think a neighbourhood is the people who say hello on the stairs. So we built a place to lend a ladder, find a sitter, and know who to call when the power goes out. No ads. No feeds. Just the street you live on.</p>
 </section>
-<section class="after"><p>Join 12,400 neighbours in 38 cities.</p></section>
+<section class="after"><p>Join 12,400 neighbours in 38 cities.</p><a class="cta" href="#" data-cta>Join your street</a></section>
 ```
 
 ```css demo
@@ -22,6 +23,7 @@ body { padding: 0; font-family: system-ui, sans-serif }
 .read { padding: 0 8vw }
 .manifesto { font-size: clamp(30px, 4.6vw, 62px); line-height: 1.12; font-weight: 800; letter-spacing: -.025em; margin: 0; max-width: 20ch }
 .after { min-height: 90vh; display: grid; place-items: center; font-size: 22px; color: #b3ae9f }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo

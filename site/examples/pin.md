@@ -2,7 +2,8 @@
 title: Steps that stay
 lead: The section holds still while three steps take turns, and the screen beside them follows.
 category: Pin
-tags: Scroll, Sequence
+tags: Scroll
+word: hold.
 order: 2
 ---
 
@@ -22,7 +23,7 @@ order: 2
     <div class="screen s3"><b>Paid</b><em>€4,180.00</em><small>Acme · just now</small></div>
   </div>
 </section>
-<section class="after"><p>No spreadsheets. Try it free for 30 days.</p></section>
+<section class="after"><p>No spreadsheets. Try it free for 30 days.</p><a class="cta" href="#" data-cta>Start invoicing free</a></section>
 ```
 
 ```css demo
@@ -48,6 +49,7 @@ h1 { font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.03em
 .s3 em { color: #6dffb3 }
 .after { min-height: 70vh; display: grid; place-items: center; font-size: 22px; color: #b3ae9f }
 @media (max-width: 600px) { .how { grid-template-columns: 1fr; gap: 24px; align-content: center } .phone { width: 150px } .steps { height: 200px } }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo

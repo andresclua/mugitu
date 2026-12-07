@@ -7,7 +7,7 @@ import { marked } from 'marked'
 import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
-import { exampleMeta, indexDiff } from './examples.mjs'
+import { exampleMeta, filterNames, filterKey, matches, redirects } from './examples.mjs'
 import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
@@ -154,7 +154,7 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
   urls.push(path)
 }
 
-// ---- examples: site/examples/<slug>.md → /examples/scroll/<slug>/, the running demo large and its code below
+// ---- examples: site/examples/<slug>.md → /examples/<slug>/, the running demo large and its code below
 const exShell = ({ title, description, path, body, head = '<link rel="stylesheet" href="/demo.css">\n<link rel="stylesheet" href="/examples.css">\n<script type="module" src="/demo.js"></script>' }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -181,34 +181,56 @@ ${footer()}
 const exFiles = (await readdir(join(here, 'examples')).catch(() => [])).filter(f => f.endsWith('.md') && f !== 'README.md')
 const examples = (await Promise.all(exFiles.map(async f => {
   const { meta, body } = exampleMeta(f, await readFile(join(here, 'examples', f), 'utf8')), slug = f.slice(0, -3)
-  const html = marked.parse(await demos(body, 'scroll-' + slug, out, { layout: 'example' }))
+  const html = marked.parse(await demos(body, 'example-' + slug, out, { layout: 'example' }))
   return { slug, ...meta, order: +meta.order, tags: (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean), html }
 }))).sort((a, b) => a.order - b.order)
-if (examples.length) {
-  await cp(join(here, 'examples.css'), join(out, 'examples.css'))
-  if (await exists(join(here, 'examples/img'))) await cp(join(here, 'examples/img'), join(out, 'examples/scroll/img'), { recursive: true })
-}
+await cp(join(here, 'examples.css'), join(out, 'examples.css'))
+if (await exists(join(here, 'examples/img'))) await cp(join(here, 'examples/img'), join(out, 'examples/img'), { recursive: true })
+const tagsOf = e => [e.category, ...e.tags.filter(t => t !== e.category)]
 for (const [i, e] of examples.entries()) {
-  const next = examples[(i + 1) % examples.length], path = `/examples/scroll/${e.slug}`
+  const next = examples[(i + 1) % examples.length], path = `/examples/${e.slug}`
   const body = `<section class="sec ex-hero"><div class="wrap">
-  <span class="num">example ${String(i + 1).padStart(2, '0')} · <a href="/examples/?type=scroll">all scroll examples</a></span>
+  <span class="num">example ${String(i + 1).padStart(2, '0')} · <a href="/examples/">all examples</a></span>
   <h1 class="big">${esc(e.title)}.</h1>
   <p class="lead">${esc(e.lead)}</p>
-  <div class="tags">${[e.category, ...e.tags].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+  <div class="tags">${tagsOf(e).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
 </div></section>
 <section class="sec ex-body"><div class="wrap">${e.html}</div></section>
 <section class="sec end"><div class="wrap">
   <span class="num">next</span>
   <h2 class="big">${esc(next.title)}.</h2>
-  <div class="ctas"><a class="btn fill" href="/examples/scroll/${next.slug}/">Next example</a><a class="btn" href="/examples/?type=scroll">All examples</a></div>
+  <div class="ctas"><a class="btn fill" href="/examples/${next.slug}/">Next example</a><a class="btn" href="/examples/">All examples</a></div>
 </div></section>`
   await mkdir(join(out, path), { recursive: true })
-  await writeFile(join(out, path, 'index.html'), exShell({ title: `${e.title}: mugitu scroll example`, description: `${e.lead} A scroll example built with mugitu.`, path, body }))
+  await writeFile(join(out, path, 'index.html'), exShell({ title: `${e.title}: mugitu example`, description: `${e.lead} An example built with mugitu.`, path, body }))
   urls.push(path)
 }
-// the /examples cards are a hand list in build.py: stop if it no longer matches site/examples/*.md
-const off = indexDiff(examples, await readFile(join(root, 'docs/landing-tinta/examples/index.html'), 'utf8'))
-if (off.length) throw new Error(`docs/landing-tinta/examples/build.py SCROLL does not match site/examples/*.md: ${off.join(', ')}`)
+// the index: one card per example, a filter per module (a card shows under its tags and its category)
+{
+  const names = filterNames(examples), key = filterKey
+  const body = `<section class="sec ex-hero"><div class="wrap">
+  <span class="num">/examples</span>
+  <h1 class="big">Small code, big moves.</h1>
+  <p class="lead">Pieces of real pages, each built from a few mugitu modules and ending in a button that sells something. Open one, read the code under it, copy what you need.</p>
+  <div class="filters" role="group" aria-label="Filter by module">${names.map(n => `<button type="button" data-type="${key(n)}" aria-pressed="${n === 'All'}">${esc(n)}</button>`).join('')}</div>
+  <div class="grid">
+${examples.map((e, i) => `    <a class="ex" href="/examples/${e.slug}/" data-no-pagefold data-tags="${names.filter(n => n !== 'All' && matches(e, n)).map(key).join(' ')} ${key(e.category)}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="word" aria-hidden="true">${esc(e.word)}</span><div><h3>${esc(e.title)}</h3><p>${esc(e.lead)}</p></div><div class="tags">${tagsOf(e).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></a>`).join('\n')}
+  </div>
+</div></section>
+<script>
+{ const cards = [...document.querySelectorAll('.ex')], btns = [...document.querySelectorAll('.filters button')]
+  const pick = type => { if (!btns.some(b => b.dataset.type === type)) type = 'all'
+    btns.forEach(b => b.setAttribute('aria-pressed', b.dataset.type === type))
+    cards.forEach(c => c.hidden = type !== 'all' && !c.dataset.tags.split(' ').includes(type))
+    const u = new URL(location.href); type === 'all' ? u.searchParams.delete('type') : u.searchParams.set('type', type); history.replaceState(history.state, '', u) }
+  btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.type)))
+  pick(new URLSearchParams(location.search).get('type') || 'all') }
+</script>`
+  await mkdir(join(out, 'examples'), { recursive: true })
+  await writeFile(join(out, 'examples/index.html'), exShell({ title: 'mugitu examples: small code, big moves', description: 'Pieces of real pages built with mugitu: sliders, pricing, checkout, scroll stories and physics, each with its code.', path: '/examples', body, head: '<link rel="stylesheet" href="/examples.css">' }))
+  const OLD = ['shake-to-reveal', 'drop-it-in', 'pull-to-reveal', 'knock-down-the-tower', 'clear-the-path', 'slingshot'].filter(o => examples.some(e => e.slug === o)).map(o => [o, o])
+  await writeFile(join(out, '_redirects'), redirects(examples, OLD))
+}
 
 // ---- /cheatsheet: site/cheatsheet.md, every line checked against the docs headings
 {

@@ -1,4 +1,4 @@
-/* /examples/scroll/<slug> (site/build.mjs): the landing's example look, with the docs' demo panel made large */
+/* /examples/<slug> and the index /examples (site/build.mjs): the landing's example look, with the docs' demo panel made large */
 [data-page=feature][data-feature=example] .ex-hero{padding-bottom:28px}
 [data-page=feature][data-feature=example] .ex-hero .big{margin-bottom:18px}
 [data-page=feature][data-feature=example] .ex-body{padding-top:0}
@@ -10,3 +10,14 @@
 [data-page=feature][data-feature=example] .end .big{font-size:clamp(44px,6vw,96px);max-width:12ch}
 [data-page=feature][data-feature=example] .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 [data-page=feature][data-feature=example] .tag{font:600 12px "JetBrains Mono",monospace;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+
+/* the index /examples (site/build.mjs) */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+.filters button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px/1 "Schibsted Grotesk",sans-serif;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--em2);border-color:var(--em2);color:#050505}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin-top:36px}
+.ex{display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:300px;padding:22px;border:1px solid var(--line);border-radius:22px;background:var(--panel);text-decoration:none;color:var(--ink);transition:border-color .3s}
+.ex:hover{border-color:var(--em2)}.ex[hidden]{display:none}
+.ex .n{font:14px "JetBrains Mono",monospace;color:var(--em2)}
+.ex .word{font-weight:900;font-size:clamp(64px,7vw,104px);letter-spacing:-.05em;line-height:.9;color:var(--em2)}
+.ex h3{margin:0;font-size:22px;letter-spacing:-.02em}.ex p{margin:6px 0 0;color:var(--soft);font-size:15px}

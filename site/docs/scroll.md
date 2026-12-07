@@ -648,7 +648,7 @@ responsive({ conditions: { motion: '(prefers-reduced-motion: no-preference)' } }
 })
 ```
 
-See it in a real layout → [image to full screen](/examples/scroll/expand/), [day into night](/examples/scroll/reveal/), [a gallery that slides](/examples/scroll/horizontal/).
+See it in a real layout → [image to full screen](/examples/expand/), [day into night](/examples/reveal/), [a gallery that slides](/examples/horizontal/).
 
 ## Not supported
 

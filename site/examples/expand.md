@@ -2,7 +2,8 @@
 title: Image to full screen
 lead: A framed picture opens up until it is the whole screen, then the headline lands on it.
 category: Expand
-tags: Scroll, Pin
+tags: Scroll
+word: open.
 order: 1
 ---
 
@@ -29,7 +30,7 @@ order: 1
     <figcaption>Seven nights in Tromsø<br><small>from €1,890</small></figcaption>
   </figure>
 </section>
-<section class="after"><p>Small groups, warm cabins and a guide who knows where the sky clears.</p></section>
+<section class="after"><p>Small groups, warm cabins and a guide who knows where the sky clears.</p><a class="cta" href="#" data-cta>Book the trip</a></section>
 ```
 
 ```css demo
@@ -43,6 +44,7 @@ h1 { font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.03em
 figcaption { position: absolute; left: 6vw; bottom: 8vh; font-size: clamp(28px, 4.5vw, 60px); font-weight: 800; line-height: 1; letter-spacing: -.02em }
 figcaption small { font: 600 16px ui-monospace, monospace; color: #6dffb3 }
 .after { min-height: 80vh; display: grid; place-items: center; padding: 0 8vw; font-size: 22px; color: #b3ae9f }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo
