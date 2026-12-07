@@ -49,7 +49,9 @@ labels.forEach((t, i) => {
 })
 
 const world = physics({ stage: hero, bodies: '.crate', statics: '.cta', pointer: { grab: true } })
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const set = n => {
+  if (still) n = 0 // with reduced motion the button is free from the start
   cta.classList.toggle('free', n === 0)
   left.textContent = n ? `${n} box${n > 1 ? 'es' : ''} in the way.` : 'All clear.'
   tweenTo(cta, { '--glow': n ? 0 : 1, scale: n ? 1 : 1.06, duration: 0.5, easing: n ? 'out3' : spring({ stiffness: 260, damping: 9 }) })
@@ -57,12 +59,13 @@ const set = n => {
 world.sensor('.cover', { on: { change: set } })
 set(6)
 
-// a click still works while boxes are on it: they get thrown off
+// a click while boxes are on it throws them off; a second click goes through, nobody has to play to sign up
+let thrown = false
 cta.addEventListener('click', e => {
-  if (cta.classList.contains('free')) return
-  e.preventDefault()
+  if (cta.classList.contains('free') || thrown) return
+  e.preventDefault(); thrown = true
   hero.querySelectorAll('.crate').forEach((el, i) => world.push(el, { x: (i % 2 ? 1 : -1) * (700 + i * 90), y: -1100, spin: 300 }))
 })
 ```
 
-The button is a static body and the area above it is a sensor. Every time a box enters or leaves that area, `change` gets the new count, and the line above and the button's glow follow it. Clicking the button while it is covered throws every box to the sides, so nobody is stuck behind a puzzle.
+The button is a static body and the area above it is a sensor. Every time a box enters or leaves that area, `change` gets the new count, and the line above and the button's glow follow it. Clicking the button while it is covered throws every box to the sides, and a second click goes through, so nobody is stuck behind a puzzle. With reduced motion the button is free from the start.

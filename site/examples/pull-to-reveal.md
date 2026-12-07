@@ -12,7 +12,7 @@ order: 9
   <div class="copy">
     <p class="kicker">Inkwell · writing app</p>
     <h1>Write at night<br>without the glare.</h1>
-    <a class="cta" href="#" data-cta>Try dark mode</a>
+    <a class="cta" href="#" data-cta data-cta-action>Try dark mode</a>
   </div>
   <div class="chain"></div>
   <div class="handle">pull</div>

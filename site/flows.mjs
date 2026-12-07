@@ -239,16 +239,33 @@ const FLOWS = {
         must(!errs.length, `${h}${still ? ' (reduced)' : ''}: ${errs.join(' | ')}`)
         must(cta.n === 1 && /^(A|BUTTON)$/.test(cta.tag) && cta.text && !/click me|locked/i.test(cta.text), `${h}: CTA ${JSON.stringify(cta)}`)
         if (still || !(await f.$('[data-cta-later]'))) must(cta.seen, `${h}${still ? ' (reduced)' : ''}: the CTA is not visible`)
+        // nobody has to play to convert: with reduced motion the first click goes through, otherwise the second at most
+        // (data-cta-action: the click is the action itself, like switching to dark mode)
+        if (!(await f.$('[data-cta-later]'))) {
+          const through = await f.evaluate(n => { const c = document.querySelector('[data-cta]'); if (c.hasAttribute('data-cta-action')) return true
+            let ok = false; const spy = e => { ok = !e.defaultPrevented; e.preventDefault() }
+            addEventListener('click', spy); for (let i = 0; i < n && !ok; i++) c.click(); removeEventListener('click', spy); return ok }, still ? 1 : 2)
+          must(through, `${h}${still ? ' (reduced)' : ''}: clicking the CTA ${still ? 'once' : 'twice'} does not go through`)
+        }
         const drag = await f.$('[data-drag-demo]')
         if (drag && !still) {
-          const b = await drag.boundingBox(), t0 = await drag.evaluate(e => getComputedStyle(e).transform)
-          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down()
-          for (let i = 1; i <= 8; i++) { await page.mouse.move(b.x + b.width / 2 - i * 15, b.y + b.height / 2); await wait(16) }
+          // press in the middle of the part of it that is on screen (a track can be wider than the screen)
+          const b = await drag.boundingBox(), t0 = await drag.evaluate(e => getComputedStyle(e).transform), vp = page.viewport()
+          const cx = (Math.max(b.x, 0) + Math.min(b.x + b.width, vp.width)) / 2, cy = (Math.max(b.y, 0) + Math.min(b.y + b.height, vp.height)) / 2
+          await page.mouse.move(cx, cy); await page.mouse.down()
+          for (let i = 1; i <= 8; i++) { await page.mouse.move(cx - i * 15, cy); await wait(16) }
           await page.mouse.up(); await wait(400)
           must(t0 !== await drag.evaluate(e => getComputedStyle(e).transform), `${h}: dragging [data-drag-demo] did not move it`)
         }
       }
     }
+  },
+  'product-slider-every-pack': async page => {
+    await page.goto(base + '/demos/example-product-slider/1.html', { waitUntil: 'networkidle0' }); await wait(500)
+    await page.mouse.move(700, 450)
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: 120 }); await wait(800) }
+    const t = await page.$eval('[data-cta]', c => c.textContent)
+    must(/\$159/.test(t), `the wheel stops at "${t}", the last pack is $159`)
   },
   'examples-scroll-filter': async page => {
     await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)

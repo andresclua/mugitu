@@ -38,6 +38,8 @@ header, footer { padding: 0 6vw }
 h1 { font-size: clamp(30px, 5vw, 60px); line-height: .95; letter-spacing: -.03em; margin: 0; max-width: 14ch }
 .window { padding: 0 6vw }
 .track { display: flex; gap: 20px; width: max-content; touch-action: pan-y }
+/* room after the last card, so every card, the last one too, can stop at the left edge */
+.track::after { content: ""; flex: none; width: max(0px, calc(88vw - min(300px, 72vw) - 20px)) }
 .card { width: min(300px, 72vw); flex: none; padding: 20px; border-radius: 22px; background: #121210; border: 1px solid #2b2a24; user-select: none }
 .pack { height: 220px; border-radius: 16px; background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c), transparent 70%), transparent 70%), #1a1913; position: relative }
 .pack::before { content: ""; position: absolute; left: 30%; right: 30%; top: 16%; bottom: 10%; border-radius: 45% 45% 18px 18px / 35% 35% 18px 18px; background: var(--c) }

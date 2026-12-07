@@ -7,7 +7,7 @@ import { marked } from 'marked'
 import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
-import { exampleMeta, filterNames, matches, redirects } from './examples.mjs'
+import { exampleMeta, filterNames, filterKey, matches, redirects } from './examples.mjs'
 import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
@@ -207,7 +207,7 @@ for (const [i, e] of examples.entries()) {
 }
 // the index: one card per example, a filter per module (a card shows under its tags and its category)
 {
-  const names = filterNames(examples), key = n => n.toLowerCase()
+  const names = filterNames(examples), key = filterKey
   const body = `<section class="sec ex-hero"><div class="wrap">
   <span class="num">/examples</span>
   <h1 class="big">Small code, big moves.</h1>

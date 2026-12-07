@@ -39,7 +39,7 @@ h1 { font-size: clamp(32px, 5.5vw, 64px); line-height: .95; letter-spacing: -.03
 import { tweenTo, tweenFromTo, spring } from 'mugitu'
 import { physics } from 'mugitu/physics'
 
-const cta = document.querySelector('.cta'), bar = cta.querySelector('.bar')
+const cta = document.querySelector('.cta'), bar = cta.querySelector('.bar'), sub = document.querySelector('.sub')
 const open = () => { cta.classList.add('open'); cta.firstChild.textContent = 'Get 20% off →' }
 let hits = 0
 
@@ -60,7 +60,15 @@ physics({
 
 // nobody has to play to shop: with reduced motion the sale is open from the start
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) { hits = 3; open() }
-cta.addEventListener('click', e => { if (hits < 3) { e.preventDefault(); tweenFromTo(cta, { x: [-8, 0], easing: spring({ stiffness: 600, damping: 8 }) }) } })
+// a click while locked shakes it and says so; a second click opens it anyway, nobody has to play to shop
+let asked = false
+cta.addEventListener('click', e => {
+  if (hits >= 3) return
+  if (asked) { hits = 3; open(); return }
+  e.preventDefault(); asked = true
+  sub.textContent = 'Or press it again to skip the game.'
+  tweenFromTo(cta, { x: [-8, 0], easing: spring({ stiffness: 600, damping: 8 }) })
+})
 ```
 
 The button is a static body, so the balls bounce off it like off a wall. `on.hit` gets the speed of every contact and the two elements that touched; a hit only counts when one of them is the button and it was fast. The bar is one `scaleX` tween per hit.

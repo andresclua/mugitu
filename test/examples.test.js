@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { exampleMeta, filterNames, matches, redirects } from '../site/examples.mjs'
+import { exampleMeta, filterNames, filterKey, matches, redirects } from '../site/examples.mjs'
 
 const md = fm => `---\n${fm}\n---\nbody`
 const good = 'title: Steps\nlead: Hold still.\ncategory: Pin\norder: 2\nword: hold.\ntags: Scroll, Sequence'
@@ -33,4 +33,10 @@ test('examples: old URLs redirect to /examples/<slug>/', () => {
   const ex = [{ slug: 'pin', tags: ['Scroll'] }, { slug: 'slingshot', tags: ['Physics'] }]
   assert.equal(redirects(ex, [['slingshot', 'slingshot']]),
     '/examples/scroll/pin/ /examples/pin/ 301\n/examples/scroll/pin /examples/pin/ 301\n/examples/slingshot.html /examples/slingshot/ 301\n')
+})
+
+test('a tag of two words gets a key without spaces, and one name per key, in reading order', () => {
+  assert.equal(filterKey('Text write'), 'text-write')
+  assert.equal(filterKey('SVG'), 'svg')
+  assert.deepEqual(filterNames([{ tags: ['Text write', 'SVG'] }, { tags: ['svg', 'Scroll'] }]), ['All', 'Scroll', 'SVG', 'Text write'])
 })

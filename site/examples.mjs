@@ -10,9 +10,13 @@ export function exampleMeta(f, src) {
   return { meta, body: src.slice(m[0].length) }
 }
 
-export const filterNames = examples => ['All', ...[...new Set(examples.flatMap(e => e.tags))].sort()]
+// a filter's key, for data-type, ?type= and data-tags: lowercase, spaces to dashes ('Text write' → 'text-write')
+export const filterKey = name => name.trim().toLowerCase().replace(/\s+/g, '-')
+// one name per key (the first one written wins), in reading order
+export const filterNames = examples => ['All', ...[...new Map(examples.flatMap(e => e.tags).reverse().map(t => [filterKey(t), t])).values()]
+  .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))]
 
-export const matches = (e, name) => name === 'All' || e.tags.includes(name) || e.category === name
+export const matches = (e, name) => name === 'All' || [...e.tags, e.category].some(t => filterKey(t) === filterKey(name))
 
 // Netlify _redirects: the scroll examples moved out of /examples/scroll/, the old physics pages were <name>.html
 export const redirects = (examples, old) =>
