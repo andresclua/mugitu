@@ -1,0 +1,122 @@
+<!--{"title":"mugitu/path: follow the line","description":"Move any element along an SVG path and turn it with the curve, scrub it with the scroll, or bend keyframes into a smooth arc. 3.92 kB gz."}-->
+<style>
+[data-feature=path]{
+.hero{overflow:hidden}
+.hero .wrap{position:relative;z-index:1;pointer-events:none}
+.sky-bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.line{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:2 10;stroke-linecap:round}
+.line.hot{stroke:rgba(255,244,71,.35)}
+.plane{position:absolute;left:0;top:0;width:clamp(44px,5vw,72px);aspect-ratio:1;z-index:1;pointer-events:none}
+.plane svg{display:block;width:100%;height:100%;overflow:visible}
+.stage{position:relative}
+.stage>svg{display:block;width:100%;height:auto;overflow:visible}
+.mark{fill:var(--bg);stroke:var(--pk);stroke-width:3}
+.guide{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:6 8}
+.trail{fill:none;stroke:var(--em2);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ball{fill:var(--em2)}
+.bead{--k:1;position:absolute;left:0;top:0;width:calc(var(--s)*var(--k)*1px);height:calc(var(--s)*var(--k)*1px);border-radius:50%;background:var(--em2);pointer-events:none}
+.bead:nth-child(3n+2){background:var(--pk)}
+.bead:nth-child(3n){background:var(--ink)}
+.road{fill:none;stroke:var(--line);stroke-width:46;stroke-linejoin:round}
+.lane{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:14 14;opacity:.5}
+.car{position:absolute;left:0;top:0;width:clamp(58px,7vw,92px);height:clamp(26px,3vw,38px);border-radius:12px 20px 20px 12px;background:var(--pk);display:grid;place-items:center;color:var(--ink);font:600 clamp(10px,1vw,13px)/1 "JetBrains Mono",monospace;pointer-events:none;box-shadow:inset -8px 0 0 var(--em2)}
+.code pre b{color:var(--em2);font-weight:600}
+.tools [aria-pressed]{white-space:nowrap}
+@media(max-width:600px){.bead{--k:.5}}
+}
+</style>
+
+<section class="sec hero" id="hero">
+  <svg class="sky-bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path id="sky" class="line hot" d="M-120 200 C200 120 420 160 640 240 C860 320 980 420 1120 380 C1260 340 1260 160 1120 150 C980 140 980 330 1160 360 C1320 386 1420 300 1560 260"/>
+  </svg>
+  <div class="plane" id="heroPlane" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M60 32 6 8l12 24L6 56z" fill="#fff447"/><path d="M60 32 18 32 6 56z" fill="#e0cf1a"/></svg></div>
+  <div class="wrap">
+    <span class="num">import 'mugitu/path' · adds 3.92 kB gz</span>
+    <h1 class="big">Follow the line.</h1>
+    <p class="lead">Give an element a path and it flies it, turning with every curve. One property, <code>along</code>, and one option, <code>bend</code>. The plane above is a single tween.</p>
+    <p class="hint">scroll ↓</p>
+  </div>
+</section>
+
+<section class="sec" id="face"><div class="wrap two">
+  <div><span class="num">01 · face + scroll</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">The scroll flies it.</h2><p class="lead"><code>alignTo</code> lays the path exactly where the SVG draws it, <code>face</code> turns the plane with the tangent, and the scroll is the clock.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('.plane', {
+  along: { path: '#route', alignTo: '#route',
+           pivot: { x: 0.5, y: 0.5 }, face: true },
+  easing: 'linear',
+  scroll: { el: '.sky', attached: true, friction: 0.6 }
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo stage sky" id="skyDemo">
+    <svg viewBox="0 0 800 460" aria-hidden="true">
+      <path id="route" class="line hot" d="M30 400 C150 400 170 250 290 250 C420 250 470 420 560 330 C650 240 520 120 460 200 C400 280 560 330 640 220 C700 140 690 70 770 60"/>
+    </svg>
+    <div class="plane" id="routePlane" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M60 32 6 8l12 24L6 56z" fill="#e02bd1"/><path d="M60 32 18 32 6 56z" fill="#9e1d93"/></svg></div>
+  </div>
+  <div class="tools"><span>scroll up and down: the plane goes both ways</span></div>
+</div></section>
+
+<section class="sec" id="span"><div class="wrap two">
+  <div><span class="num">02 · span past 1</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Twenty on one line.</h2><p class="lead">A function gives each bead its own <code>span</code>, a little behind the one before. Past 1 it goes round, so a closed path loops forever. The path is read and measured once for all twenty.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('.bead', {
+  along: i => ({ path: '#eight', alignTo: '#eight',
+                 pivot: { x: 0.5, y: 0.5 },
+                 span: { start: -i / 50, end: 1 - i / 50 } }),
+  duration: 4, easing: 'linear', repeat: -1
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo stage" id="eightDemo">
+    <svg viewBox="0 0 800 380" aria-hidden="true">
+      <path id="eight" class="line" d="M400 190 C480 60 700 40 720 190 C700 340 480 320 400 190 C320 60 100 40 80 190 C100 340 320 320 400 190Z"/>
+    </svg>
+    <div id="beads" aria-hidden="true"></div>
+  </div>
+  <div class="tools"><button type="button" id="beadToggle" aria-pressed="false">Pause</button><span id="beadState">twenty beads, one tween</span></div>
+</div></section>
+
+<section class="sec" id="bend"><div class="wrap two">
+  <div><span class="num">03 · bend</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Points in, curve out.</h2><p class="lead">Without <code>bend</code>, keyframes are joined by straight lines: the dashed one. With it, <code>x</code> and <code>y</code> become one smooth path through the same five points, travelled at an even speed.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('.ball', {
+  x: [60, 230, 400, 570, 740],
+  y: [300, 70, 250, 60, 300],
+  bend: <b id="bendVal">1</b>, duration: 1.8, easing: 'inOut1',
+  onUpdate: drawTrail
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo stage">
+    <svg viewBox="0 0 800 360" aria-hidden="true">
+      <polyline class="guide" points="60,300 230,70 400,250 570,60 740,300"/>
+      <polyline class="trail" id="trail" points=""/>
+      <circle class="mark" cx="60" cy="300" r="9"/><circle class="mark" cx="230" cy="70" r="9"/><circle class="mark" cx="400" cy="250" r="9"/><circle class="mark" cx="570" cy="60" r="9"/><circle class="mark" cx="740" cy="300" r="9"/>
+      <circle class="ball" id="ball" cx="0" cy="0" r="18"/>
+    </svg>
+  </div>
+  <div class="tools" role="group" aria-label="bend"><span>bend</span><button type="button" data-bend="0" aria-pressed="false">0</button><button type="button" data-bend="0.5" aria-pressed="false">0.5</button><button type="button" data-bend="1" aria-pressed="true">1</button><button type="button" data-bend="2" aria-pressed="false">2</button></div>
+</div></section>
+
+<section class="sec" id="laps"><div class="wrap two">
+  <div><span class="num">04 · alignTo + span</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Laps, halves, reverse.</h2><p class="lead">The car is a plain HTML element riding an SVG track. <code>span</code> picks how much of the path to travel: once round, three times, backwards, or just the middle half.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('.car', {
+  along: { path: '#track', alignTo: '#track',
+           pivot: { x: 0.5, y: 0.5 }, face: true,
+           span: <b id="spanVal">{ start: 0, end: 1 }</b> },
+  duration: 3, easing: 'inOut3'
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo stage">
+    <svg viewBox="0 0 800 340" aria-hidden="true">
+      <path class="road" d="M180 50 H620 C730 50 770 120 770 170 C770 220 730 290 620 290 H180 C70 290 30 220 30 170 C30 120 70 50 180 50Z"/>
+      <path id="track" class="lane" d="M180 50 H620 C730 50 770 120 770 170 C770 220 730 290 620 290 H180 C70 290 30 220 30 170 C30 120 70 50 180 50Z"/>
+    </svg>
+    <div class="car" id="car" aria-hidden="true">mugitu</div>
+  </div>
+  <div class="tools" role="group" aria-label="span"><button type="button" data-span="0,1">One lap</button><button type="button" data-span="0,3">Three laps</button><button type="button" data-span="1,0">Backwards</button><button type="button" data-span="0.25,0.75">Middle half</button></div>
+</div></section>
+
+<section class="sec end"><div class="wrap">
+  <span class="num">import 'mugitu/path'</span>
+  <h2 class="big">Draw the line. It follows.</h2>
+  <p class="lead">Paste a <code>d</code> from any design tool, point at an SVG on the page, or pass plain numbers with <code>bend</code>.</p>
+  <div class="ctas"><a class="btn fill" href="/#features">All features</a><a class="btn" href="/docs/path">Read the docs</a><a class="btn" href="/features/drag.html">Next: drag</a></div>
+</div></section>

@@ -3,7 +3,7 @@ title: Text
 description: Animate text with tweens. write types new text step by step; scramble reveals it through random characters. Accessible by default.
 order: 9
 import: import 'mugitu/text'
-size: +1.96 kB gz over the core
+size: +1.95 kB gz over the core
 ---
 
 ## Text
@@ -160,11 +160,14 @@ import { tweenTo } from 'mugitu'
 import 'mugitu/text'
 
 document.querySelectorAll('.nav a').forEach(link => {
-  link.addEventListener('mouseenter', () => {
-    tweenTo(link, { scramble: { value: true, chars: 'lower', flicker: 2 }, duration: 0.5 })
-  })
+  const word = link.textContent // saved once: a second hover mid-scramble must not keep the scrambled text
+  const play = () => tweenTo(link, { scramble: { value: word, chars: 'lower', flicker: 2 }, duration: 0.5 })
+  link.addEventListener('pointerenter', play)
+  link.addEventListener('focus', play) // keyboard users get it too
 })
 ```
+
+Scramble also replaces spaces while it runs, so a long line can become one unbreakable word for a moment. On narrow screens use `by: 'word'` or give the element `overflow-wrap: anywhere`.
 
 ### Typed when it scrolls into view
 

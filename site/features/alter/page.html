@@ -1,0 +1,147 @@
+<!--{"title":"mugitu/alter: change the layout, it moves","description":"Toggle a class, filter a list, move a node to a new parent. alter animates every element from its old box to its new one. Adds 4.15 kB gz."}-->
+<style>
+[data-feature=alter]{
+.letters{display:flex;gap:clamp(8px,1.4vw,18px);margin-bottom:clamp(28px,5vh,56px)}
+.letters i{font-style:normal;display:grid;place-items:center;width:clamp(54px,9vw,128px);aspect-ratio:1;border-radius:22%;font-weight:900;font-size:clamp(34px,6vw,86px);letter-spacing:-.05em;color:#050505;background:var(--em2)}
+.letters i:nth-child(2n){background:var(--pk);color:var(--ink)}
+.letters i:nth-child(3){background:var(--ink)}
+.letters i.up{border-radius:50%}
+.note{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft);margin-top:14px}
+
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{aspect-ratio:1;border-radius:20px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#050505;background:var(--em2);overflow:hidden}
+.card:nth-child(3n+2){background:var(--pk);color:var(--ink)}
+.card:nth-child(3n){background:var(--ink)}
+.card b{font-size:clamp(28px,4vw,56px);font-weight:900;letter-spacing:-.05em;line-height:.9}
+.card span{font-family:"JetBrains Mono",monospace;font-size:13px}
+.cards.list{grid-template-columns:minmax(0,1fr);gap:8px}
+.cards.list .card{aspect-ratio:auto;height:58px;flex-direction:row;align-items:center;padding:0 18px;border-radius:12px}
+.cards.list .card b{font-size:28px}
+
+.tiles{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;min-height:280px}
+.tile{width:clamp(96px,15vw,150px);aspect-ratio:1;border-radius:18px;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-weight:600;font-size:14px;color:#050505;background:var(--em2)}
+.tile[data-tag=code]{background:var(--pk);color:var(--ink);border-radius:50%}
+.tile[data-tag=motion]{background:var(--ink);border-radius:4px}
+.tile.off{display:none}
+
+.stage{position:relative;aspect-ratio:16/9;border:1.5px dashed var(--line);border-radius:24px;padding:10px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.slot{aspect-ratio:4/3;border:1.5px dashed var(--soft);border-radius:14px}
+.ph{container-type:inline-size;display:grid;place-items:end start;width:100%;height:100%;padding:0;border:0;border-radius:14px;cursor:pointer;color:#050505;background:var(--em2);font:900 18px/1 "Schibsted Grotesk",sans-serif;text-align:left;overflow:hidden}
+.ph span{display:block;padding:8cqi;font-size:16cqi;letter-spacing:-.05em;line-height:.9}
+.ph[data-c=pk]{background:var(--pk);color:var(--ink)}
+.ph[data-c=ink]{background:var(--ink)}
+.ph[data-c=grad]{background:linear-gradient(135deg,var(--em2),var(--pk))}
+.ph:focus-visible{outline:3px solid var(--em2);outline-offset:3px}
+.stage .ph{border-radius:16px;cursor:default}
+
+.bars{display:flex;align-items:flex-end;gap:clamp(3px,.6vw,8px);height:clamp(200px,32vw,360px)}
+.bar{flex:1;border-radius:6px 6px 2px 2px;background:var(--pk)}
+.bars.sorted .bar{background:var(--em2)}
+
+.tools button:focus-visible{outline:3px solid var(--em2);outline-offset:3px}
+@media(max-width:700px){
+.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.strip{gap:8px}
+.ph span{padding:6cqi}
+}
+}
+</style>
+  <section class="sec hero"><div class="wrap">
+    <div class="letters" id="letters" aria-hidden="true"><i>a</i><i>l</i><i>t</i><i>e</i><i>r</i></div>
+    <span class="num">import { alter } from 'mugitu/alter' · adds 4.15 kB gz</span>
+    <h1 class="big">Change it. It moves.</h1>
+    <p class="lead">Toggle a class, reorder a list, move a node to a new parent. alter remembers where everything was and animates each element from its old box to its new one.</p>
+    <div class="tools"><button type="button" id="shuffle">Shuffle the letters</button></div>
+    <p class="hint">press shuffle · scroll ↓</p>
+  </div></section>
+
+  <section class="sec" id="toggle"><div class="wrap two">
+    <div><span class="num">01 · one call</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Grid to list, one line.</h2><p class="lead">You change the layout the plain way, with a class. alter captures the cards before, runs your change, and moves each card into its new place, one after the other.</p></div>
+    <div class="code"><h3>running below</h3><pre>alter('.card', () => grid.classList.toggle('list'), {
+  duration: 0.7, easing: 'inOut3', lag: 0.04
+})</pre></div>
+  </div><div class="wrap">
+    <div class="demo">
+      <div class="cards" id="cards">
+        <div class="card"><b>01</b><span>capture</span></div>
+        <div class="card"><b>02</b><span>change</span></div>
+        <div class="card"><b>03</b><span>animate</span></div>
+        <div class="card"><b>04</b><span>lag</span></div>
+        <div class="card"><b>05</b><span>easing</span></div>
+        <div class="card"><b>06</b><span>await</span></div>
+        <div class="card"><b>07</b><span>scrub</span></div>
+        <div class="card"><b>08</b><span>done</span></div>
+      </div>
+      <div class="tools" role="group" aria-label="Layout"><button type="button" data-view="grid" aria-pressed="true">Grid</button><button type="button" data-view="list" aria-pressed="false">List</button></div>
+    </div>
+  </div></section>
+
+  <section class="sec" id="filter"><div class="wrap two">
+    <div><span class="num">02 · on.enter + on.leave</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Filter, and nothing pops.</h2><p class="lead">Tiles hidden with <code>display: none</code> fade out where they stood, new ones grow in, and the rest slide to close the gaps. One call, three kinds of motion.</p></div>
+    <div class="code"><h3>running below</h3><pre>alter('.tile', () => show(tag), {
+  duration: 0.6, easing: 'out3', absoluteOnLeave: true,
+  on: {
+    enter: els => tweenFromTo(els, {
+      opacity: [0, 1], scale: [0.5, 1], duration: 0.4 }),
+    leave: els => tweenTo(els, {
+      opacity: 0, scale: 0.5, duration: 0.3 })
+  }
+})</pre></div>
+  </div><div class="wrap">
+    <div class="demo">
+      <div class="tiles" id="tiles">
+        <div class="tile" data-tag="design">design</div>
+        <div class="tile" data-tag="code">code</div>
+        <div class="tile" data-tag="motion">motion</div>
+        <div class="tile" data-tag="code">code</div>
+        <div class="tile" data-tag="design">design</div>
+        <div class="tile" data-tag="motion">motion</div>
+        <div class="tile" data-tag="design">design</div>
+        <div class="tile" data-tag="code">code</div>
+        <div class="tile" data-tag="motion">motion</div>
+        <div class="tile" data-tag="design">design</div>
+        <div class="tile" data-tag="code">code</div>
+        <div class="tile" data-tag="motion">motion</div>
+      </div>
+      <div class="tools" role="group" aria-label="Filter"><button type="button" data-tag="all" aria-pressed="true">All</button><button type="button" data-tag="design" aria-pressed="false">Design</button><button type="button" data-tag="code" aria-pressed="false">Code</button><button type="button" data-tag="motion" aria-pressed="false">Motion</button></div>
+    </div>
+  </div></section>
+
+  <section class="sec" id="parent"><div class="wrap two">
+    <div><span class="num">03 · a new parent</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">From thumbnail to stage.</h2><p class="lead">Pick a thumbnail. The node really moves into the stage with <code>appendChild</code>, and the one on stage goes home. alter animates the place and the size, so the text stays sharp.</p></div>
+    <div class="code"><h3>running below</h3><pre>alter([picked, onStage], () => {
+  home(onStage).appendChild(onStage)
+  stage.appendChild(picked)
+}, { duration: 0.8, easing: 'inOut3', zIndex: 5 })</pre></div>
+  </div><div class="wrap">
+    <div class="demo">
+      <div class="stage" id="stage"><button type="button" class="ph" data-c="grad" aria-pressed="true"><span>Night drive</span></button></div>
+      <div class="strip" id="strip" role="group" aria-label="Pick a picture">
+        <div class="slot"></div>
+        <div class="slot"><button type="button" class="ph" data-c="pk" aria-pressed="false"><span>Pink hour</span></button></div>
+        <div class="slot"><button type="button" class="ph" data-c="yl" aria-pressed="false"><span>Yellow room</span></button></div>
+        <div class="slot"><button type="button" class="ph" data-c="ink" aria-pressed="false"><span>Paper</span></button></div>
+      </div>
+      <p class="note">tab to a thumbnail, press Enter</p>
+    </div>
+  </div></section>
+
+  <section class="sec" id="split"><div class="wrap two">
+    <div><span class="num">04 · capture, then animate</span><h2 class="big" style="font-size:clamp(44px,6vw,92px)">Render anywhere, animate after.</h2><p class="lead">When the change happens somewhere else, split it in two. Capture the bars and their color, render the new order, then animate from what you captured.</p></div>
+    <div class="code"><h3>running below</h3><pre>const before = alter.capture('.bar', { props: 'backgroundColor' })
+render(order)
+alter.from(before, { duration: 0.9, easing: 'inOut3', lag: 0.025 })</pre></div>
+  </div><div class="wrap">
+    <div class="demo">
+      <div class="bars" id="bars" aria-hidden="true"></div>
+      <div class="tools" role="group" aria-label="Order"><button type="button" data-order="sort" aria-pressed="false">Sort</button><button type="button" data-order="shuffle" aria-pressed="true">Shuffle</button></div>
+      <p class="note">with reduced motion on, every demo on this page changes the layout at once</p>
+    </div>
+  </div></section>
+
+  <section class="sec end"><div class="wrap">
+    <span class="num">import { alter } from 'mugitu/alter'</span>
+    <h2 class="big">Change the page, keep the thread.</h2>
+    <div class="ctas"><a class="btn fill" href="/#features">All features</a><a class="btn" href="/docs/alter">Read the docs</a><a class="btn" href="/features/svg">Next: svg</a></div>
+  </div></section>

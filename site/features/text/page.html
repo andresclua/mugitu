@@ -1,0 +1,117 @@
+<!--{"title":"mugitu/text: words that write themselves","description":"Type, rewrite and decode text with two tween properties, write and scramble. Screen readers hear the final text. Adds 1.95 kB gz."}-->
+<style>
+[data-feature=text]{
+.sec:not(.end) h2.big{font-size:clamp(44px,6vw,92px)}
+.hero .big{max-width:11ch}
+.two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.term{font:600 clamp(18px,2.6vw,34px)/1.5 "JetBrains Mono",monospace;padding:clamp(20px,4vw,48px)}
+.term p{max-width:none;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .out{color:var(--pk)}
+.term .out:not(.ln){color:var(--soft)}
+.term .sh{color:var(--em2);user-select:none}
+.term.armed .ln{color:#4a4840}
+.term.armed .typed{color:var(--ink)}
+.term.armed .out .typed{color:var(--pk)}
+.term.armed .ghost{color:#4a4840}
+.term .typed:has(+ .ghost)::after,.term .l3 .typed::after{content:'';display:inline-block;width:.55em;height:1.05em;margin-left:2px;vertical-align:-.18em;background:var(--em2);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.signal{font:600 clamp(34px,6.4vw,96px)/1.05 "JetBrains Mono",monospace;letter-spacing:-.04em;color:var(--em2);margin:0;max-width:none;overflow-wrap:anywhere}
+.weather{font-weight:900;font-size:clamp(34px,5.4vw,80px);line-height:1;letter-spacing:-.04em;margin:0;max-width:18ch}
+.weather + .tools{margin-top:28px}
+.links{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.links a{display:inline-block;font-weight:900;font-size:clamp(40px,7vw,104px);line-height:1;letter-spacing:-.045em;text-decoration:none;padding:6px 0;white-space:nowrap}
+.links a:hover,.links a:focus-visible{color:var(--em2)}
+.links small{font:14px "JetBrains Mono",monospace;color:var(--soft);display:block;margin-bottom:4px}
+.demo .hint{margin:18px 0 0}
+pre .v{color:var(--em2)}
+}
+</style>
+<section class="sec hero"><div class="wrap">
+  <span class="num">import 'mugitu/text' · adds 1.95 kB gz</span>
+  <h1 class="big" id="title">Text that writes itself.</h1>
+  <p class="lead">Two tween properties: <code>write</code> types new text step by step, <code>scramble</code> reveals it through random characters. Screen readers hear the final text, never the half words.</p>
+  <p class="hint">scroll ↓</p>
+</div></section>
+
+<section class="sec" id="write"><div class="wrap two">
+  <div><span class="num">01 · write + classes</span><h2 class="big">Type it in.</h2><p class="lead">The text is already in the page. <code>write</code> inks it in one character at a time, and <code>classes</code> marks the typed part, so a cursor is one line of CSS.</p></div>
+  <div class="code"><h3>running below</h3><pre>const classes = { done: 'typed', pending: 'ghost' }
+const type = (value, duration) => ({ write: { value, classes }, duration })
+sequence({ defaults: { easing: 'linear' }, scroll: { el: '.term' } })
+  .tweenTo('.l1', type('npm install mugitu', 1.1))
+  .tweenTo('.l2', type('added 1 package in 0.4s', 0.25), '+=0.3')
+  .tweenTo('.l3', type('npm run dev', 0.7), '+=0.5')</pre></div>
+</div><div class="wrap">
+  <div class="demo term" id="term" role="group" aria-label="Terminal">
+    <p><span class="sh" aria-hidden="true">$ </span><span class="ln l1">npm install mugitu</span></p>
+    <p class="out"><span class="ln l2">added 1 package in 0.4s</span></p>
+    <p><span class="sh" aria-hidden="true">$ </span><span class="ln l3">npm run dev</span></p>
+  </div>
+  <div class="tools"><button type="button" id="replay-term">Replay</button></div>
+</div></section>
+
+<section class="sec" id="scramble"><div class="wrap two">
+  <div><span class="num">02 · scramble + chars</span><h2 class="big">Decode a headline.</h2><p class="lead">Random characters settle into the real text from the left. <code>hold</code> keeps it noisy for a moment first; <code>chars</code> picks the noise; the buttons replay it with another set.</p></div>
+  <div class="code"><h3>running below</h3><pre>tweenTo('.signal', {
+  scramble: { value: 'Small code. Big result.', chars: <span class="v" id="chars-code">'░▒▓█'</span>, hold: 0.4 },
+  duration: 1.6,
+  scroll: { el: '.signal' }
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo"><p class="signal" id="signal">Small code. Big result.</p></div>
+  <div class="tools" role="group" aria-label="Random characters">
+    <button type="button" data-chars="░▒▓█" aria-pressed="true">░▒▓█</button>
+    <button type="button" data-chars="upper" aria-pressed="false">upper</button>
+    <button type="button" data-chars="digits" aria-pressed="false">digits</button>
+    <button type="button" data-chars="01" aria-pressed="false">01</button>
+  </div>
+</div></section>
+
+<section class="sec" id="diff"><div class="wrap two">
+  <div><span class="num">03 · by: 'word' + diff</span><h2 class="big">Change only what changed.</h2><p class="lead">With <code>by: 'word'</code> a step is a word. <code>diff: true</code> leaves the shared words alone, so only the city, the number and the sky are rewritten. Two or three steps instead of eight, so each change lands at once.</p></div>
+  <div class="code"><h3>running below</h3><pre>button.onclick = () => tweenTo('.weather', {
+  write: { value: line[city], by: 'word', diff: true },
+  duration: 0.8
+})</pre></div>
+</div><div class="wrap">
+  <div class="demo">
+    <p class="weather" id="weather">Today in Lisbon it is 21° and sunny.</p>
+    <div class="tools">
+      <span role="group" aria-label="City" style="display:contents">
+        <button type="button" data-city="Lisbon" aria-pressed="true">Lisbon</button>
+        <button type="button" data-city="Oslo" aria-pressed="false">Oslo</button>
+        <button type="button" data-city="Tokyo" aria-pressed="false">Tokyo</button>
+        <button type="button" data-city="Lima" aria-pressed="false">Lima</button>
+      </span>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="hover"><div class="wrap two">
+  <div><span class="num">04 · scramble on hover and focus</span><h2 class="big">Point at a link.</h2><p class="lead">The same tween runs on <code>pointerenter</code> and on <code>focus</code>, so it works with a mouse and with the Tab key. The link keeps its name for screen readers the whole time.</p></div>
+  <div class="code"><h3>running below</h3><pre>for (const a of links) {
+  const word = a.textContent
+  const go = () => tweenTo(a, {
+    scramble: { value: word, chars: 'lower', flicker: 2 }, duration: 0.5
+  })
+  a.addEventListener('pointerenter', go)
+  a.addEventListener('focus', go)
+}</pre></div>
+</div><div class="wrap">
+  <div class="demo">
+    <ul class="links" id="links">
+      <li><small>the reference</small><a href="/docs/text">read the docs</a></li>
+      <li><small>split any text</small><a href="/docs/split">split it</a></li>
+      <li><small>shape the reveal</small><a href="/tools/easing">ease it</a></li>
+      <li><small>see the sizes</small><a href="/compare">compare</a></li>
+    </ul>
+    <p class="hint">hover, or press Tab</p>
+  </div>
+</div></section>
+
+<section class="sec end"><div class="wrap">
+  <span class="num">import 'mugitu/text'</span>
+  <h2 class="big">Write it. Scramble it. Ship it.</h2>
+  <div class="ctas"><a class="btn fill" href="/#features">All features</a><a class="btn" href="/docs/text">Read the docs</a><a class="btn" href="/features/alter">Next: alter</a></div>
+</div></section>

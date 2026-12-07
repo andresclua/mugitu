@@ -3,7 +3,7 @@ title: SVG
 description: Draw SVG strokes with trace and turn one shape into another with morph. Plus helpers to measure, slice, parse and convert paths.
 order: 8
 import: import { svg } from 'mugitu/svg'
-size: +6.17 kB gz over the core
+size: +6.19 kB gz over the core
 ---
 
 ## SVG
@@ -19,7 +19,7 @@ tweenFromTo('.logo path', { trace: [0, 1], duration: 1.2, easing: 'inOut2', lag:
 
 Each path of the logo draws itself from start to end, one after the other.
 
-`even`, the option that spreads morph points evenly, lives in a separate import, `mugitu/svg-even` (+0.41 kB gz over `mugitu/svg`).
+`even`, the option that spreads morph points evenly, lives in a separate import, `mugitu/svg-even` (+0.40 kB gz over `mugitu/svg`).
 
 ## trace
 
