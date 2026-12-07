@@ -9,6 +9,8 @@ const side = url => { const p = new URL(url, location.href).pathname.replace(/\/
   for (const a of document.querySelectorAll('.side a')) a.getAttribute('href') === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') }
 window.mugituRevealed.then(() => hero(document))
 if (!window.Pagefold || !window.PagefoldOverlap || location.protocol === 'file:') return
+// la cabecera y el pie marcan /docs como carga normal (en otras zonas lo es); aquí dentro es un cambio de artículo más
+for (const l of document.querySelectorAll('a[data-no-pagefold][href^="/docs"]')) l.removeAttribute('data-no-pagefold')
 const pf = new Pagefold({ containers: ['#content'], linkSelector: 'a[href^="/docs/"]:not([data-no-pagefold]), a[href="/docs"]', animateHistoryBrowsing: true, plugins: [new PagefoldOverlap()] })
 pf.hooks.replace('content:scroll', () => true)  // el scroll lo llevamos nosotros, al insertar
 pf.hooks.on('content:insert', (v, { containers }) => {
