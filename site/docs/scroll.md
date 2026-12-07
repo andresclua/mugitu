@@ -4,7 +4,7 @@ description: Tie tweens and sequences to the scroll position. Start, end, action
 group: Scroll
 order: 1
 import: import 'mugitu/scroll'
-size: +3.66 kB gz over the core
+size: +3.94 kB gz over the core
 ---
 
 ## Scroll

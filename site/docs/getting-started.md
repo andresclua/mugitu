@@ -289,7 +289,7 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 |---|---|---|
 | [tween](/docs/tween) | `mugitu` | 9.99 kB (core) |
 | [sequence](/docs/sequence) | `mugitu` | in the core |
-| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.66 kB (snap, `mugitu/snap`, adds 0.50 kB more) |
+| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.94 kB (snap, `mugitu/snap`, adds 0.50 kB more) |
 | [pin](/docs/pin) | `mugitu/pin` | adds 0.94 kB to core + scroll (14.59 kB together) |
 | [split](/docs/split) | `mugitu/split` | adds 1.97 kB |
 | [alter](/docs/alter) | `mugitu/alter` | adds 4.15 kB |
