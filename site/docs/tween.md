@@ -395,6 +395,7 @@ Every tween function returns an animation. Sequences have the same methods.
 | `invalidate()` | forgets the start values; they are read again on the next render |
 | `isActive()` | `true` while it is playing |
 | `addCleanup(fn)` | runs `fn` when it is killed |
+| `then()` | makes it awaitable: `await tweenTo(…)` waits for the end |
 
 | property | access | what it is |
 |---|---|---|
@@ -665,6 +666,7 @@ btn.addEventListener('pointerleave', () => hover.reverse())
 | Callback scope and parameter arrays | they predate arrow functions | closures |
 | Deferred ("lazy") first render | the phased engine already separates reads from writes on every frame | nothing: it is always on |
 | Turning off inherited defaults per tween | one more option to learn for a rare case | pass the value you want explicitly |
+| Adding or changing a callback after creation | callbacks belong with the animation that fires them | pass them when you create it, or `await` it to run code at the end |
 
 ## See also
 
