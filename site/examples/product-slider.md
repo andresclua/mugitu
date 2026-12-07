@@ -3,7 +3,7 @@ title: Product slider
 lead: Throw the cards, or turn the wheel. The bar follows, each name comes in letter by letter, and Buy now always knows which pack you are looking at.
 category: Gesture
 tags: Gesture, Drag, Split
-word: slide.
+word: throw.
 order: 13
 ---
 
