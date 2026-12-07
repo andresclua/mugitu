@@ -14,7 +14,7 @@ const server = createServer(async (req, res) => {
 }).listen(0)
 const base = `http://localhost:${server.address().port}`
 const paths = ['/docs/', ...(await readdir(join(out, 'docs'), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => `/docs/${d.name}`),
-  ...(await readdir(join(out, 'tools'))).map(n => `/tools/${n}`)]
+  ...(await readdir(join(out, 'tools'))).map(n => `/tools/${n}`), '/compare', ...['gsap', 'anime', 'motion'].map(n => `/compare/${n}`)]
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 const bad = []
