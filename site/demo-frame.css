@@ -16,3 +16,6 @@ button:hover{border-color:#f4f1e6}
 .space{height:100vh;flex:none}
 .scroll-hint{position:fixed;top:10px;right:12px;font:600 12px ui-monospace,monospace;color:#b3ae9f;z-index:9;pointer-events:none}
 .panel{width:min(100%,520px);min-height:220px;flex:none;border:1px solid #2b2a24;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:20px}
+/* a scroll demo is a page in normal flow, like a real one (a flex body would change how pins space) */
+body:has(.scroll-hint){display:block}
+body:has(.scroll-hint)>*{margin-left:auto;margin-right:auto;margin-bottom:16px}

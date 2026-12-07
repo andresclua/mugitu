@@ -27,6 +27,36 @@ tweenTo('.intro h2', {
 })
 ```
 
+Scroll inside the demo: `.intro` stays while the heading grows.
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<section class="intro panel"><h2>Pinned</h2></section>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```css demo
+.intro { min-height: 240px }
+h2 { font-size: 40px; margin: 0 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/scroll'
+import 'mugitu/pin'
+
+tweenTo('.intro h2', {
+  scale: 1.5,
+  scroll: {
+    el: '.intro',
+    pin: true,
+    to: '+=400',
+    attached: true
+  }
+})
+```
+
 `.intro` sticks to the top of the screen for 800 px of scrolling while the heading grows. Then it moves on with the page.
 
 Pin needs `mugitu/scroll`. Using `pin` without importing `mugitu/pin` throws a clear error.
@@ -48,7 +78,7 @@ These go in the same `scroll` object (or `scrollZone()` object) as the other [sc
 | option | type | default | what it does |
 | --- | --- | --- | --- |
 | `pin` | `true` \| element or selector | `false` | `true` pins the zone's `el`; an element or selector pins that element instead |
-| `pinSpacing` | boolean | `true` | `false` adds no padding: the content after the element scrolls up underneath it |
+| `pinSpacing` | boolean | `true`, or `false` when the parent is a flex container | `false` adds no padding: the content after the element scrolls up underneath it |
 | `pinReparent` | boolean | `false` | moves the element to `<body>` while it is pinned, carrying its computed style inline |
 | `anticipatePin` | number | none | pins slightly early when you scroll fast, to avoid a visible jump; `1` is a good start |
 | `inPin` | element or selector | none | on another zone: the pinned element it sits inside, so it is measured correctly |
@@ -64,6 +94,32 @@ scrollZone({
   el: '.steps',
   pin: '.steps .visual',
   from: { element: 'top', screen: 'top+=100' },
+  to: { element: 'bottom', screen: 'bottom' }
+})
+```
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="steps"><div class="panel visual"><div class="box"></div></div><p>one</p><p>two</p><p>three</p></div>
+<div class="space"></div>
+```
+
+```css demo
+.steps { width: min(100%, 520px); flex: none }
+.visual { min-height: 100px }
+.steps p { height: 180px; margin: 0; font-size: 28px; font-weight: 800; color: #b3ae9f }
+```
+
+```js demo
+import { scrollZone } from 'mugitu/scroll'
+import 'mugitu/pin'
+
+// pinned 20 px below the top of the demo, for the height of .steps
+scrollZone({
+  el: '.steps',
+  pin: '.steps .visual',
+  from: { element: 'top', screen: 'top+=20' },
   to: { element: 'bottom', screen: 'bottom' }
 })
 ```
@@ -117,6 +173,37 @@ tweenTo('.gallery .track', {
 })
 ```
 
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<section class="gallery"><div class="track"><b>1</b><b>2</b><b>3</b><b>4</b></div></section>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```css demo
+.gallery { width: 100%; height: 240px; overflow: hidden; flex: none }
+.track { display: flex; width: 400%; height: 100% }
+.track b { flex: 1; display: grid; place-items: center; font-size: 64px; background: #fff447; color: #050505; border-right: 4px solid #050505 }
+.track b:nth-child(even) { background: #e02bd1 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/scroll'
+import 'mugitu/pin'
+
+tweenTo('.gallery .track', {
+  xPercent: -75,
+  easing: 'linear',
+  scroll: {
+    el: '.gallery',
+    pin: true,
+    to: '+=1200',
+    attached: true
+  }
+})
+```
+
 ### A sequence while pinned
 
 ```js
@@ -127,6 +214,28 @@ import 'mugitu/pin'
 sequence({ scroll: { el: '.chapter', pin: true, to: '+=1500', attached: true, anticipatePin: 1 } })
   .tweenFrom('.chapter .title', { y: 60, autoAlpha: 0 })
   .tweenFrom('.chapter .image', { scale: 0.8, autoAlpha: 0 }, '<0.2')
+  .tweenTo('.chapter .title', { autoAlpha: 0 }, '+=0.5')
+```
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<section class="chapter panel"><h2 class="title">Chapter</h2><div class="box pink image"></div></section>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```css demo
+h2 { font-size: 40px; margin: 0 }
+```
+
+```js demo
+import { sequence } from 'mugitu'
+import 'mugitu/scroll'
+import 'mugitu/pin'
+
+sequence({ scroll: { el: '.chapter', pin: true, to: '+=900', attached: true, anticipatePin: 1 } })
+  .tweenFrom('.chapter .title', { y: 60, autoAlpha: 0 })
+  .tweenFrom('.chapter .image', { scale: 0.4, autoAlpha: 0 }, '<0.2')
   .tweenTo('.chapter .title', { autoAlpha: 0 }, '+=0.5')
 ```
 
@@ -153,6 +262,28 @@ tweenFrom('.showcase .caption', {
 With `pinSpacing: false` the next card slides over the pinned one. A distance in `%` is a share of the screen height, measured again on every refresh.
 
 ```js
+import { scrollZone } from 'mugitu/scroll'
+import 'mugitu/pin'
+
+document.querySelectorAll('.stack .card').forEach(card => {
+  scrollZone({ el: card, pin: true, pinSpacing: false, to: '+=100%' })
+})
+```
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="stack"><div class="card">one</div><div class="card">two</div><div class="card">three</div></div>
+<div class="space"></div>
+```
+
+```css demo
+.stack { width: min(100%, 480px); flex: none }
+.card { height: 100vh; display: grid; place-items: center; font-size: 44px; font-weight: 900; color: #050505; background: #fff447; border-radius: 16px }
+.card:nth-child(2) { background: #e02bd1 }
+.card:nth-child(3) { background: #f4f1e6 }
+```
+
+```js demo
 import { scrollZone } from 'mugitu/scroll'
 import 'mugitu/pin'
 
