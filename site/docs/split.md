@@ -1,7 +1,8 @@
 ---
 title: Split
 description: Split text into lines, words and characters you can animate. Keeps inner HTML, masks for reveals, re-splits on resize, accessible.
-order: 6
+group: Text
+order: 1
 import: import { split } from 'mugitu/split'
 size: +1.97 kB gz over the core
 ---
@@ -11,6 +12,23 @@ size: +1.97 kB gz over the core
 `split()` breaks the text of an element into lines, words and/or characters, each in its own element, so you can animate them. Inner HTML such as `<em>` or `<a>` is kept, and screen readers still read the whole text.
 
 ```js
+import { tweenFrom } from 'mugitu'
+import { split } from 'mugitu/split'
+
+const { lines } = split('.title', 'lines', { mask: 'lines' })
+
+tweenFrom(lines, { yPercent: 100, duration: 0.8, lag: 0.08, easing: 'out3' })
+```
+
+```html demo
+<h1 class="title">Animate more, download less. Every feature is its own import.</h1>
+```
+
+```css demo
+.title { font-size: 34px; line-height: 1.1; max-width: 480px; margin: 0 }
+```
+
+```js demo
 import { tweenFrom } from 'mugitu'
 import { split } from 'mugitu/split'
 
@@ -104,6 +122,22 @@ const { chars } = split('.headline', 'chars')
 tweenFrom(chars, { y: 20, autoAlpha: 0, rotate: 10, lag: 0.03 })
 ```
 
+```html demo
+<h1 class="headline">Letters on cue</h1>
+```
+
+```css demo
+.headline { font-size: 48px; margin: 0 }
+```
+
+```js demo
+import { tweenFrom } from 'mugitu'
+import { split } from 'mugitu/split'
+
+const { chars } = split('.headline', 'chars')
+tweenFrom(chars, { y: 20, autoAlpha: 0, rotate: 10, lag: 0.03 })
+```
+
 ### Lines that survive a resize
 
 The lines change when the width changes or a font loads. With `autoSplit`, return your tween from `on.split`: it is reverted before each new split and made again on the new lines.
@@ -119,9 +153,54 @@ split('.lead', 'lines', {
 })
 ```
 
+Change the width with the button: the lines are split again and animate in.
+
+```html demo
+<p class="lead">The lines of this paragraph are measured again when its width changes, then they rise one after another.</p>
+<button>Change width</button>
+```
+
+```css demo
+.lead { font-size: 22px; line-height: 1.3; width: 480px; max-width: 100%; margin: 0 }
+.lead.narrow { width: 260px }
+```
+
+```js demo
+import { tweenFrom } from 'mugitu'
+import { split } from 'mugitu/split'
+
+split('.lead', 'lines', {
+  mask: 'lines',
+  autoSplit: true,
+  on: { split: self => tweenFrom(self.lines, { yPercent: 100, lag: 0.1 }) }
+})
+document.querySelector('button').addEventListener('click', () =>
+  document.querySelector('.lead').classList.toggle('narrow'))
+```
+
 ### Reveal on scroll
 
 ```js
+import { tweenFrom } from 'mugitu'
+import 'mugitu/scroll'
+import { split } from 'mugitu/split'
+
+const { words } = split('.quote', 'words', { mask: 'words' })
+tweenFrom(words, { yPercent: 110, lag: 0.04, scroll: { el: '.quote' } })
+```
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<blockquote class="quote">The best animation is the one you notice only when it is gone.</blockquote>
+<div class="space"></div>
+```
+
+```css demo
+.quote { font-size: 30px; font-weight: 800; max-width: 480px; margin: 0 auto }
+```
+
+```js demo
 import { tweenFrom } from 'mugitu'
 import 'mugitu/scroll'
 import { split } from 'mugitu/split'
@@ -135,6 +214,27 @@ tweenFrom(words, { yPercent: 110, lag: 0.04, scroll: { el: '.quote' } })
 With `index: true`, each piece knows its place. Use it for a delay in CSS.
 
 ```js
+import { split } from 'mugitu/split'
+
+split('.wave', 'chars', { index: true, classes: { char: 'c' } })
+```
+
+No tween at all: the CSS uses `--char-index`.
+
+```html demo
+<p class="wave">wave of letters</p>
+```
+
+```css demo
+.wave { font-size: 44px; font-weight: 900; margin: 0 }
+.wave .c {
+  animation: rise 0.6s both;
+  animation-delay: calc(var(--char-index) * 40ms);
+}
+@keyframes rise { from { transform: translateY(1em); opacity: 0 } }
+```
+
+```js demo
 import { split } from 'mugitu/split'
 
 split('.wave', 'chars', { index: true, classes: { char: 'c' } })
@@ -158,6 +258,21 @@ import { split } from 'mugitu/split'
 split('.poem', 'lines', { lineBoxes: false })
 ```
 
+```html demo
+<p class="poem">Each word knows the line it sits on, so the lines can fade as they go down, with no line elements in the markup at all.</p>
+```
+
+```css demo
+.poem { font-size: 22px; line-height: 1.35; max-width: 420px; margin: 0 }
+.poem > div { opacity: calc(1 - var(--line-index) / var(--line-total)); }
+```
+
+```js demo
+import { split } from 'mugitu/split'
+
+split('.poem', 'lines', { lineBoxes: false })
+```
+
 ```css
 .poem > div { opacity: calc(1 - var(--line-index) / var(--line-total)); }
 ```
@@ -174,6 +289,36 @@ const s = scope(() => {
 
 // later: puts the original text back, with everything else made inside the scope
 s.revert()
+```
+
+```html demo
+<h1 class="title">One two three four</h1>
+<div class="row"><button id="s">split</button><button id="r">revert</button></div>
+<p class="mono" id="n"></p>
+```
+
+```css demo
+.title { font-size: 40px; margin: 0 }
+#n { color: #b3ae9f }
+```
+
+```js demo
+import { scope, tweenFrom } from 'mugitu'
+import { split } from 'mugitu/split'
+
+const n = document.getElementById('n')
+let s
+const count = () => { n.textContent = document.querySelector('.title').children.length + ' elements inside' }
+document.getElementById('s').addEventListener('click', () => {
+  s?.revert()
+  s = scope(() => {
+    const { words } = split('.title', 'words')
+    tweenFrom(words, { y: -20, autoAlpha: 0, lag: 0.08 })
+  })
+  count()
+})
+document.getElementById('r').addEventListener('click', () => { s?.revert(); count() })
+count()
 ```
 
 ## Accessibility

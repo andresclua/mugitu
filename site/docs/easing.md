@@ -1,7 +1,8 @@
 ---
 title: Easing
 description: Every easing curve in mugitu: named curves, cubic-bezier arrays, your own functions, and the spring, back, elastic and steps factories.
-order: 15
+group: Core
+order: 3
 import: import { spring, back, elastic, steps } from 'mugitu'
 size: 9.99 kB gz (core)
 ---
@@ -18,6 +19,28 @@ import { tweenTo, spring } from 'mugitu'
 tweenTo('.box', { x: 200, easing: 'out3' })
 tweenTo('.box', { x: 200, easing: [0.2, 0.8, 0.2, 1] })
 tweenTo('.box', { x: 200, easing: spring({ stiffness: 200, damping: 12 }) })
+```
+
+A name, a cubic-bezier and a spring, side by side:
+
+```html demo
+<div class="row"><span class="mono">out3</span><div class="box a"></div></div>
+<div class="row"><span class="mono">bezier</span><div class="box b"></div></div>
+<div class="row"><span class="mono">spring</span><div class="box c"></div></div>
+```
+
+```css demo
+.row { width: 320px; justify-content: flex-start; align-items: center }
+.mono { width: 64px; color: #b3ae9f }
+.box { width: 40px; height: 40px }
+```
+
+```js demo
+import { tweenTo, spring } from 'mugitu'
+
+tweenTo('.a', { x: 200, easing: 'out3' })
+tweenTo('.b', { x: 200, easing: [0.2, 0.8, 0.2, 1] })
+tweenTo('.c', { x: 200, easing: spring({ stiffness: 200, damping: 12 }) })
 ```
 
 ## Where it is used
@@ -66,6 +89,28 @@ A name is a direction plus a shape: `in`, `out` or `inOut`, then a number or a s
 
 The `out` form of a shape is the `in` form flipped; `inOut` is `in` for the first half and `out` for the second.
 
+Each shape in its `out` form, moving together:
+
+```html demo
+<div id="list"></div>
+```
+
+```css demo
+#list { display: grid; gap: 4px }
+.row { width: 330px; justify-content: flex-start; align-items: center }
+.mono { width: 90px; color: #b3ae9f; font-size: 12px }
+.dot { width: 16px; height: 16px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const names = ['out1', 'out3', 'out5', 'outSine', 'outExpo', 'outCirc', 'outBack', 'outElastic', 'outBounce']
+const list = document.getElementById('list')
+list.innerHTML = names.map(n => `<div class="row"><span class="mono">${n}</span><i class="dot"></i></div>`).join('')
+names.forEach((n, i) => tweenTo(`.row:nth-child(${i + 1}) .dot`, { x: 220, easing: n, duration: 1.4, repeat: -1, repeatDelay: 0.6 }))
+```
+
 ## Factories
 
 Factories make curves with your own settings. They return a function, so you pass the result to `easing`.
@@ -96,6 +141,26 @@ tweenTo('.card', { y: 0, easing: wobbly })                // duration from the s
 tweenTo('.card', { y: 0, easing: wobbly, duration: 0.4 }) // your duration, the spring's shape
 ```
 
+Three springs. The lower the damping, the longer it wobbles.
+
+```html demo
+<div class="row"><div class="box a"></div><div class="box b"></div><div class="box c"></div></div>
+<p class="mono" id="t"></p>
+```
+
+```css demo
+.row { gap: 40px }
+#t { color: #b3ae9f }
+```
+
+```js demo
+import { tweenFrom, spring } from 'mugitu'
+
+const springs = [spring({ damping: 20 }), spring({ stiffness: 180, damping: 8 }), spring({ damping: 4 })]
+springs.forEach((s, i) => tweenFrom('.box:nth-child(' + (i + 1) + ')', { y: -90, easing: s }))
+document.getElementById('t').textContent = springs.map(s => s.duration.toFixed(2) + ' s').join('   ')
+```
+
 ### back, elastic and steps
 
 ```js
@@ -104,6 +169,23 @@ import { tweenTo, back, elastic, steps } from 'mugitu'
 tweenTo('.badge', { scale: 1, easing: back(3) })
 tweenTo('.bell', { rotate: 0, easing: elastic(1.2, 0.4), duration: 1.5 })
 tweenTo('.sprite', { backgroundPositionX: '-800px', easing: steps(8), duration: 0.8 })
+```
+
+```html demo
+<div class="row"><div class="box badge"></div><div class="box pink bell"></div><div class="box ink step"></div></div>
+```
+
+```css demo
+.row { gap: 48px; width: 360px; justify-content: flex-start }
+```
+
+```js demo
+import { tweenFrom, tweenTo, back, elastic, steps } from 'mugitu'
+
+const loop = { repeat: -1, repeatDelay: 0.8 }
+tweenFrom('.badge', { scale: 0, easing: back(3), ...loop })
+tweenFrom('.bell', { rotate: 60, easing: elastic(1.2, 0.4), duration: 1.5, ...loop })
+tweenTo('.step', { x: 120, easing: steps(8), duration: 0.8, ...loop })
 ```
 
 ## Recipes
@@ -120,6 +202,20 @@ A different curve per keyframe step, with `easingEach`:
 
 ```js
 tweenTo('.ball', { y: [0, -150, 0], easing: 'linear', easingEach: 'inOut2', duration: 1 })
+```
+
+```html demo
+<div class="dot ball"></div>
+```
+
+```css demo
+.ball { margin-top: 150px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+tweenTo('.ball', { y: [0, -150, 0], easing: 'linear', easingEach: 'inOut2', duration: 1, repeat: -1 })
 ```
 
 A CSS curve copied from devtools:

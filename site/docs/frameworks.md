@@ -1,7 +1,8 @@
 ---
 title: React, Vue and Angular
 description: Use mugitu inside components: the useMugitu hook for React, and the same three-line pattern for Vue and Angular, with cleanup on unmount.
-order: 18
+group: Start
+order: 2
 import: import { useMugitu } from 'mugitu/react'
 size: +0.27 kB gz over the core (React hook)
 ---

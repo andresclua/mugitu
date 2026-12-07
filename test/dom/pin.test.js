@@ -47,6 +47,14 @@ test('pin: pinSpacing false lets the next content move up under it', async stage
 test('pin: side margins keep their place (width differs by design, see DIFERENCIAS.md)', async stage => {
   await compare(stage, PAGE.replace('margin:10px 0', 'margin:10px 20px'), { ref: { end: '+=1000' }, mu: { to: '+=1000' } }, PATH, { width: false })
 })
+test('pin: a full-width element in a centered flex column keeps its width, like the reference', async stage => {
+  const page = '<div style="display:flex;flex-direction:column;align-items:center"><div style="height:1000px;width:10px"></div><div class="p" style="height:400px;width:100%;background:red">x</div><div class="n" style="height:3000px;width:10px"></div></div>'
+  await compare(stage, page, { ref: { start: 'top top', end: '+=1000' }, mu: { from: { element: 'top', screen: 'top' }, to: '+=1000' } })
+})
+test('pin: in an inline-flex parent, spacing like the reference', async stage => {
+  const page = '<div style="display:inline-flex;flex-direction:column;width:100%"><div style="height:1000px;width:10px"></div><div class="p" style="height:400px;width:300px;background:red">x</div><div class="n" style="height:3000px;width:10px"></div></div>'
+  await compare(stage, page, { ref: { start: 'top top', end: '+=1000' }, mu: { from: { element: 'top', screen: 'top' }, to: '+=1000' } })
+})
 test('pin: inside a scroller it moves with translate', async stage => {
   const M = '<div class="sc" style="height:300px;overflow:auto"><div style="height:600px"></div><div class="p" style="height:100px">x</div><div class="n" style="height:2000px"></div></div>'
   html(stage, M)

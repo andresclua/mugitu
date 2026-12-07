@@ -5,6 +5,8 @@ import { join, dirname, relative, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
 import { build } from 'esbuild'
+import { nav, footer } from './chrome.mjs'
+import { demos } from './demo.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -16,32 +18,41 @@ const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html
 await rm(out, { recursive: true, force: true })
 await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
+await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
+for (const f of ['demo.css', 'demo-frame.css', 'demo.js']) await cp(join(here, f), join(out, f))
+// the landing's pages get the shared nav and footer where they mark them
+for await (const f of walk(out)) if (f.endsWith('.html')) {
+  const s = await readFile(f, 'utf8')
+  if (s.includes('<!--#nav-->') || s.includes('<!--#footer-->')) await writeFile(f, s.replace('<!--#nav-->', nav()).replace('<!--#footer-->', footer()))
+}
 
 // ---- docs
+// the sidebar and the /docs index, in this order; every page says its group in its front matter
+const GROUPS = ['Start', 'Core', 'Scroll', 'Text', 'Shapes & motion', 'Interaction', 'Physics', 'Guides']
 const files = (await readdir(join(here, 'docs'))).filter(f => f.endsWith('.md'))
 const pages = await Promise.all(files.map(async f => {
   const src = await readFile(join(here, 'docs', f), 'utf8')
   const m = src.match(/^---\n([\s\S]*?)\n---\n/)
   if (!m) throw new Error(`site/docs/${f}: no front matter`)
   const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
-  for (const k of ['title', 'description', 'order']) if (!meta[k]) throw new Error(`site/docs/${f}: no ${k}`)
+  for (const k of ['title', 'description', 'group', 'order']) if (!meta[k]) throw new Error(`site/docs/${f}: no ${k}`)
+  if (!GROUPS.includes(meta.group)) throw new Error(`site/docs/${f}: group "${meta.group}" is not one of ${GROUPS.join(', ')}`)
   const toc = []
-  const html = marked.parse(src.slice(m[0].length)).replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, t) => {
+  const html = marked.parse(await demos(src.slice(m[0].length), f.slice(0, -3), out)).replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, t) => {
     const id = slugify(t)
     if (n === '2') toc.push([id, t])
     return `<h${n} id="${id}"><a href="#${id}">${t}</a></h${n}>`
   }).replace(/<table>/g, '<div class="tbl"><table>').replace(/<\/table>/g, '</table></div>')
   return { slug: f.slice(0, -3), ...meta, order: +meta.order, html, toc }
 }))
-pages.sort((a, b) => a.order - b.order)
+pages.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.order - b.order)
+const grouped = GROUPS.map(g => [g, pages.filter(p => p.group === g)])
 
-const side = cur => `<nav class="side" aria-label="Docs"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a>
-<p class="side-h">Docs</p><ul>${pages.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>
-<p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul>
-<p class="side-h">Compare</p><ul>${[['/compare', 'All libraries'], ['/compare/gsap', 'vs GSAP'], ['/compare/anime', 'vs anime.js'], ['/compare/motion', 'vs Motion']].map(([h, t]) => `<li><a href="${h}"${cur === h ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul>
-<p class="side-h">Site</p><ul><li><a href="/examples/">Examples</a></li><li><a href="/">Home</a></li></ul></nav>`
+const side = cur => `<nav class="side" aria-label="Docs">
+${grouped.map(([g, ps]) => `<p class="side-h">${esc(g)}</p><ul>${ps.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n')}
+<p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul></nav>`
 
-const shell = ({ title, description, path, body, cur, head = '' }) => `<!DOCTYPE html>
+const shell = ({ title, description, path, body, cur, head = '', bare = false }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -52,12 +63,17 @@ const shell = ({ title, description, path, body, cur, head = '' }) => `<!DOCTYPE
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff447'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/docs.css">${head}
+<link rel="stylesheet" href="/docs.css">
+<link rel="stylesheet" href="/chrome.css">
+<link rel="stylesheet" href="/demo.css">
+<script type="module" src="/demo.js"></script>${head}
 </head>
-<body class="docs">
+<body class="docs${bare ? ' bare' : ''}">
 <a class="skip" href="#content">Skip to content</a>
-${side(cur)}
+${nav()}
+${bare ? '' : side(cur)}
 <main id="content">${body}</main>
+${footer()}
 </body>
 </html>
 `
@@ -82,7 +98,7 @@ await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
   path: '/docs', cur: null,
   body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import.</p></header>
-<ul class="cards">${pages.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`
+${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
 urls.unshift('/docs')
 
@@ -114,12 +130,14 @@ const featShell = ({ title, description, path, name, body }) => `<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/features.css">
+<link rel="stylesheet" href="/chrome.css">
 <script type="module" src="${path}/script.js"></script>
 </head>
 <body>
 <div data-page="feature" data-feature="${name}">
-<nav aria-label="Main"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a><span class="crumb">/ features / ${name}</span><a class="crumb" style="flex:none" href="/docs/${name}">docs</a></nav>
+${nav()}
 <main>${body}</main>
+${footer()}
 </div>
 </body>
 </html>
@@ -137,7 +155,7 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
 // ---- pages built from data (each module returns [{ path, title, description, body }])
 for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {
   await mkdir(join(out, pg.path), { recursive: true })
-  await writeFile(join(out, pg.path, 'index.html'), shell({ ...pg, cur: pg.path }))
+  await writeFile(join(out, pg.path, 'index.html'), shell({ ...pg, cur: pg.path, bare: true }))
   urls.push(pg.path)
 }
 

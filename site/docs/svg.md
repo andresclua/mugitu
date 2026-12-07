@@ -1,7 +1,8 @@
 ---
 title: SVG
 description: Draw SVG strokes with trace and turn one shape into another with morph. Plus helpers to measure, slice, parse and convert paths.
-order: 8
+group: Shapes & motion
+order: 1
 import: import { svg } from 'mugitu/svg'
 size: +6.19 kB gz over the core
 ---
@@ -11,6 +12,21 @@ size: +6.19 kB gz over the core
 `mugitu/svg` adds two properties to every tween: `trace` draws a stroke, and `morph` changes one shape into another. Importing the module is all the setup there is. It also exports `svg`, a set of helpers for measuring and editing paths.
 
 ```js
+import { tweenFromTo } from 'mugitu'
+import 'mugitu/svg'
+
+tweenFromTo('.logo path', { trace: [0, 1], duration: 1.2, easing: 'inOut2', lag: 0.1 })
+```
+
+```html demo
+<svg class="logo" viewBox="0 0 300 120" width="360"><path d="M20 100 C 60 10, 100 10, 120 60 S 180 110, 200 40" /><path d="M210 100 L 240 20 L 270 100" /><path d="M200 70 H 290" /></svg>
+```
+
+```css demo
+path { fill: none; stroke: #fff447; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round }
+```
+
+```js demo
 import { tweenFromTo } from 'mugitu'
 import 'mugitu/svg'
 
@@ -33,6 +49,31 @@ tweenTo('#line', { trace: 0.5 })                       // from what is drawn now
 tweenTo('#line', { trace: '20% 80%' })                 // the middle part
 tweenTo('#line', { trace: { start: 0.9, end: 1.3, wrap: true } })
 tweenFrom('#line', { trace: 0 })                        // from nothing to what is drawn now
+```
+
+Each button runs one of the lines above, from wherever the stroke is now:
+
+```html demo
+<svg viewBox="0 0 400 120" width="400"><path id="line" d="M20 60 C 100 -20, 160 140, 240 60 S 360 0, 380 60" /></svg>
+<div class="row"><button data-t="half">trace: 0.5</button><button data-t="mid">'20% 80%'</button><button data-t="wrap">wrap</button><button data-t="from">from 0</button></div>
+```
+
+```css demo
+path { fill: none; stroke: #e02bd1; stroke-width: 10; stroke-linecap: round }
+svg { max-width: 100% }
+```
+
+```js demo
+import { tweenTo, tweenFrom } from 'mugitu'
+import 'mugitu/svg'
+
+const run = {
+  half: () => tweenTo('#line', { trace: 0.5 }),
+  mid: () => tweenTo('#line', { trace: '20% 80%' }),
+  wrap: () => tweenTo('#line', { trace: { start: 0.9, end: 1.3, wrap: true } }),
+  from: () => tweenFrom('#line', { trace: 0 })
+}
+document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', run[b.dataset.t]))
 ```
 
 ### Values
@@ -73,6 +114,17 @@ import 'mugitu/svg'
 tweenTo('#blob', { morph: '#star', duration: 1, easing: 'inOut3' })
 ```
 
+```html demo
+<svg viewBox="0 0 100 100" width="180" height="180"><path id="blob" d="M50 10 C72 10 90 28 90 50 C90 72 72 90 50 90 C28 90 10 72 10 50 C10 28 28 10 50 10 Z" fill="#fff447"/><path id="star" d="M50 5 L61 39 L97 39 L68 61 L79 95 L50 74 L21 95 L32 61 L3 39 L39 39 Z" fill="none"/></svg>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/svg'
+
+tweenTo('#blob', { morph: '#star', duration: 1, easing: 'inOut3', repeat: -1, yoyo: true, repeatDelay: 0.4 })
+```
+
 Both shapes are turned into cubic curves. Their subpaths are paired, each pair gets the same number of points, and the start point is chosen so the points travel the least. At the end the path holds the target's exact `d`.
 
 Pass an object for more control:
@@ -84,6 +136,23 @@ import 'mugitu/svg'
 tweenTo('#blob', {
   morph: { to: '#star', mode: 'rotational', pivot: '50% 50%', startPoint: 'auto', pair: 'size' },
   duration: 1.2
+})
+```
+
+```html demo
+<svg viewBox="0 0 100 100" width="180" height="180"><path id="blob" d="M50 10 C72 10 90 28 90 50 C90 72 72 90 50 90 C28 90 10 72 10 50 C10 28 28 10 50 10 Z" fill="#fff447"/><path id="star" d="M50 5 L61 39 L97 39 L68 61 L79 95 L50 74 L21 95 L32 61 L3 39 L39 39 Z" fill="none"/></svg>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/svg'
+
+tweenTo('#blob', {
+  morph: { to: '#star', mode: 'rotational', pivot: '50% 50%', startPoint: 'auto', pair: 'size' },
+  duration: 1.2,
+  repeat: -1,
+  yoyo: true,
+  repeatDelay: 0.4
 })
 ```
 
@@ -110,6 +179,23 @@ import 'mugitu/svg'
 import 'mugitu/svg-even'
 
 tweenTo('#wave', { morph: { to: '#zigzag', even: { points: 60, keepCorners: true, curviness: 1 } } })
+```
+
+```html demo
+<svg viewBox="0 0 400 120" width="400"><path id="wave" d="M10 60 C 60 0, 110 120, 160 60 S 260 0, 310 60 S 360 120, 390 60" /><path id="zigzag" d="M10 60 L 60 20 L 110 100 L 160 20 L 210 100 L 260 20 L 310 100 L 390 60" style="display:none" /></svg>
+```
+
+```css demo
+path { fill: none; stroke: #fff447; stroke-width: 6; stroke-linejoin: round }
+svg { max-width: 100% }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/svg'
+import 'mugitu/svg-even'
+
+tweenTo('#wave', { morph: { to: '#zigzag', even: { points: 60, keepCorners: true, curviness: 1 } }, duration: 1, repeat: -1, yoyo: true })
 ```
 
 | option | type | default | what it does |
@@ -187,6 +273,23 @@ tweenFromTo('#timeline path', { trace: [0, 1], easing: 'linear', scroll: { el: '
 **A dash that runs along a closed shape.**
 
 ```js
+import { tweenFromTo } from 'mugitu'
+import 'mugitu/svg'
+
+tweenFromTo('#ring', { trace: [{ start: 0, end: 0.1 }, { start: 1, end: 1.1 }], easing: 'linear', duration: 2, repeat: -1 })
+```
+
+```html demo
+<svg viewBox="0 0 100 100" width="180"><circle cx="50" cy="50" r="40" class="track"/><circle id="ring" cx="50" cy="50" r="40"/></svg>
+```
+
+```css demo
+circle { fill: none; stroke-width: 8; stroke-linecap: round }
+.track { stroke: #2b2a24 }
+#ring { stroke: #fff447 }
+```
+
+```js demo
 import { tweenFromTo } from 'mugitu'
 import 'mugitu/svg'
 

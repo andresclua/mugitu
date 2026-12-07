@@ -1,7 +1,8 @@
 ---
 title: Scroll
 description: Tie tweens and sequences to the scroll position. Start, end, actions, scrubbing, snapping, batches and smooth scrollTo.
-order: 4
+group: Scroll
+order: 1
 import: import 'mugitu/scroll'
 size: +3.66 kB gz over the core
 ---
@@ -11,6 +12,27 @@ size: +3.66 kB gz over the core
 `mugitu/scroll` ties an animation to the scroll position. Add a `scroll` object to any tween or sequence, or use `scrollZone()` when there is nothing to animate.
 
 ```js
+import { tweenFrom } from 'mugitu'
+import 'mugitu/scroll'
+
+tweenFrom('.card', {
+  y: 40,
+  autoAlpha: 0,
+  lag: 0.1,
+  scroll: { el: '.cards' }
+})
+```
+
+Scroll inside the demo:
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="panel cards"><div class="box card"></div><div class="box card"></div><div class="box card"></div></div>
+<div class="space"></div>
+```
+
+```js demo
 import { tweenFrom } from 'mugitu'
 import 'mugitu/scroll'
 
@@ -65,6 +87,32 @@ tweenTo('.hero img', {
     from: { element: 'top', screen: 'top', clamp: true },
     to: '+=600',
     attached: true
+  }
+})
+```
+
+Here `.hero` starts at the top, so the zone runs from the first pixel of scroll:
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="panel hero"><div class="box img"></div></div>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/scroll'
+
+tweenTo('.hero .img', {
+  scale: 2.5,
+  rotate: 45,
+  scroll: {
+    el: '.hero',
+    from: { element: 'top', screen: 'top', clamp: true },
+    to: '+=400',
+    attached: true,
+    markers: true
   }
 })
 ```
@@ -140,6 +188,41 @@ tweenTo('.badge', {
 })
 ```
 
+Scroll down and back up: the log shows each event, the box plays, pauses, resumes and reverses.
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="panel section"><div class="box badge"></div></div>
+<p class="mono log">progress, direction</p>
+<div class="space"></div>
+```
+
+```css demo
+.log { position: fixed; bottom: 10px; left: 12px; color: #b3ae9f; margin: 0 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/scroll'
+
+const log = document.querySelector('.log')
+tweenTo('.badge', {
+  x: 200,
+  duration: 1.5,
+  scroll: {
+    el: '.section',
+    on: {
+      enter: 'play',
+      leave: 'pause',
+      enterBack: 'resume',
+      leaveBack: 'reverse',
+      update: self => { log.textContent = self.progress.toFixed(2) + '  ' + self.direction }
+    }
+  }
+})
+```
+
 ## The zone object
 
 Every function in `on` receives the zone. A tween created with `scroll` keeps it in `tween.zone`.
@@ -174,6 +257,24 @@ sequence({ scroll: { el: '.story', attached: true, friction: 0.4 } })
   .tweenTo('.story .b', { rotate: 90 })
 ```
 
+Scroll fast, then stop: with `friction` the boxes catch up a moment later.
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="panel story"><div class="box a"></div><div class="box pink b"></div></div>
+<div class="space"></div>
+```
+
+```js demo
+import { sequence } from 'mugitu'
+import 'mugitu/scroll'
+
+sequence({ scroll: { el: '.story', attached: true, friction: 0.4 } })
+  .tweenTo('.story .a', { x: 150 })
+  .tweenTo('.story .b', { rotate: 90 })
+```
+
 ## scrollZone
 
 `scrollZone(vars)` takes the same object as `scroll` and returns a zone. Use it when there is nothing to animate.
@@ -188,6 +289,31 @@ const zone = scrollZone({
 
 zone.disable()
 zone.enable()
+```
+
+The bar turns pink while `.pricing` is in its zone:
+
+```html demo
+<p class="nav">nav</p>
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="panel pricing"><b class="big">pricing</b></div>
+<div class="space"></div>
+```
+
+```css demo
+.nav { position: fixed; top: 0; left: 0; right: 0; margin: 0; padding: 8px 14px; background: #fff447; color: #050505; font-weight: 800; transition: background .2s }
+.nav.dark { background: #e02bd1 }
+.scroll-hint { top: 44px }
+```
+
+```js demo
+import { scrollZone } from 'mugitu/scroll'
+
+scrollZone({
+  el: '.pricing',
+  toggleClass: { targets: '.nav', className: 'dark' }
+})
 ```
 
 | function | what it does |
@@ -223,6 +349,32 @@ scrollZone.batch('.tile', {
 })
 ```
 
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="grid"></div>
+<div class="space"></div>
+```
+
+```css demo
+.grid { display: grid; grid-template-columns: repeat(4, 64px); gap: 14px; flex: none }
+```
+
+```js demo
+import { tweenTo, set } from 'mugitu'
+import { scrollZone } from 'mugitu/scroll'
+
+document.querySelector('.grid').innerHTML = '<i class="box tile"></i>'.repeat(24)
+set('.tile', { y: 40, autoAlpha: 0 })
+scrollZone.batch('.tile', {
+  max: 6,
+  on: {
+    enter: els => tweenTo(els, { y: 0, autoAlpha: 1, lag: 0.08 }),
+    leaveBack: els => tweenTo(els, { y: 40, autoAlpha: 0 })
+  }
+})
+```
+
 ## scrollTo
 
 `scrollTo(target, vars)` scrolls the window or a scroller with a tween. It returns that tween.
@@ -248,6 +400,34 @@ document.querySelector('.to-pricing')?.addEventListener('click', () => {
     easing: 'inOut2',
     stopOnUser: true,
     on: { stopped: () => console.log('the user took over') }
+  })
+})
+```
+
+```html demo
+<button class="to-pricing">Go to pricing</button>
+<div class="space"></div><div class="space"></div>
+<div class="panel" id="pricing"><b class="big">pricing</b></div>
+<p class="mono log"></p>
+<div class="space"></div>
+```
+
+```css demo
+.to-pricing { margin-top: 110px }
+.log { position: fixed; bottom: 10px; left: 12px; color: #b3ae9f; margin: 0 }
+```
+
+```js demo
+import { scrollTo } from 'mugitu/scroll'
+
+const log = document.querySelector('.log')
+document.querySelector('.to-pricing').addEventListener('click', () => {
+  scrollTo('#pricing', {
+    offset: { y: 20 },
+    duration: 1,
+    easing: 'inOut2',
+    stopOnUser: true,
+    on: { stopped: () => { log.textContent = 'the user took over' } }
   })
 })
 ```
@@ -292,6 +472,42 @@ sequence({
   .label('three')
 ```
 
+Scroll a little and let go: the scroll settles on the nearest label.
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="steps"><div class="panel sticky"><div class="bar"></div></div></div>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```css demo
+.steps { height: 700px }
+.sticky { position: sticky; top: 20px }
+.bar { width: 300px; height: 24px; border-radius: 12px; background: #fff447; transform: scaleX(0.05); transform-origin: left }
+```
+
+```js demo
+import { sequence } from 'mugitu'
+import 'mugitu/scroll'
+import 'mugitu/snap'
+
+sequence({
+  scroll: {
+    el: '.steps',
+    from: { element: 'top', screen: 'top' },
+    to: '+=400',
+    attached: true,
+    snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, easing: 'inOut2' }
+  }
+})
+  .label('one')
+  .tweenTo('.steps .bar', { scaleX: 0.5 })
+  .label('two')
+  .tweenTo('.steps .bar', { scaleX: 1 })
+  .label('three')
+```
+
 A tie between two points goes to the higher one.
 
 ## Recipes
@@ -299,6 +515,29 @@ A tie between two points goes to the higher one.
 ### Progress bar
 
 ```js
+import { tweenFromTo } from 'mugitu'
+import 'mugitu/scroll'
+
+tweenFromTo('.progress', {
+  scaleX: [0, 1],
+  transformOrigin: 'left center',
+  easing: 'linear',
+  scroll: { el: 'body', from: { element: 'top', screen: 'top' }, to: { element: 'bottom', screen: 'bottom' }, attached: true }
+})
+```
+
+```html demo
+<div class="progress"></div>
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="space"></div>
+```
+
+```css demo
+.progress { position: fixed; top: 0; left: 0; right: 0; height: 6px; background: #fff447 }
+```
+
+```js demo
 import { tweenFromTo } from 'mugitu'
 import 'mugitu/scroll'
 
@@ -322,6 +561,30 @@ scrollZone({
 })
 ```
 
+Scroll fast:
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<main><div class="panel"><div class="box card"></div><div class="box pink card"></div></div><div class="panel"><div class="box ink card"></div></div></main>
+<div class="space"></div>
+```
+
+```css demo
+main { display: grid; gap: 16px; width: min(100%, 520px) }
+.card { width: 120px; height: 90px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { scrollZone } from 'mugitu/scroll'
+
+scrollZone({
+  el: 'main',
+  on: { update: self => tweenTo('.card', { skewY: self.velocity / -300, duration: 0.4 }) }
+})
+```
+
 ### A horizontal scroller
 
 A zone follows one element (the first match of `el`). For many elements, use `batch`.
@@ -330,6 +593,31 @@ A zone follows one element (the first match of `el`). For many elements, use `ba
 import { tweenTo, set } from 'mugitu'
 import { scrollZone } from 'mugitu/scroll'
 
+set('.rail .item', { autoAlpha: 0 })
+scrollZone.batch('.rail .item', {
+  scroller: '.rail',
+  axis: 'x',
+  from: { element: 'left', screen: 'right' },
+  on: { enter: els => tweenTo(els, { autoAlpha: 1, lag: 0.05 }) }
+})
+```
+
+Scroll the rail sideways (shift + wheel, or drag on a touch screen):
+
+```html demo
+<div class="rail"></div>
+```
+
+```css demo
+.rail { display: flex; gap: 16px; width: 100%; overflow-x: auto; padding: 20px }
+.rail .item { width: 120px; height: 120px }
+```
+
+```js demo
+import { tweenTo, set } from 'mugitu'
+import { scrollZone } from 'mugitu/scroll'
+
+document.querySelector('.rail').innerHTML = '<i class="box item"></i>'.repeat(16)
 set('.rail .item', { autoAlpha: 0 })
 scrollZone.batch('.rail .item', {
   scroller: '.rail',

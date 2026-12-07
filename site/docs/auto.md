@@ -1,7 +1,8 @@
 ---
 title: Auto
 description: Physics worlds and scroll reveals from HTML data- attributes, with no JavaScript to write. One script tag or one import.
-order: 14
+group: Physics
+order: 2
 import: import 'mugitu/auto'
 size: +1.04 kB gz over core + split + scroll + physics
 ---
@@ -21,6 +22,24 @@ size: +1.04 kB gz over core + split + scroll + physics
 ```
 
 The letters of the heading fall and pile up at the bottom of the section. The paragraph fades in the first time it scrolls into view.
+
+The same markup running, with the module imported instead of the script tag. Grab the letters:
+
+```html demo
+<section data-world style="position: relative; height: 240px; width: 100%">
+  <h1 data-bodies="chars">Layout is the world.</h1>
+</section>
+```
+
+```css demo
+section { border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden }
+h1 { margin: 16px; font-size: 40px }
+```
+
+```js demo
+import 'mugitu/auto'
+// nothing else: the module reads the data- attributes when the page loads
+```
 
 ## Install
 
@@ -176,6 +195,33 @@ The reveal plays once, when the top of the element reaches the bottom of the scr
 - The ball joins the world when clicked, and can then be grabbed and thrown.
 - The cup gets `data-count="1"` while the ball is inside it, so CSS can react: `.cup[data-count="1"] { border-color: green; }`.
 - "Rebuild the title" sends the letters back to their place in the heading.
+
+A smaller version, all in HTML:
+
+```html demo
+<section class="stage" data-world="gravity.y: 2200; bounce: 0.35; inset: 1">
+  <h1 data-bodies="chars" data-drop="enter">Layout is the world.</h1>
+  <p class="shelf" data-static></p>
+  <div class="ball" data-body data-bounce="0.9" data-grab data-drop="click"></div>
+  <div class="cup" data-sensor></div>
+  <button data-push="target: .ball; y: -1400; spin: 360">Kick</button>
+  <button data-home="h1">Rebuild the title</button>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 250px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+h1 { margin: 12px; font-size: 36px }
+.ball { position: absolute; left: 60%; top: 20px; width: 44px; height: 44px; border-radius: 50%; background: #fff447 }
+.shelf { position: absolute; left: 10%; top: 150px; width: 40%; height: 12px; margin: 0; background: #2b2a24 }
+.cup { position: absolute; right: 5%; bottom: 0; width: 120px; height: 80px; border: 3px solid #2b2a24; border-top: 0 }
+.cup[data-count="1"] { border-color: #e02bd1 }
+button { position: relative; margin: 6px 0 0 12px }
+```
+
+```js demo
+import 'mugitu/auto'
+```
 
 ## JavaScript
 

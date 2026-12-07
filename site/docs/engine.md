@@ -1,7 +1,8 @@
 ---
 title: Engine
 description: The single frame loop behind every mugitu animation: its phases, engine.add for your own per-frame work, timeScale, fps, lagSmoothing and manual ticks.
-order: 16
+group: Core
+order: 5
 import: import { engine } from 'mugitu'
 size: 9.99 kB gz (core)
 ---
@@ -62,6 +63,22 @@ engine.add(() => {
 })
 ```
 
+```html demo
+<p class="big mono" id="n">0</p>
+```
+
+```js demo
+import { engine } from 'mugitu'
+
+let frames = 0
+const n = document.getElementById('n')
+engine.add(() => {
+  frames++
+  n.textContent = frames
+  if (frames === 120) return false // stop after 120 frames
+})
+```
+
 ## Properties
 
 | property | type | default | what it does |
@@ -82,12 +99,50 @@ engine.timeScale = 0.2 // everything at a fifth of the speed
 
 Each animation also has its own `timeScale`, which multiplies this one.
 
+```html demo
+<div class="row" style="width:300px;justify-content:flex-start"><div class="box"></div></div>
+<div class="row"><button data-s="0.2">0.2</button><button data-s="1">1</button><button data-s="3">3</button></div>
+<p class="mono" id="v">timeScale 1</p>
+```
+
+```js demo
+import { tweenTo, engine } from 'mugitu'
+
+tweenTo('.box', { x: 240, rotate: 180, duration: 1, repeat: -1, yoyo: true })
+document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+  engine.timeScale = +b.dataset.s
+  document.getElementById('v').textContent = 'timeScale ' + b.dataset.s
+}))
+```
+
 ### fps
 
 With `fps` set, frames that come too early are skipped and their time is carried over, so animations still finish on time.
 
 ```js
 engine.fps = 30
+```
+
+```html demo
+<div class="row"><span class="mono">max</span><div class="dot a"></div></div>
+<div class="row"><button>fps 10</button></div>
+```
+
+```css demo
+.row { width: 320px; justify-content: flex-start; align-items: center }
+.mono { width: 40px; color: #b3ae9f }
+```
+
+```js demo
+import { tweenTo, engine } from 'mugitu'
+
+tweenTo('.a', { x: 240, duration: 1.5, repeat: -1, yoyo: true, easing: 'inOut2' })
+const b = document.querySelector('button'), label = document.querySelector('.mono')
+b.addEventListener('click', () => {
+  engine.fps = engine.fps ? 0 : 10
+  label.textContent = engine.fps || 'max'
+  b.textContent = engine.fps ? 'fps max' : 'fps 10'
+})
 ```
 
 ### lagSmoothing
@@ -152,6 +207,31 @@ const ball = { x: 0, y: 50 }
 tweenTo(ball, { x: 300, duration: 2, repeat: -1, yoyo: true })
 engine.add(() => {
   if (!ctx) return
+  ctx.clearRect(0, 0, 400, 100)
+  ctx.beginPath()
+  ctx.arc(ball.x, ball.y, 10, 0, Math.PI * 2)
+  ctx.fill()
+}, 'render')
+```
+
+```html demo
+<canvas width="400" height="100"></canvas>
+```
+
+```css demo
+canvas { border: 1px solid #2b2a24; border-radius: 12px; max-width: 100% }
+```
+
+```js demo
+import { tweenTo, engine } from 'mugitu'
+
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const ball = { x: 20, y: 50 }
+ctx.fillStyle = '#fff447'
+
+tweenTo(ball, { x: 380, duration: 2, repeat: -1, yoyo: true })
+engine.add(() => {
   ctx.clearRect(0, 0, 400, 100)
   ctx.beginPath()
   ctx.arc(ball.x, ball.y, 10, 0, Math.PI * 2)

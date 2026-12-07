@@ -1,7 +1,8 @@
 ---
 title: Alter
 description: Animate layout changes. Capture where elements are, change the DOM or classes, and alter moves them smoothly from the old layout to the new one.
-order: 7
+group: Shapes & motion
+order: 3
 import: import { alter } from 'mugitu/alter'
 size: +4.15 kB gz over the core
 ---
@@ -14,6 +15,26 @@ size: +4.15 kB gz over the core
 import { alter } from 'mugitu/alter'
 
 alter('.card', () => grid.classList.toggle('list'), { duration: 0.6 })
+```
+
+```html demo
+<div class="grid"><div class="card">1</div><div class="card">2</div><div class="card">3</div><div class="card">4</div><div class="card">5</div><div class="card">6</div></div>
+<button>Toggle layout</button>
+```
+
+```css demo
+.grid { display: grid; grid-template-columns: repeat(3, 90px); gap: 10px }
+.grid.list { grid-template-columns: 300px }
+.card { height: 44px; border-radius: 10px; background: #fff447; color: #050505; font-weight: 800; display: grid; place-items: center }
+.grid.list .card { height: 22px }
+```
+
+```js demo
+import { alter } from 'mugitu/alter'
+
+const grid = document.querySelector('.grid')
+document.querySelector('button').addEventListener('click', () =>
+  alter('.card', () => grid.classList.toggle('list'), { duration: 0.6 }))
 ```
 
 The cards jump to their new place in the DOM at once, and alter draws them where they were and moves them to where they are now. It returns a [sequence](/docs/sequence), so you can pause it, scrub it or `await` it.
@@ -43,6 +64,33 @@ import { alter } from 'mugitu/alter'
 const before = alter.capture('.card', { props: 'backgroundColor' })
 renderList()
 alter.from(before, { duration: 0.6, easing: 'out3', lag: 0.04 })
+```
+
+```html demo
+<div class="grid"><div class="card">1</div><div class="card">2</div><div class="card">3</div><div class="card">4</div><div class="card">5</div><div class="card">6</div></div>
+<button>Shuffle</button>
+```
+
+```css demo
+.grid { display: grid; grid-template-columns: repeat(3, 90px); gap: 10px }
+.grid.list { grid-template-columns: 300px }
+.card { height: 44px; border-radius: 10px; background: #fff447; color: #050505; font-weight: 800; display: grid; place-items: center }
+.grid.list .card { height: 22px }
+```
+
+```js demo
+import { alter } from 'mugitu/alter'
+
+const grid = document.querySelector('.grid')
+const renderList = () => {
+  const cards = [...grid.children].sort(() => Math.random() - 0.5)
+  cards.forEach((c, i) => { c.style.backgroundColor = i % 2 ? '#e02bd1' : '#fff447'; grid.append(c) })
+}
+document.querySelector('button').addEventListener('click', () => {
+  const before = alter.capture('.card', { props: 'backgroundColor' })
+  renderList()
+  alter.from(before, { duration: 0.6, easing: 'out3', lag: 0.04 })
+})
 ```
 
 `alter.capture()` only reads. You can keep the state as long as you like and animate from it later.
@@ -129,6 +177,33 @@ alter('.tag', () => applyFilter('design'), {
 })
 ```
 
+```html demo
+<div class="row"><button data-f="all">all</button><button data-f="design">design</button><button data-f="code">code</button></div>
+<div class="tags"><span class="tag design">color</span><span class="tag code">loops</span><span class="tag design">type</span><span class="tag code">arrays</span><span class="tag design">grids</span><span class="tag code">types</span></div>
+```
+
+```css demo
+.tags { display: flex; flex-wrap: wrap; gap: 8px; width: 340px; justify-content: center }
+.tag { padding: 6px 12px; border-radius: 999px; background: #fff447; color: #050505; font-weight: 700 }
+.tag.code { background: #e02bd1 }
+.tag[hidden] { display: none }
+```
+
+```js demo
+import { tweenTo, tweenFromTo } from 'mugitu'
+import { alter } from 'mugitu/alter'
+
+const applyFilter = f => document.querySelectorAll('.tag').forEach(t => { t.hidden = f !== 'all' && !t.classList.contains(f) })
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () =>
+  alter('.tag', () => applyFilter(b.dataset.f), {
+    absoluteOnLeave: true,
+    on: {
+      enter: els => tweenFromTo(els, { opacity: [0, 1], scale: [0.8, 1], duration: 0.4 }),
+      leave: els => tweenTo(els, { opacity: 0, scale: 0.8, duration: 0.3 })
+    }
+  })))
+```
+
 A leaving element with `display: none` is invisible, so animating it does nothing on its own. `absoluteOnLeave: true` draws it where it was, out of the flow, for the length of the animation. At the end its inline style goes back and it is hidden again.
 
 ## fit
@@ -156,6 +231,25 @@ alter.fit(thumb, '.slot', { scale: true, duration: 0.5, easing: 'inOut2' })
 // or take the values and use them in your own tween
 const vars = alter.fit(thumb, '.slot', { getVars: true })
 if (vars && !('play' in vars)) tweenTo(thumb, { ...vars, duration: 0.8 })
+```
+
+```html demo
+<div class="row"><div class="box thumb"></div><div class="slot"></div></div>
+<button>Fit</button>
+```
+
+```css demo
+.row { gap: 60px; align-items: center }
+.slot { width: 160px; height: 110px; border: 2px dashed #2b2a24; border-radius: 14px }
+```
+
+```js demo
+import { alter } from 'mugitu/alter'
+
+const thumb = document.querySelector('.thumb')
+document.querySelector('button').addEventListener('click', () =>
+  // animate the thumbnail onto the big slot
+  alter.fit(thumb, '.slot', { scale: true, duration: 0.5, easing: 'inOut2' }))
 ```
 
 ## Groups
@@ -198,6 +292,27 @@ The same `id` always returns the same group.
 import { alter } from 'mugitu/alter'
 
 alter(photo, () => lightbox.appendChild(photo), { duration: 0.5, easing: 'out3', zIndex: 10 })
+```
+
+```html demo
+<div class="row"><div class="box photo"></div><div class="lightbox"></div></div>
+<button>Move</button>
+```
+
+```css demo
+.row { gap: 60px; align-items: center; min-height: 140px }
+.lightbox { width: 160px; height: 140px; border: 2px dashed #2b2a24; border-radius: 14px; display: grid; place-items: center }
+.lightbox .photo { width: 120px; height: 100px }
+```
+
+```js demo
+import { alter } from 'mugitu/alter'
+
+const photo = document.querySelector('.photo'), lightbox = document.querySelector('.lightbox'), home = photo.parentElement
+document.querySelector('button').addEventListener('click', () => {
+  const to = photo.parentElement === lightbox ? home : lightbox
+  alter(photo, () => to.prepend(photo), { duration: 0.5, easing: 'out3', zIndex: 10 })
+})
 ```
 
 **Cross-fade two different elements.** Give both the same `data-alter-id`. Hide one and show the other inside the change.

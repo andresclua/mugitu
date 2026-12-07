@@ -37,7 +37,14 @@ class Pin {
     const el = this.el, sp = this.sp
     this.home()
     Object.assign(el.style, this.o)
-    sp.style.width = sp.style.height = sp.style.padding = ''
+    sp.style.height = sp.style.padding = ''
+    // its width as if it were not wrapped (a width: 100% in a centered flex column would shrink to the spacer)
+    sp.style.display = 'contents'
+    for (const [k, v] of this.m) el.style[k] = v
+    const w = el.getBoundingClientRect().width
+    sp.style.display = 'block'
+    el.style.margin = '0'
+    sp.style.width = w + 'px'
     this.state = -1
   }
 
@@ -47,7 +54,8 @@ class Pin {
     const r = el.getBoundingClientRect(), d = this.dist = Math.max(0, z.end - z.start)
     this.top = x || !win ? r.top : r.top + scrollY - z.start
     this.left = x && win ? r.left + scrollX - z.start : r.left
-    const space = this.vars.pinSpacing === false ? 0 : d
+    // like the reference: in a flex parent (not inline-flex) there is no spacing unless asked for
+    const space = (this.vars.pinSpacing ?? getComputedStyle(sp.parentElement).display !== 'flex') ? d : 0
     Object.assign(sp.style, { width: r.width + (x ? space : 0) + 'px', height: r.height + (x ? 0 : space) + 'px', padding: x ? `0 ${space}px 0 0` : `0 0 ${space}px` })
     Object.assign(el.style, { width: r.width + 'px', maxWidth: r.width + 'px', height: r.height + 'px', maxHeight: r.height + 'px' })
   }

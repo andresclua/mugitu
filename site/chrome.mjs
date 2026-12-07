@@ -1,0 +1,23 @@
+// The nav and the footer of every page, from one place. site/build.mjs puts them in the generated pages and in the
+// landing's HTML (where it finds <!--#nav--> and <!--#footer-->). Links are absolute; data-no-pagefold on every page
+// Pagefold does not own (only /, /features/*.html and /examples/ are its pages).
+export const DISCORD = 'https://discord.gg/Ffa4dqaUk'
+const NPM = 'https://www.npmjs.com/package/mugitu'
+const nf = ' data-no-pagefold'
+
+// the copy button works with or without site.js
+const copy = `<button type="button" class="btn copy" onclick="navigator.clipboard&&navigator.clipboard.writeText('npm i mugitu').then(()=>{this.lastChild.textContent='copied'})">npm i mugitu <span class="ok" aria-live="polite"></span></button>`
+
+export const nav = () => `<nav aria-label="Main" id="nav" class="site-nav"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a>
+<div class="links"><a href="/#features">Features</a><a href="/examples/">Examples</a><a href="/docs/"${nf}>Docs</a><a href="${DISCORD}" rel="noopener">Join Discord</a></div>
+${copy}</nav>`
+
+const col = (h, links) => `<div><b>${h}</b>${links.map(([t, href, own]) => `<a href="${href}"${own ? '' : nf}>${t}</a>`).join('')}</div>`
+export const footer = () => `<footer class="site-foot">
+<div class="map" role="navigation" aria-label="Site map">
+${col('Docs', [['Getting started', '/docs/getting-started'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
+${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/', 1], ['Easing editor', '/tools/easing'], ['Compare', '/compare']])}
+${col('Community', [['Join Discord', DISCORD, 1], ['npm', NPM, 1]])}
+</div>
+<p class="fine"><span>mugitu</span><span>Every size on this site is measured: esbuild --minify, gzip -9.</span></p>
+</footer>`
