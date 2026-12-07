@@ -211,12 +211,16 @@ const FLOWS = {
     must(names[0] === 'All' && names.includes('Scroll') && !names.includes('CTA') && !names.includes('Canvas'), 'filters ' + names)
     const cards = await page.$$eval('.ex', cs => cs.map(c => c.getAttribute('href')))
     must(cards.length >= 6 && cards.every(h => /^\/examples\/[a-z-]+\/$/.test(h)), 'cards ' + cards.slice(0, 3))
-    for (const [type, n] of [['scroll', 6], ...(names.includes('Physics') ? [['physics', 6]] : [])]) {
+    for (const [type, n] of [['scroll', 6], ['physics', 6]]) {
       await page.goto(base + '/examples/?type=' + type, { waitUntil: 'networkidle0' }); await wait(300)
       const shown = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).length)
       must(shown === n, `?type=${type} shows ${shown}, not ${n}`)
       must(await page.$eval(`.filters button[data-type=${type}]`, b => b.getAttribute('aria-pressed') === 'true'), `?type=${type} is not pressed`)
     }
+    // old bookmarks land on the new pages (Netlify reads _site/_redirects)
+    const red = await readFile(join(out, '_redirects'), 'utf8')
+    for (const o of ['shake-to-reveal', 'drop-it-in', 'pull-to-reveal', 'knock-down-the-tower', 'clear-the-path', 'slingshot'])
+      must(red.includes(`/examples/${o}.html /examples/${o}/ 301`), `no redirect for /examples/${o}.html`)
   },
   'examples-all': async page => {
     await page.goto(base + '/examples/', { waitUntil: 'networkidle0' })
