@@ -260,6 +260,28 @@ const FLOWS = {
       }
     }
   },
+  // dentro de /docs Pagefold cambia solo el artículo: sin recargar, la barra marca la página nueva y el texto acaba visible
+  'docs-swap-article': async page => {
+    await page.goto(base + '/docs/getting-started', { waitUntil: 'networkidle0' }); await wait(800)
+    await page.evaluate(() => { window.__same = 1; document.querySelector('.side a[href="/docs/scroll"]').click() }); await wait(2000)
+    must(await page.evaluate(() => window.__same), 'going from one docs page to another reloaded the page')
+    must(await page.$eval('.doc-h h1', h => h.textContent) === 'Scroll', 'the article did not change to Scroll')
+    must(await page.$eval('.side a[aria-current]', a => a.getAttribute('href')) === '/docs/scroll', 'the sidebar does not mark Scroll')
+    must((await page.$$('#content')).length === 1, 'the old article stayed in the page')
+    for (let i = 0; i < 40; i++) { await page.evaluate(() => scrollBy(0, 600)); await wait(80) }
+    await wait(1200)
+    const hid = await page.$$eval('.prose > *', es => es.filter(e => +getComputedStyle(e).opacity < 0.5).length)
+    must(hid === 0, `${hid} blocks of the article are still hidden after scrolling to the end`)
+  },
+  // de la home a una feature (Pagefold, pila): la página vieja se va y la nueva queda sin estilos de transición
+  'home-stack': async page => {
+    await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(1200)
+    await page.evaluate(() => { window.__same = 1; document.querySelector('a.more[href="features/drag.html"]').click() }); await wait(3500)
+    must(await page.evaluate(() => window.__same), 'home → drag reloaded the page')
+    const st = await page.evaluate(() => [...document.querySelectorAll('#pagefold')].map(c => [c.dataset.page, c.style.transform, c.style.clipPath, c.className]))
+    must(st.length === 1 && st[0][0] === 'drag' && !st[0][1] && !st[0][2] && !/pf-in/.test(st[0][3]), `after the stack: ${JSON.stringify(st)}`)
+    must(!(await page.$('.pf-dim')), 'the dark layer of the stack stayed')
+  },
   'product-slider-every-pack': async page => {
     await page.goto(base + '/demos/example-product-slider/1.html', { waitUntil: 'networkidle0' }); await wait(500)
     await page.mouse.move(700, 450)

@@ -4,7 +4,8 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { load(e.target); io.unobserve(e.target) } }), { rootMargin: '200px' })
 const load = f => { const fr = f.querySelector('iframe'); if (fr.getAttribute('src')) fr.contentWindow.location.reload(); else fr.src = f.dataset.src }
 
-for (const f of document.querySelectorAll('.demo')) {
+// window.mugituDemos(root): arranca las demos de root; docs-nav.js la llama con cada artículo nuevo
+const init = root => { for (const f of root.querySelectorAll('.demo')) {
   const btn = f.querySelector('.replay')
   // an example page's demo is the page itself: it loads at once, also with reduced motion (it draws its own still state)
   if (f.classList.contains('example')) load(f)
@@ -27,4 +28,6 @@ for (const f of document.querySelectorAll('.demo')) {
       pick(n); n.focus()
     })
   })
-}
+} }
+window.mugituDemos = init
+init(document)
