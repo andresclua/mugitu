@@ -162,7 +162,7 @@ s.revert()
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `root` | `Element` or `{ current: Element \| null }` | none | text selectors created inside the scope are searched only inside `root`. Accepts a React or Vue ref |
+| `root` | `Element` or `{ current: Element \| null }` | none | text selectors created inside the scope are searched only inside `root`. Accepts a React ref; with Vue, pass `root.value` once mounted. See [Frameworks](/docs/frameworks) |
 
 ```js
 const card = document.querySelector('.card')

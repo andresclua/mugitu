@@ -140,3 +140,10 @@ const dOne: import('mugitu/drag').Drag = drag(knob)
 drag(document.querySelectorAll('.k')); drag([knob, knob])
 // null in keyframes: the current value
 tweenTo('.k', { x: [null, 100, 0] })
+
+import { useMugitu } from 'mugitu/react'
+declare const ref: { current: HTMLElement | null }
+const { wrap: rw, scope: rs } = useMugitu(() => { tweenTo('.t', { x: 1 }) }, { root: ref, deps: [1] })
+const spin: () => void = rw(() => {}); rs.revert()
+// @ts-expect-error deps is an array
+useMugitu(() => {}, { deps: 1 })
