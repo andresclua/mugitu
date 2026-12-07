@@ -2,10 +2,10 @@
 // viejo se va hacia arriba mientras el nuevo aparece, a la vez (Overlap), y el hero del nuevo entra al llegar.
 // Salir de /docs es una carga normal, con la pila del navegador (chrome.css).
 (() => {
-const { tweenTo, tweenFromTo, split } = mugitu
+const { tweenTo, tweenFromTo, set, split } = mugitu
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 // la intro de cada artículo: el título letra a letra, luego migas, descripción e import, la línea se dibuja, el índice
-// y sus enlaces, y los bloques del texto que caben en la primera pantalla. Lo que queda más abajo no se toca.
+// y sus enlaces, y todos los bloques del texto: los de la primera pantalla al llegar, los demás al aparecer.
 const hero = root => {
   if (still) return
   const h = root.querySelector('.doc-h'); if (!h) return
@@ -16,9 +16,20 @@ const hero = root => {
   const toc = root.querySelector('.toc')
   if (toc) { tweenFromTo(toc, { y: [30, 0], opacity: [0, 1], duration: 0.7, delay: 0.35, easing: 'out3' })
     tweenFromTo(toc.querySelectorAll('li'), { y: [12, 0], opacity: [0, 1], duration: 0.5, delay: 0.5, easing: 'out3', lag: 0.025 }) }
-  const first = [...root.querySelectorAll('.prose > *, .cards > li, h2.grp')].filter(e => e.getBoundingClientRect().top < innerHeight)
+  // todo el contenido: lo de la primera pantalla entra ya; el resto, cada bloque al aparecer con el scroll (una vez)
+  const blocks = [...root.querySelectorAll('.prose > *, .cards > li, h2.grp, .pn')]
+  const first = blocks.filter(e => e.getBoundingClientRect().top < innerHeight), later = blocks.filter(e => !first.includes(e))
   tweenFromTo(first, { y: [36, 0], opacity: [0, 1], duration: 0.8, delay: 0.5, easing: 'out3', lag: 0.06 })
+  io?.disconnect()
+  set(later, { y: 36, opacity: 0 })
+  io = new IntersectionObserver(es => {
+    const show = es.filter(e => e.isIntersecting).map(e => e.target)
+    show.forEach(el => io.unobserve(el))
+    if (show.length) tweenTo(show, { y: 0, opacity: 1, duration: 0.8, easing: 'out3', lag: 0.06 })
+  }, { rootMargin: '0px 0px -8% 0px' })
+  later.forEach(el => io.observe(el))
 }
+let io
 // orden de la barra lateral: ir hacia abajo entra por la derecha, hacia arriba por la izquierda (el índice /docs va primero)
 const at = url => [...document.querySelectorAll('.side a')].findIndex(a => a.getAttribute('href') === new URL(url, location.href).pathname.replace(/\/$/, ''))
 let dir = 1
