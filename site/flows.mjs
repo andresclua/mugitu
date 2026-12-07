@@ -143,6 +143,56 @@ const FLOWS = {
     const moved = await page.$eval('.demo iframe', f => !!f.getAttribute('src') && [...f.contentDocument.querySelectorAll('body *')].some(e => getComputedStyle(e).transform !== 'none'))
     must(moved, 'the first demo did not load or nothing moved after 1.5 s')
   },
+  'demo-scroll-tall': async page => {
+    await page.goto(base + '/docs/scroll', { waitUntil: 'networkidle0' })
+    const h = await page.$$eval('.demo', ds => { const d = ds.find(d => /scroll-hint/.test(d.querySelector('[id$=-html-p]')?.textContent || '')); return d ? d.querySelector('iframe').getBoundingClientRect().height : -1 })
+    must(h >= 500, `the first scroll demo on /docs/scroll is ${h} px tall`)
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    const t = await page.$eval('.demo iframe', f => f.getBoundingClientRect().height)
+    must(Math.abs(t - 280) <= 2, `a plain demo is ${t} px tall`)
+  },
+  'example-page': async page => {
+    await page.setViewport({ width: 1440, height: 900 })
+    const r = await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' })
+    must(r.status() === 200, `/examples/scroll/expand/ answered ${r.status()}`)
+    const got = await page.evaluate(() => {
+      const d = document.querySelector('.demo.example'), f = d && d.querySelector('iframe'), tabs = d && d.querySelector('[role=tablist]')
+      return { h1: document.querySelector('main h1')?.textContent.trim(), lead: !!document.querySelector('main .lead')?.textContent.trim(),
+        cat: [...document.querySelectorAll('main .tag')].map(t => t.textContent), h: f ? f.getBoundingClientRect().height : 0,
+        below: !!(f && tabs && f.getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top + 1),
+        next: [...document.querySelectorAll('main a')].some(a => /next example/i.test(a.textContent)) }
+    })
+    must(got.h1 && got.lead, `title ${got.h1}, lead ${got.lead}`)
+    must(got.cat.includes('Expand'), `tags ${got.cat}`)
+    must(got.h >= Math.max(480, 0.8 * 900) - 2, `the stage is ${got.h} px tall`)
+    must(got.below, 'the code tabs are not below the stage')
+    must(got.next, 'no Next example link')
+  },
+  'example-reduced-motion': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' }); await wait(800)
+    must(await page.$eval('.demo.example iframe', f => !!f.getAttribute('src')), 'reduced motion: the example waits for Play')
+    must(!errs.length, errs.join(' | '))
+  },
+  'example-pin-reduced-motion': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.goto(base + '/demos/scroll-pin/1.html', { waitUntil: 'networkidle0' }); await wait(600)
+    const seen = await page.evaluate(() => ['.step:nth-of-type(1)', '.step:nth-of-type(3)', '.s3'].map(q => getComputedStyle(document.querySelector(q)).visibility))
+    must(seen.join() === 'hidden,visible,visible', `reduced motion shows the end state: step 1, step 3, .s3 = ${seen}`)
+  },
+  'examples-scroll-filter': async page => {
+    await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)
+    must(await page.$('.filters button[data-type=scroll]'), 'no Scroll filter on /examples/')
+    await page.click('.filters button[data-type=scroll]'); await wait(400)
+    const cards = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).map(c => ({ href: c.getAttribute('href'), np: c.hasAttribute('data-no-pagefold'), tags: c.querySelector('.tags')?.textContent || '' })))
+    must(cards.length === 6, `Scroll shows ${cards.length} cards`)
+    for (const c of cards) must(/^\/examples\/scroll\/[a-z-]+\/$/.test(c.href) && c.np, `card ${JSON.stringify(c)}`)
+    must(cards.every(c => /Expand|Pin|Reveal|Path|Horizontal|Text/.test(c.tags)), 'a card does not show its category')
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.goto(base + cards[0].href, { waitUntil: 'networkidle0' }); await wait(600)
+    must(!errs.length, errs.join(' | '))
+  },
   'demo-replay': async page => {
     await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
     await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1200)

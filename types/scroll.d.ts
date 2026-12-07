@@ -30,7 +30,7 @@ export interface ScrollVars {
   friction?: number
   toggleClass?: string | { targets: Targets; className: string }
   once?: boolean
-  markers?: boolean
+  markers?: boolean | { startColor?: string; endColor?: string; indent?: number }
   remeasure?: boolean
   fastEnd?: boolean
   inPin?: Target

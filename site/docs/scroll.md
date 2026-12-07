@@ -112,7 +112,7 @@ tweenTo('.hero .img', {
     from: { element: 'top', screen: 'top', clamp: true },
     to: '+=400',
     attached: true,
-    markers: true
+    markers: { startColor: '#fff447', endColor: '#e02bd1', indent: 20 }
   }
 })
 ```
@@ -132,7 +132,7 @@ tweenTo('.hero .img', {
 | `friction` | number (s) | `0` | with `attached`: seconds the animation takes to catch up with the scroll |
 | `toggleClass` | string \| `{ targets, className }` | none | a class added while the zone is active (on `el` when a string) |
 | `once` | boolean | `false` | the zone kills itself after its first `leave` |
-| `markers` | boolean | `false` | draws four lines: `start`, `end`, `screen-start`, `screen-end` |
+| `markers` | boolean or `{ startColor, endColor, indent }` | `false` | draws four labelled lines: `start`, `end`, `screen-start`, `screen-end`. `startColor` paints both starts, `endColor` both ends, and `indent` moves the labels in from the edge, in px |
 | `remeasure` | boolean | `false` | reads the animation's start values again on every refresh |
 | `fastEnd` | boolean | `false` | when you scroll out faster than 2500 px/s, the animation jumps to its end |
 | `inPin` | element or selector | none | the pinned element this zone sits inside, so its positions are measured correctly |
@@ -643,6 +643,8 @@ responsive({ conditions: { motion: '(prefers-reduced-motion: no-preference)' } }
   if (c.motion) tweenFrom('.card', { y: 40, autoAlpha: 0, scroll: { el: '.cards' } })
 })
 ```
+
+See it in a real layout → [image to full screen](/examples/scroll/expand/), [day into night](/examples/scroll/reveal/), [a gallery that slides](/examples/scroll/horizontal/).
 
 ## Not supported
 

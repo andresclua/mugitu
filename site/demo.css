@@ -7,3 +7,5 @@
 .demo .replay{color:#050505;background:var(--em2)}
 .demo-code pre{margin:0;padding:14px 16px;line-height:1.6;overflow-x:auto;max-height:340px;background:none;border:0;border-radius:0}
 .demo iframe{display:block;width:100%;height:280px;border:0;border-top:1px solid var(--line);background:#050505}
+.demo.tall iframe{height:520px}
+@media(max-width:600px){.demo.tall iframe{height:440px}}

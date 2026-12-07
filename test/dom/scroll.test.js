@@ -326,9 +326,82 @@ test('scroll: markers show start and end, and go away on revert', async stage =>
   const m = [...document.querySelectorAll('[data-mugitu-marker]')]
   eq(m.length, 4)
   const start = m.find(e => e.dataset.mugituMarker === 'start')
-  near(start.getBoundingClientRect().top + scrollY, 1500, 1)
+  near(start.getBoundingClientRect().bottom + scrollY, 1500, 1) // its line, under the label, like the reference
   z.revert()
   eq(document.body.querySelectorAll('*').length, before)
+})
+
+// each marker as the reference draws it: where its line is, its color, and where its label ends across the scroll
+const MK = { start: 'start', end: 'end', 'scroller-start': 'screen-start', 'scroller-end': 'screen-end' }
+function markersOf(lib, root = document) {
+  const out = {}
+  for (const e of root.querySelectorAll(lib === 'ref' ? '[class*=gsap-marker]' : '[data-mugitu-marker]')) {
+    const k = lib === 'ref' ? MK[e.className.replace('gsap-marker-', '')] : e.dataset.mugituMarker
+    const c = getComputedStyle(e), r = e.getBoundingClientRect(), w = s => parseFloat(c['border' + s + 'Width']) > 0
+    const line = w('Top') ? r.top : w('Bottom') ? r.bottom : w('Left') ? r.left : r.right
+    const color = w('Top') ? c.borderTopColor : w('Bottom') ? c.borderBottomColor : w('Left') ? c.borderLeftColor : c.borderRightColor
+    out[k] = { line, color, r, parent: e.parentElement }
+  }
+  return out
+}
+async function markersBoth(stage, markup, ref, mu, root) {
+  const { ScrollTrigger } = await loadRef()
+  html(stage, markup); scrollTo(0, 0); await frame()
+  const st = ScrollTrigger.create(ref), a = markersOf('ref', root && document.querySelector(root) || document)
+  st.kill(true)
+  html(stage, markup); await frame()
+  const z = scrollZone(mu), b = markersOf('mu', root && document.querySelector(root) || document)
+  z.revert()
+  return [a, b]
+}
+const sameLines = (a, b) => { for (const k of ['start', 'end', 'screen-start', 'screen-end']) near(b[k].line, a[k].line, 1.5, k) }
+
+test('scroll: markers with colors and indent sit like the reference', async stage => {
+  const m = { startColor: 'blue', endColor: 'orange', indent: 40 }
+  const [a, b] = await markersBoth(stage, TALL, { trigger: '.a', start: 'top 80%', markers: m }, { el: '.a', from: { element: 'top', screen: '80%' }, markers: m })
+  sameLines(a, b)
+  for (const k of ['start', 'end', 'screen-start', 'screen-end']) eq(b[k].color, a[k].color, k)
+  near(b['screen-start'].r.right, a['screen-start'].r.right, 1, 'indent')
+  near(b.start.r.right, b['screen-start'].r.left, 1, 'element labels sit beside the screen labels')
+})
+
+test('scroll: markers inside a scroller follow it', async stage => {
+  const BOX = '<div class="box" style="height:300px;overflow:auto;position:relative"><div style="height:500px"></div><div class="a" style="height:100px"></div><div style="height:800px"></div></div>'
+  const [a, b] = await markersBoth(stage, BOX, { trigger: '.a', scroller: '.box', start: 'top 80%', markers: true }, { el: '.a', scroller: '.box', from: { element: 'top', screen: '80%' }, markers: true }, '.box')
+  ok(b.start.parent.classList.contains('box') && b.end.parent.classList.contains('box'), 'markers live in the scroller')
+  sameLines(a, b)
+})
+
+test('scroll: markers in a static scroller follow their lines when it scrolls', async stage => {
+  const BOX = '<div style="height:100px"></div><div class="box" style="height:300px;overflow:auto"><div style="height:500px"></div><div class="a" style="height:100px"></div><div style="height:800px"></div></div>'
+  const { ScrollTrigger } = await loadRef(), at = async () => { const b = document.querySelector('.box'); b.scrollTop = 200; await frame(); ScrollTrigger.update(); engine.tick(1 / 60) }
+  html(stage, BOX); scrollTo(0, 0); await frame()
+  const st = ScrollTrigger.create({ trigger: '.a', scroller: '.box', start: 'top 80%', markers: true }); await at()
+  const a = markersOf('ref'); st.kill(true)
+  html(stage, BOX); await frame()
+  const box = document.querySelector('.box'), z = scrollZone({ el: '.a', scroller: '.box', from: { element: 'top', screen: '80%' }, markers: true }); await at()
+  const b = markersOf('mu', box); z.revert()
+  sameLines(a, b)
+  eq(box.style.position, '', 'revert gives the scroller its position back')
+})
+
+test('scroll: horizontal markers indent across', async stage => {
+  const WIDE = '<div style="display:flex;width:4000px;height:200px"><div style="width:1500px;flex:none"></div><div class="a" style="width:300px;flex:none"></div></div>'
+  const [a, b] = await markersBoth(stage, WIDE, { trigger: '.a', horizontal: true, start: 'left 80%', markers: { indent: 30 } }, { el: '.a', axis: 'x', from: { element: 'left', screen: '80%' }, markers: { indent: 30 } })
+  scrollTo(0, 0)
+  sameLines(a, b)
+  near(b['screen-start'].r.bottom, a['screen-start'].r.bottom, 1, 'indent from the bottom')
+  near(b.start.r.bottom, b['screen-start'].r.top, 1, 'element labels sit above the screen labels')
+})
+
+test('scroll: default markers do not overlap', async stage => {
+  html(stage, TALL); scrollTo(0, 0); await frame()
+  const z = scrollZone({ el: '.a', from: { element: 'top', screen: '100%' }, markers: true })
+  scrollTo(0, z.start); await frame()
+  const m = markersOf('mu'), r1 = m.start.r, r2 = m['screen-start'].r
+  near(m.start.line, m['screen-start'].line, 1.5)
+  ok(r1.right <= r2.left + 0.5 || r1.left >= r2.right - 0.5 || r1.bottom <= r2.top + 0.5 || r1.top >= r2.bottom - 0.5, 'labels overlap')
+  z.revert()
 })
 
 test('scroll: batch groups the elements that enter together like the reference', async stage => {

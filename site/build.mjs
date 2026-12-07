@@ -7,6 +7,7 @@ import { marked } from 'marked'
 import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
+import { exampleMeta, indexDiff } from './examples.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -151,6 +152,64 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
   await writeFile(join(out, path, 'index.html'), featShell({ ...meta, path, name, body: page.replace(/<!--\{[\s\S]*?\}-->/, '') }))
   urls.push(path)
 }
+
+// ---- examples: site/examples/<slug>.md → /examples/scroll/<slug>/, the running demo large and its code below
+const exShell = ({ title, description, path, body }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/chrome.css">
+<link rel="stylesheet" href="/demo.css">
+<link rel="stylesheet" href="/examples.css">
+<script type="module" src="/demo.js"></script>
+</head>
+<body data-no-pagefold>
+<div data-page="feature" data-feature="example">
+${nav()}
+<main>${body}</main>
+${footer()}
+</div>
+</body>
+</html>
+`
+const exFiles = (await readdir(join(here, 'examples')).catch(() => [])).filter(f => f.endsWith('.md') && f !== 'README.md')
+const examples = (await Promise.all(exFiles.map(async f => {
+  const { meta, body } = exampleMeta(f, await readFile(join(here, 'examples', f), 'utf8')), slug = f.slice(0, -3)
+  const html = marked.parse(await demos(body, 'scroll-' + slug, out, { layout: 'example' }))
+  return { slug, ...meta, order: +meta.order, tags: (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean), html }
+}))).sort((a, b) => a.order - b.order)
+if (examples.length) {
+  await cp(join(here, 'examples.css'), join(out, 'examples.css'))
+  if (await exists(join(here, 'examples/img'))) await cp(join(here, 'examples/img'), join(out, 'examples/scroll/img'), { recursive: true })
+}
+for (const [i, e] of examples.entries()) {
+  const next = examples[(i + 1) % examples.length], path = `/examples/scroll/${e.slug}`
+  const body = `<section class="sec ex-hero"><div class="wrap">
+  <span class="num">example ${String(i + 1).padStart(2, '0')} · <a href="/examples/?type=scroll">all scroll examples</a></span>
+  <h1 class="big">${esc(e.title)}.</h1>
+  <p class="lead">${esc(e.lead)}</p>
+  <div class="tags">${[e.category, ...e.tags].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+</div></section>
+<section class="sec ex-body"><div class="wrap">${e.html}</div></section>
+<section class="sec end"><div class="wrap">
+  <span class="num">next</span>
+  <h2 class="big">${esc(next.title)}.</h2>
+  <div class="ctas"><a class="btn fill" href="/examples/scroll/${next.slug}/">Next example</a><a class="btn" href="/examples/?type=scroll">All examples</a></div>
+</div></section>`
+  await mkdir(join(out, path), { recursive: true })
+  await writeFile(join(out, path, 'index.html'), exShell({ title: `${e.title}: mugitu scroll example`, description: `${e.lead} A scroll example built with mugitu.`, path, body }))
+  urls.push(path)
+}
+// the /examples cards are a hand list in build.py: stop if it no longer matches site/examples/*.md
+const off = indexDiff(examples, await readFile(join(root, 'docs/landing-tinta/examples/index.html'), 'utf8'))
+if (off.length) throw new Error(`docs/landing-tinta/examples/build.py SCROLL does not match site/examples/*.md: ${off.join(', ')}`)
 
 // ---- pages built from data (each module returns [{ path, title, description, body }])
 for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {

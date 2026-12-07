@@ -16,6 +16,8 @@ const base = `http://localhost:${server.address().port}`
 const paths = ['/docs/', ...(await readdir(join(out, 'docs'), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => `/docs/${d.name}`),
   ...(await readdir(join(out, 'tools'))).map(n => `/tools/${n}`), '/compare', ...['gsap', 'anime', 'motion'].map(n => `/compare/${n}`),
   '/', ...(await readdir(join(out, 'features'))).map(f => `/features/${f}`), '/examples/',
+  // the scroll examples built from site/examples/*.md
+  ...(await readdir(join(out, 'examples/scroll'), { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory() && d.name !== 'img').map(d => `/examples/scroll/${d.name}`),
   // every live demo of the docs, on its own (site/demo.mjs)
   ...(await readdir(join(out, 'demos'), { recursive: true })).filter(f => f.endsWith('.html')).map(f => `/demos/${f}`)]
 

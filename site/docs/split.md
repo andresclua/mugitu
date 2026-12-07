@@ -336,6 +336,8 @@ Splitting text into many elements would make a screen reader read it letter by l
 - Use `'hidden'` only when the same text is available elsewhere on the page.
 - For users who prefer reduced motion, see [Accessibility](/docs/accessibility).
 
+See it in a real layout → [words that light up](/examples/scroll/text/).
+
 ## Not supported
 
 These are not in this version.

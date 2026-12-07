@@ -69,6 +69,85 @@ The page is scanned once on load (on `DOMContentLoaded` if the document is still
 
 Elements are looked up inside each `data-world`, so the selectors of `data-home` and `data-push` only match inside their own world.
 
+`data-sensor` counts what falls into it. Here the cup turns pink once it holds three balls; the number is in `data-count`:
+
+```html demo
+<section class="stage" data-world>
+  <div class="ball" data-body style="left: 30%"></div>
+  <div class="ball" data-body style="left: 45%; top: -60px"></div>
+  <div class="ball" data-body style="left: 60%; top: -120px"></div>
+  <div class="cup" data-sensor></div>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.ball { position: absolute; top: 0; width: 36px; height: 36px; border-radius: 50%; background: #fff447 }
+.cup { position: absolute; left: 25%; bottom: 0; width: 50%; height: 70px; border: 3px solid #2b2a24; border-top: 0 }
+.cup::after { content: attr(data-count); position: absolute; right: 8px; top: 4px; font: 600 14px ui-monospace, monospace; color: #b3ae9f }
+.cup[data-count="3"] { border-color: #e02bd1 }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
+`data-home` puts bodies back where the layout had them. Let the word fall, then rebuild it:
+
+```html demo
+<section class="stage" data-world>
+  <h2 data-bodies="chars">Home</h2>
+  <button data-home="h2">Rebuild</button>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+h2 { margin: 16px; font-size: 64px; line-height: 1 }
+button { position: absolute; right: 12px; top: 12px }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
+`data-grab` lets the pointer pick bodies up and throw them. Only the marked ones:
+
+```html demo
+<section class="stage" data-world>
+  <div class="box" data-body data-grab style="left: 20%">grab</div>
+  <div class="box" data-body data-grab style="left: 45%">me</div>
+  <div class="box still" data-body style="left: 70%">not me</div>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.box { position: absolute; top: 0; width: 90px; height: 90px; border-radius: 14px; background: #fff447; color: #050505; display: grid; place-items: center; font-weight: 800 }
+.box.still { background: #2b2a24; color: #b3ae9f }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
+`data-bodies` also splits by words or lines. By words, the sentence falls apart in chunks; `data-grab` on the stage lets you throw them:
+
+```html demo
+<section class="stage" data-world="bounce: 0.3" data-grab>
+  <p class="t" data-bodies="words">Every word is a body you can knock over.</p>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.t { margin: 16px; font-size: 30px; font-weight: 800; line-height: 1.1 }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
 ### Per-body attributes
 
 The physics world itself reads these on every body element, from HTML or from JavaScript:
@@ -126,6 +205,23 @@ These are the options of `physics()`. See [Physics](/docs/physics) for each one.
 
 The element joins the world as a body; it does not need `data-body` too.
 
+A sign that hangs from the top of the stage on a spring. Grab it and let go:
+
+```html demo
+<section class="stage" data-world="pointer.grab: true">
+  <div class="sign" data-link="anchor: 50% 0; length: 90; stiffness: 40; damping: 2">open</div>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.sign { position: absolute; left: calc(50% - 60px); top: 60px; width: 120px; height: 50px; border-radius: 10px; background: #e02bd1; color: #050505; display: grid; place-items: center; font-weight: 800 }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
 ### `data-push` options
 
 | key | what it does |
@@ -134,6 +230,25 @@ The element joins the world as a body; it does not need `data-body` too.
 | `x`, `y` | velocity to add, in px/s |
 | `spin` | spin to add, in degrees/s |
 
+Each click kicks the ball up and spins it:
+
+```html demo
+<section class="stage" data-world="bounce: 0.6">
+  <div class="ball" data-body></div>
+  <button data-push="target: .ball; y: -1300; x: 200; spin: 540">Kick</button>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.ball { position: absolute; left: 30%; bottom: 0; width: 48px; height: 48px; border-radius: 50%; background: #fff447 }
+button { position: absolute; right: 12px; top: 12px }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
 ### `data-drop` values
 
 | value | the body joins the world |
@@ -141,6 +256,45 @@ The element joins the world as a body; it does not need `data-body` too.
 | none | as soon as the page is scanned |
 | `click` | when the element itself is clicked |
 | `enter` | when the world's stage scrolls into view |
+
+`click`: each box waits in place until you click it:
+
+```html demo
+<section class="stage" data-world>
+  <div class="box" data-body data-drop="click" style="left: 15%">1</div>
+  <div class="box" data-body data-drop="click" style="left: 42%">2</div>
+  <div class="box" data-body data-drop="click" style="left: 69%">3</div>
+</section>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+.box { position: absolute; top: 20px; width: 70px; height: 70px; border-radius: 12px; background: #fff447; color: #050505; display: grid; place-items: center; font-weight: 800; cursor: pointer }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
+`enter`: the letters wait until the stage scrolls into view. Scroll inside the demo:
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<section class="stage" data-world>
+  <h2 data-bodies="chars" data-drop="enter">Dropped on arrival.</h2>
+</section>
+<div class="space"></div>
+```
+
+```css demo
+.stage { position: relative; width: 100%; height: 240px; overflow: hidden; border: 1px dashed #2b2a24; border-radius: 14px }
+h2 { margin: 16px; font-size: 40px }
+```
+
+```js demo
+import 'mugitu/auto'
+```
 
 ### `data-reveal` options
 
@@ -158,6 +312,42 @@ The element joins the world as a body; it does not need `data-body` too.
 ```
 
 The reveal plays once, when the top of the element reaches the bottom of the screen.
+
+Three cards, each with its own options. Scroll inside the demo:
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="card" data-reveal>Default: up 40 px, 0.8 s</div>
+<div class="card" data-reveal="y: 0; x: -80; duration: 1.2; easing: out4">From the left, slower</div>
+<div class="card" data-reveal="y: 0; scale: 0.8; easing: outBack">Grows in</div>
+<div class="space"></div>
+```
+
+```css demo
+.card { width: min(420px, 90%); padding: 22px; border-radius: 14px; background: #161512; border: 1px solid #2b2a24; font-weight: 700 }
+```
+
+```js demo
+import 'mugitu/auto'
+```
+
+With `scroll.*` the reveal waits for another point: here, until the card's top reaches the middle of the screen.
+
+```html demo
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div>
+<div class="card" data-reveal="scroll.from.screen: 50%">Waits for the middle</div>
+<div class="space"></div>
+```
+
+```css demo
+.card { width: min(420px, 90%); padding: 22px; border-radius: 14px; background: #161512; border: 1px solid #2b2a24; font-weight: 700 }
+```
+
+```js demo
+import 'mugitu/auto'
+```
 
 ## A full example
 
