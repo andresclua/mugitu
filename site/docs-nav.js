@@ -5,6 +5,9 @@
 const { tweenTo, tweenFromTo } = mugitu
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const hero = root => still || tweenFromTo(root.querySelectorAll('.doc-h > *'), { y: [28, 0], opacity: [0, 1], duration: 0.7, easing: 'out3', lag: 0.06 })
+// orden de la barra lateral: ir hacia abajo entra por la derecha, hacia arriba por la izquierda (el índice /docs va primero)
+const at = url => [...document.querySelectorAll('.side a')].findIndex(a => a.getAttribute('href') === new URL(url, location.href).pathname.replace(/\/$/, ''))
+let dir = 1
 const side = url => { const p = new URL(url, location.href).pathname.replace(/\/$/, '')
   for (const a of document.querySelectorAll('.side a')) a.getAttribute('href') === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') }
 window.mugituRevealed.then(() => hero(document))
@@ -21,6 +24,7 @@ pf.hooks.on('content:insert', (v, { containers }) => {
   if (!still) next.style.opacity = 0
   const t = v.to.hash && next.querySelector(v.to.hash)
   if (t) scrollTo(0, t.getBoundingClientRect().top + scrollY - 80)
+  dir = at(v.to.url) >= at(v.from.url) ? 1 : -1
   side(v.to.url); window.mugituDemos?.(next)
 })
 pf.hooks.replace('animation:in:await', async () => {
@@ -28,9 +32,10 @@ pf.hooks.replace('animation:in:await', async () => {
   const next = document.querySelector('#content:not(.is-previous-container)'), prev = document.querySelector('#content.is-previous-container')
   hero(next)
   await Promise.all([
-    prev && tweenTo(prev, { y: -40, opacity: 0, duration: 0.25, easing: 'in2' }),
-    tweenFromTo(next, { opacity: [0, 1], duration: 0.4, delay: 0.12, easing: 'out2' }),
+    prev && tweenTo(prev, { x: -120 * dir, opacity: 0, duration: 0.45, easing: 'in3' }),
+    tweenFromTo(next, { x: [160 * dir, 0], opacity: [0, 1], duration: 0.7, delay: 0.1, easing: 'out4' }),
   ])
+  next.style.transform = ''
   next.style.opacity = ''
 })
 })()
