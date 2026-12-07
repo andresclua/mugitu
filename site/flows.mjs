@@ -143,6 +143,14 @@ const FLOWS = {
     const moved = await page.$eval('.demo iframe', f => !!f.getAttribute('src') && [...f.contentDocument.querySelectorAll('body *')].some(e => getComputedStyle(e).transform !== 'none'))
     must(moved, 'the first demo did not load or nothing moved after 1.5 s')
   },
+  'demo-scroll-tall': async page => {
+    await page.goto(base + '/docs/scroll', { waitUntil: 'networkidle0' })
+    const h = await page.$$eval('.demo', ds => { const d = ds.find(d => /scroll-hint/.test(d.querySelector('[id$=-html-p]')?.textContent || '')); return d ? d.querySelector('iframe').getBoundingClientRect().height : -1 })
+    must(h >= 500, `the first scroll demo on /docs/scroll is ${h} px tall`)
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
+    const t = await page.$eval('.demo iframe', f => f.getBoundingClientRect().height)
+    must(Math.abs(t - 280) <= 2, `a plain demo is ${t} px tall`)
+  },
   'demo-replay': async page => {
     await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
     await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1200)

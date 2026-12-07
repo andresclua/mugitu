@@ -24,7 +24,7 @@ export async function demos(markdown, slug, out) {
     // one line of HTML, so marked passes it through untouched (newlines in the code as &#10;)
     const tabs = keys.map(k => `<button type="button" role="tab" id="${id}-${k}" aria-controls="${id}-${k}-p" aria-selected="${k === 'js'}" tabindex="${k === 'js' ? 0 : -1}">${NAME[k]}</button>`).join('')
     const panels = keys.map(k => `<pre role="tabpanel" id="${id}-${k}-p" aria-labelledby="${id}-${k}" tabindex="0"${k === 'js' ? '' : ' hidden'}><code>${esc(code[k]).replace(/\n/g, '&#10;')}</code></pre>`).join('')
-    return `<figure class="demo" data-src="/demos/${slug}/${n}.html"><div class="demo-bar"><div role="tablist" aria-label="Demo code">${tabs}</div><button type="button" class="replay">Replay</button></div><div class="demo-code">${panels}</div><iframe title="Demo ${n}: the code above, running"></iframe></figure>\n\n`
+    return `<figure class="demo${/scroll-hint/.test(code.html || '') ? ' tall' : ''}" data-src="/demos/${slug}/${n}.html"><div class="demo-bar"><div role="tablist" aria-label="Demo code">${tabs}</div><button type="button" class="replay">Replay</button></div><div class="demo-code">${panels}</div><iframe title="Demo ${n}: the code above, running"></iframe></figure>\n\n`
   })
   if (!found.length) return md
   await mkdir(join(out, 'demos', slug), { recursive: true })
