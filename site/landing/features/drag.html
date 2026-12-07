@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mugitu/drag: throw it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="/chrome.css">
+<script src="/reveal.js"></script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div id="pagefold" class="transition-fold" data-page="drag" data-word="drag">
+<style>
+[data-page=drag]{
+.arena{position:absolute;inset:0;overflow:hidden}
+.ball{position:absolute;right:16vw;top:34vh;width:clamp(110px,14vw,190px);aspect-ratio:1;border-radius:50%;background:var(--em2);color:#050505;display:grid;place-items:center;font-weight:900;font-size:clamp(20px,2vw,28px);cursor:grab;user-select:none;box-shadow:0 0 60px rgba(255,244,71,.35)}
+.ball:active,.knob:active,.slide:active,.chip:active,.blob:active{cursor:grabbing}
+.track{position:relative;height:14px;border-radius:7px;background:var(--line);margin:70px 0 24px}
+.track .fill{position:absolute;inset:0 auto 0 0;width:100%;border-radius:7px;background:linear-gradient(90deg,var(--pk),var(--em2));transform-origin:left;transform:scaleX(0)}
+.knob{position:absolute;left:0;top:50%;width:64px;height:64px;margin-top:-32px;border-radius:50%;background:var(--ink);cursor:grab;box-shadow:0 0 0 6px var(--bg),0 0 30px rgba(255,244,71,.4)}
+.read{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft)}.read b{color:var(--em2);font-size:clamp(48px,7vw,110px);font-family:"Schibsted Grotesk",sans-serif;font-weight:900;letter-spacing:-.05em;display:block;line-height:1}
+.win{overflow:hidden;margin-top:44px;padding:10px 0}
+.rail{display:flex;gap:20px;width:max-content;padding:0 max(5vw,16px);cursor:grab}
+.slide{width:min(64vw,420px);aspect-ratio:4/5;border-radius:24px;flex:none;display:grid;align-content:end;padding:24px;font-weight:900;font-size:clamp(48px,6vw,90px);letter-spacing:-.05em;line-height:.9;color:#050505;user-select:none}
+.slide:nth-child(3n+1){background:var(--em2)}.slide:nth-child(3n+2){background:var(--pk);color:var(--ink)}.slide:nth-child(3n){background:var(--ink)}
+.frame{position:relative;height:min(56vh,460px);border:1.5px dashed var(--line);border-radius:24px;margin-top:40px}
+.blob{position:absolute;left:calc(50% - 80px);top:calc(50% - 80px);width:160px;height:160px;border-radius:38%;background:var(--pk);display:grid;place-items:center;font-weight:900;color:var(--ink);cursor:grab;user-select:none}
+.drop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;margin-top:40px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:14px}
+.chip{width:110px;height:110px;border-radius:20px;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-weight:600;font-size:14px;color:#050505;background:var(--em2);cursor:grab;user-select:none;position:relative;z-index:2}
+.chip:nth-child(2){background:var(--pk);color:var(--ink)}.chip:nth-child(3){background:var(--ink)}
+.zone{min-height:300px;align-items:start;padding-top:18px;border:2px dashed var(--line);border-radius:24px;display:grid;place-items:center;color:var(--soft);font-family:"JetBrains Mono",monospace;font-size:14px;transition:border-color .2s,background .2s}
+.zone.hot{border-color:var(--em2);background:rgba(255,244,71,.08);color:var(--em2)}
+@media(max-width:900px){.drop{grid-template-columns:minmax(0,1fr)}.ball{right:10vw;top:auto;bottom:14vh}}
+}
+</style>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<!--#nav-->
+
+<main>
+  <section class="sec hero" id="hero"><div class="arena" id="arena"><div class="ball" id="ball" aria-label="Draggable ball">throw me</div></div><div class="wrap" style="pointer-events:none">
+    <span class="num">mugitu/drag + mugitu/fling · adds 5.2 kB gz</span>
+    <h1 class="big split">Throw it.</h1>
+    <p class="lead">Grab the yellow ball and let go mid-swing. It keeps the speed you gave it, stops at the edges, and the ink feels the hit.</p>
+    <p class="hint">drag ↗ · scroll ↓</p>
+  </div></section>
+
+  <section class="sec" id="axis"><div class="wrap two">
+    <div><span class="num">01 · axis + within</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">One axis, one track.</h2><p class="lead"><code>axis: 'x'</code> and <code>within</code> make a slider out of any element. The value drives the ink behind this page.</p></div>
+    <div class="code"><h3>running below</h3><pre>drag('.knob', {
+  axis: 'x', within: '.track',
+  on: { drag: d => ink.core = d.x / d.max }
+})</pre></div>
+  </div><div class="wrap">
+    <div class="track" id="track"><i class="fill" id="fill"></i><div class="knob" id="knob" role="slider" aria-label="Ink core" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div></div>
+    <p class="read">ink.core <b id="val">0</b></p>
+  </div></section>
+
+  <section class="sec" id="fling"><div class="wrap two">
+    <div><span class="num">02 · fling + snap</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Let go, it keeps going.</h2><p class="lead">The landing point is worked out the moment you let go, then snapped to a card. No frame is rendered just to find it.</p></div>
+    <div class="code"><h3>running below</h3><pre>drag('.rail', {
+  axis: 'x', within: '.win',
+  fling: true,
+  snap: { x: v => utils.snap(step, v) }
+})</pre></div>
+  </div>
+    <div class="win" id="win"><div class="rail" id="rail"><div class="slide">press</div><div class="slide">pull</div><div class="slide">throw</div><div class="slide">glide</div><div class="slide">brake</div><div class="slide">land</div><div class="slide">again</div><div class="slide">done</div></div></div>
+  </section>
+
+  <section class="sec" id="stretch"><div class="wrap two">
+    <div><span class="num">03 · stretch</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Push past the edge.</h2><p class="lead"><code>stretch: 0.35</code> lets the shape go past its frame with resistance, and a spring brings it back when you let go.</p></div>
+    <div class="code"><h3>running below</h3><pre>drag('.blob', {
+  within: '.frame', stretch: 0.35,
+  fling: false,
+  release: spring({ stiffness: 260, damping: 12 })
+})</pre></div>
+  </div><div class="wrap"><div class="frame" id="frame"><div class="blob" id="blob">pull</div></div></div></section>
+
+  <section class="sec" id="drop"><div class="wrap two">
+    <div><span class="num">04 · overlaps</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Drop it where it fits.</h2><p class="lead"><code>overlaps(a, b, '50%')</code> answers “is half of it inside?” while you drag. Drop inside and it lands; drop outside and it goes home.</p></div>
+    <div class="code"><h3>running below</h3><pre>drag('.chip', { on: {
+  drag: d => zone.classList.toggle('hot', overlaps(d.el, zone, '50%')),
+  release: d => overlaps(d.el, zone, '50%') ? land(d) : home(d)
+} })</pre></div>
+  </div><div class="wrap drop"><div class="chips"><div class="chip">core</div><div class="chip">scroll</div><div class="chip">drag</div></div><div class="zone" id="zone">drop here · <span id="inz">0</span> inside</div></div></section>
+
+  <section class="sec end"><div class="wrap">
+    <span class="num">import 'mugitu/drag' · import 'mugitu/fling'</span>
+    <h2 class="big split">Grab, throw, land.</h2>
+    <div class="ctas"><a class="btn fill" href="../index.html#features">All features</a><a class="btn" href="gesture.html">Next: gesture</a><a class="btn" href="../index.html">Home</a></div>
+  </div></section>
+</main>
+<!--#footer-->
+</div>
+
+<script src="../vendor/pagefold.js"></script>
+<script src="../vendor/overlap.js"></script>
+<script src="../mugitu-proto.js"></script>
+<script src="../physics.js"></script>
+<script src="../ink.js"></script>
+<script src="../site.js"></script>
+</body>
+</html>

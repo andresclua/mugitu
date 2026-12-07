@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mugitu/gesture: every input, one listener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="/chrome.css">
+<script src="/reveal.js"></script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div id="pagefold" class="transition-fold" data-page="gesture" data-word="gesture">
+<style>
+[data-page=gesture]{
+.pad{position:relative;height:min(56vh,440px);border:1px solid var(--line);border-radius:24px;background:var(--panel);margin-top:40px;overflow:hidden;touch-action:none;user-select:none;cursor:crosshair}
+.pad .arrow{position:absolute;left:50%;top:50%;font-size:clamp(120px,16vw,220px);font-weight:900;line-height:1;color:var(--em2);transform:translate(-50%,-50%)}
+.pad .arrow i{display:inline-block;font-style:normal}
+.pad .log{position:absolute;left:24px;bottom:18px;font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft)}
+.pad .log b{color:var(--em2)}
+.pad .tag{position:absolute;right:24px;top:18px;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}
+.vec{position:absolute;left:50%;top:50%;height:6px;width:2px;background:linear-gradient(90deg,var(--em2),var(--pk));border-radius:3px;transform-origin:0 50%;margin-top:-3px}
+.vec::after{content:"";position:absolute;right:-12px;top:-9px;width:24px;height:24px;border-radius:50%;background:var(--pk);box-shadow:0 0 30px var(--pk)}
+.hub{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--ink)}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:8px 14px;align-items:center;font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft);margin-top:20px}
+.bars i{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bars i span{display:block;height:100%;width:100%;background:var(--em2);transform-origin:left;transform:scaleX(0)}
+.bars b{color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;min-width:6ch}
+.deck{position:relative;height:min(70vh,560px);border-radius:28px;overflow:hidden;margin-top:40px;touch-action:none;border:1px solid var(--line)}
+.deck .sl{position:absolute;inset:0;display:grid;align-content:end;padding:clamp(24px,4vw,48px)}
+.deck .sl b{font-weight:900;font-size:clamp(64px,12vw,200px);letter-spacing:-.06em;line-height:.85}
+.deck .sl span{font-family:"JetBrains Mono",monospace;font-size:14px;margin-bottom:12px}
+.deck .sl:nth-child(2){background:var(--em2);color:#050505}.deck .sl:nth-child(3){background:var(--pk);color:var(--ink)}.deck .sl:nth-child(4){background:var(--ink);color:#050505}.deck .sl:nth-child(5){background:#1a1915;color:var(--em2)}
+.deck .pips{position:absolute;right:24px;top:24px;display:flex;gap:6px;z-index:2}.deck .pips i{width:24px;height:4px;border-radius:2px;background:rgba(5,5,5,.25)}.deck .pips i.on{background:#050505}
+.dialbox{display:grid;place-items:center;margin-top:40px;touch-action:none;user-select:none}
+.dial{width:min(70vw,420px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);position:relative;background:radial-gradient(circle,var(--panel) 55%,transparent 56%),conic-gradient(from 0deg,var(--pk),var(--em2),var(--pk));cursor:grab}
+.dial .needle{position:absolute;left:50%;top:6%;width:8px;height:44%;margin-left:-4px;border-radius:4px;background:var(--ink);transform-origin:50% 100%}
+.dial .deg{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:clamp(40px,6vw,80px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+}
+</style>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<!--#nav-->
+
+<main>
+  <section class="sec hero"><div class="wrap">
+    <span class="num">mugitu/gesture · adds 1.9 kB gz</span>
+    <h1 class="big split">Every input, one listener.</h1>
+    <p class="lead">Wheel, trackpad, touch and mouse arrive as the same events: <code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>, with speed. Everything below listens through one call each.</p>
+    <p class="hint">scroll ↓</p>
+  </div></section>
+
+  <section class="sec" id="dirs"><div class="wrap two">
+    <div><span class="num">01 · directions</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Up, down, left, right.</h2><p class="lead">Use the wheel, swipe, or drag inside the panel. The arrow does not care which one you used. The log does.</p></div>
+    <div class="code"><h3>running below</h3><pre>gesture({
+  target: '.pad', input: 'wheel touch pointer',
+  prevent: true,
+  on: { up, down, left, right }
+})</pre></div>
+  </div><div class="wrap"><div class="pad" id="dpad"><span class="tag">target: .pad</span><div class="arrow"><i id="arrow">↓</i></div><div class="log" id="dlog">wheel, swipe or drag in here</div></div></div></section>
+
+  <section class="sec" id="speed"><div class="wrap two">
+    <div><span class="num">02 · velocity + rest</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Speed is data.</h2><p class="lead"><code>vx</code> and <code>vy</code> are measured over the last 50 ms. Stop moving and <code>on.rest</code> fires: the arrow springs home.</p></div>
+    <div class="code"><h3>running below</h3><pre>gesture({
+  target: '.pad', perFrame: true,
+  on: {
+    move: g => aim(g.vx, g.vy),
+    rest: () => aim(0, 0)
+  }
+})</pre></div>
+  </div><div class="wrap"><div class="pad" id="vpad"><span class="tag">move fast, then stop</span><div class="vec" id="vec"></div><div class="hub"></div></div>
+    <div class="bars"><span>vx</span><i><span id="bx"></span></i><b id="nx">0</b><span>vy</span><i><span id="by"></span></i><b id="ny">0</b></div></div></section>
+
+  <section class="sec" id="slides"><div class="wrap two">
+    <div><span class="num">03 · slides without a scrollbar</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">One flick, one slide.</h2><p class="lead">Inside the deck, a wheel notch or a swipe moves one slide. At the first or last slide, <code>filter</code> lets the page scroll again.</p></div>
+    <div class="code"><h3>running below</h3><pre>gesture({
+  target: '.deck', prevent: true,
+  filter: e => !atEdge(e),
+  on: { down: next, up: prev }
+})</pre></div>
+  </div><div class="wrap"><div class="deck" id="deck"><div class="pips" id="pips"><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="sl"><span>1 / 4 · wheel or swipe</span><b>flick</b></div><div class="sl"><span>2 / 4</span><b>once</b></div><div class="sl"><span>3 / 4</span><b>per</b></div><div class="sl"><span>4 / 4 · keep scrolling</span><b>slide.</b></div></div></div></section>
+
+  <section class="sec" id="spin"><div class="wrap two">
+    <div><span class="num">04 · change + rest</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Spin, then settle.</h2><p class="lead">Every <code>change</code> adds to the angle, from wheel or drag. On <code>rest</code> it settles on the nearest 45° with a spring.</p></div>
+    <div class="code"><h3>running below</h3><pre>gesture({
+  target: '.dial',
+  on: {
+    change: g => turn(g.dx + g.dy),
+    rest: () => settle(utils.snap(45, angle))
+  }
+})</pre></div>
+  </div><div class="wrap dialbox"><div class="dial" id="dial" aria-label="Dial"><div class="needle" id="needle"></div><div class="deg" id="deg">0°</div></div></div></section>
+
+  <section class="sec end"><div class="wrap">
+    <span class="num">import 'mugitu/gesture'</span>
+    <h2 class="big split">Listen once, react to all.</h2>
+    <div class="ctas"><a class="btn fill" href="../index.html#features">All features</a><a class="btn" href="physics.html">Next: physics</a><a class="btn" href="../index.html">Home</a></div>
+  </div></section>
+</main>
+<!--#footer-->
+</div>
+
+<script src="../vendor/pagefold.js"></script>
+<script src="../vendor/overlap.js"></script>
+<script src="../mugitu-proto.js"></script>
+<script src="../physics.js"></script>
+<script src="../ink.js"></script>
+<script src="../site.js"></script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mugitu/physics: layout is the world</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="/chrome.css">
+<script src="/reveal.js"></script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div id="pagefold" class="transition-fold" data-page="physics" data-word="physics">
+<style>
+[data-page=physics]{
+--lit:0;color:var(--ink);
+--ink:color-mix(in srgb,#f4f1e6,#0d0d0b calc(var(--lit)*100%));--soft:color-mix(in srgb,#b3ae9f,#5a564c calc(var(--lit)*100%));
+--line:color-mix(in srgb,#2b2a24,#d3cebf calc(var(--lit)*100%));--panel:color-mix(in srgb,rgba(8,8,6,.82),rgba(250,248,241,.88) calc(var(--lit)*100%));
+--em2:color-mix(in srgb,#fff447,#b9a600 calc(var(--lit)*100%));
+.stage{position:relative;height:min(72vh,620px);border:1px solid var(--line);border-radius:24px;background:var(--panel);margin-top:40px;overflow:hidden}
+#hero{position:relative;overflow:hidden}
+#hero .big{font-size:clamp(64px,11vw,190px);max-width:9ch}
+.tools{position:relative;z-index:3;display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.tools button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px/1 "Schibsted Grotesk",sans-serif;cursor:pointer}
+.tools button[aria-pressed=true]{border-color:#7dff8a;color:#7dff8a}
+.ball{position:absolute;width:86px;height:86px;border-radius:50%;display:grid;place-items:center;font:600 14px "JetBrains Mono",monospace;color:#050505;cursor:grab;user-select:none;touch-action:none}
+.ball.b1{left:14%;top:6%;background:var(--ink)}.ball.b2{left:44%;top:6%;background:var(--em2)}.ball.b3{left:74%;top:6%;background:var(--pk);color:var(--ink)}
+.crate{position:absolute;width:70px;height:70px;border-radius:10px;background:#d9cf6e;cursor:grab;touch-action:none;top:22%}
+.crate:nth-of-type(4){left:30%}.crate:nth-of-type(5){left:58%}.crate:nth-of-type(6){left:62%;top:4%}
+.shelf{position:absolute;height:14px;border-radius:7px;background:var(--line);transition:none}
+.shelf.s1{left:6%;width:34%;top:48%}.shelf.s2{right:6%;width:30%;top:62%}
+.alt .shelf.s1{left:auto;right:10%;top:40%}.alt .shelf.s2{right:auto;left:12%;top:70%}
+.cup{position:absolute;left:calc(50% - 90px);bottom:0;width:180px;height:120px;border:2px dashed var(--line);border-bottom:0;border-radius:18px 18px 0 0;display:grid;place-items:center;font:14px "JetBrains Mono",monospace;color:var(--soft)}
+.cup.on{border-color:var(--em2);color:var(--em2)}
+.flyrow{display:flex;gap:.04em;justify-content:center;margin-top:30vh;font-weight:900;font-size:clamp(80px,15vw,260px);letter-spacing:-.05em;line-height:1}
+.flyrow span{display:inline-block}
+.flyrow span:nth-child(odd){color:var(--em2)}.flyrow span:nth-child(3n){color:var(--pk)}
+#launch{min-height:150vh;overflow-x:clip}
+.pinwrap{height:100vh;position:relative;overflow:hidden}
+.pinwrap .copy{position:absolute;left:max(5vw,16px);top:12vh;width:min(560px,88vw);z-index:2}
+.pinwrap .copy .big{font-size:clamp(40px,5vw,80px)}
+.cards{position:absolute;left:0;right:0;top:46%;display:flex;justify-content:center;gap:14px}
+.card{width:clamp(90px,12vw,150px);height:clamp(120px,16vw,200px);border-radius:18px;display:grid;place-items:center;font-weight:900;font-size:clamp(28px,3vw,44px);color:#050505;background:var(--em2);letter-spacing:-.04em;cursor:grab;touch-action:none}
+.card:nth-child(2n){background:var(--pk);color:var(--ink)}.card:nth-child(3n){background:var(--ink)}
+.state{position:absolute;right:max(5vw,16px);bottom:28px;font:14px "JetBrains Mono",monospace;color:var(--soft);z-index:2}.state b{color:var(--em2)}
+.hang{position:absolute;left:calc(30% - 70px);top:calc(8% + 160px);width:140px;height:100px;border-radius:16px;background:var(--em2);color:#050505;display:grid;place-items:center;font-weight:900;font-size:22px;cursor:grab;touch-action:none}
+.pin0{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--ink)}
+.knot{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--pk);cursor:grab;touch-action:none}
+.knot.tail{width:44px;height:44px;background:var(--ink)}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.code + .code{margin-top:14px}
+.debug .is-body{outline:1.5px dashed #7dff8a;outline-offset:0}.debug .is-static{outline:1.5px solid #ff6b5b}.debug .is-sensor{outline:1.5px dashed #5ab4ff}
+.debug .cup{outline:1.5px dashed #7dff8a}
+}
+</style>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<!--#nav-->
+
+<main>
+  <section class="sec hero" id="hero"><div class="wrap">
+    <span class="num">mugitu/physics · adds 7.7 kB gz (world + bridge)</span>
+    <h1 class="big split">Layout is the world.</h1>
+    <p class="lead">Every letter of that headline is now a body. Its size is its collision shape, the bottom of this section is the floor. Grab one and throw it.</p>
+    <div class="tools"><button type="button" id="rebuild">Rebuild</button><button type="button" id="drop">Drop</button><button type="button" class="dbg" aria-pressed="false">Show collision shapes</button></div>
+  </div></section>
+
+  <section class="sec" id="html"><div class="wrap two">
+    <div><span class="num">01 · HTML is the scene</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">The element is the body.</h2><p class="lead">No coordinates by hand. Round elements are circles, the rest are boxes, shelves are plain <code>&lt;div&gt;</code>s styled with CSS. Change the CSS and the physics follows.</p></div>
+    <div><div class="code"><h3>running below</h3><pre>&lt;div class="stage"&gt;
+  &lt;div class="ball" data-bounce="0.95"&gt;&lt;/div&gt;
+  &lt;div class="shelf"&gt;&lt;/div&gt;
+  &lt;div class="cup"&gt;&lt;/div&gt;
+&lt;/div&gt;
+
+const world = physics({
+  stage: '.stage',
+  bodies: '.ball, .crate',
+  statics: '.shelf',
+  sensors: { '.cup': { change: n => … } },
+  bounce: 0.3, friction: 0.4
+})</pre></div></div>
+  </div><div class="wrap"><div class="stage" id="play">
+    <div class="ball b1" data-bounce="0.2">0.2</div><div class="ball b2" data-bounce="0.6">0.6</div><div class="ball b3" data-bounce="0.95">0.95</div>
+    <div class="crate"></div><div class="crate"></div><div class="crate"></div>
+    <div class="shelf s1"></div><div class="shelf s2"></div>
+    <div class="cup" id="cup"><span>cup · <b id="cupN">0</b> inside</span></div>
+  </div>
+  <div class="tools"><button type="button" id="again">Drop again</button><button type="button" id="shelves">Move the shelves (CSS)</button><button type="button" class="dbg" aria-pressed="false">Show collision shapes</button></div></div></section>
+
+  <section class="sec" id="launch"><div class="wrap two">
+    <div><span class="num">02 · launch</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Scrub a throw.</h2><p class="lead">A thrown letter is a formula, not a simulation: position comes straight from time. So it sits on the scroll like any tween, and scrolling up rewinds it.</p></div>
+    <div><div class="code"><h3>running below</h3><pre>tweenTo(chars, {
+  launch: {
+    speed: () => utils.random(900, 1300),
+    angle: () => utils.random(-120, -60),
+    gravity: 1400
+  },
+  scroll: { el: '#launch', attached: true }
+})</pre></div></div>
+  </div>
+    <div class="flyrow" id="fly" aria-label="launch"><span>l</span><span>a</span><span>u</span><span>n</span><span>c</span><span>h</span></div>
+  </section>
+
+  <section class="pinwrap" id="seq" aria-label="03 · sequence then physics">
+    <div class="copy"><span class="num">03 · sequence + drop + world tweens</span><h2 class="big">Timeline in, physics out.</h2>
+    <div class="code"><h3>scroll drives all of it</h3><pre>sequence({ scroll: { el: '#seq', pin: true,
+                    attached: true, to: '+=2600' } })
+  .tweenFromTo('.card', { y: [-700, 0], rotate: [-30, 0], lag: 0.08 })
+  .add(world.drop('.card'), '+=0.3')   // scroll back: they fly home
+  .tweenTo(world, { 'gravity.y': -2200 }, '+=0.4')</pre></div></div>
+    <div class="cards" id="cards"><div class="card">tw</div><div class="card">ee</div><div class="card">n</div><div class="card">dr</div><div class="card">op</div></div>
+    <div class="state">physics <b id="pstate">off</b> · gravity.y <b id="gy">2200</b></div>
+  </section>
+
+  <section class="sec" id="springs"><div class="wrap two">
+    <div><span class="num">04 · links</span><h2 class="big" id="lampT" style="font-size:clamp(44px,6vw,92px)">Pull the chain.</h2><p class="lead">A chain is rigid links in a row; the last one is a spring, so it gives a little. Pull it past its length and let go: a plain tween does the rest.</p></div>
+    <div><div class="code"><h3>running below</h3><pre>const chain = knots.map((k, i) =>
+  world.link(i ? knots[i - 1] : top, k, { length: 26, rigid: true }))
+world.link(knots.at(-1), handle, { length: 50, stiffness: 140 })
+
+handle.addEventListener('pointerup', () => {
+  if (distance(top, handle) &lt; slack + 60) return
+  lit = !lit
+  tweenTo(page, { '--lit': +lit, duration: 0.9 })
+})</pre></div></div>
+  </div><div class="wrap"><div class="stage" id="hangs"><svg id="wires" aria-hidden="true"></svg><i class="pin0" style="left:50%;top:0"></i><div class="hang">pull me</div></div></div></section>
+
+  <section class="sec" id="canvas"><div class="wrap two">
+    <div><span class="num">05 · canvas and WebGL</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Same world, your pixels.</h2><p class="lead">No elements to measure: bodies are plain objects and you draw them, reading the same object the physics moves. Move the pointer through them.</p></div>
+    <div><div class="code"><h3>canvas 2D · running below</h3><pre>const balls = Array.from({ length: 180 },
+  () => ({ x: utils.random(0, 800), y: 0, radius: 9 }))
+physics({ stage: canvas, bodies: balls })
+engine.add(() => balls.forEach(drawBall), 'render')</pre></div><div class="code"><h3>Three.js · same API, not running here</h3><pre>physics({
+  bodies: meshes, shape: 'circle',
+  map: { x: 'position.x', y: 'position.y',
+         rotate: 'rotation.z' },
+  scale: 0.01
+})</pre></div></div>
+  </div><div class="wrap"><div class="stage" id="cvs"><canvas class="cv" id="cv"></canvas></div></div></section>
+
+  <section class="sec end"><div class="wrap">
+    <span class="num">import 'mugitu/physics'</span>
+    <h2 class="big split">Draw once. Let it fall.</h2>
+    <div class="ctas"><a class="btn fill" href="/examples/?type=physics" data-no-pagefold>See it in examples</a><a class="btn" href="../index.html#features">All features</a><a class="btn" href="scroll.html">Next: scroll</a><a class="btn" href="../index.html">Home</a></div>
+  </div></section>
+</main>
+<!--#footer-->
+</div>
+
+<script src="../vendor/pagefold.js"></script>
+<script src="../vendor/overlap.js"></script>
+<script src="../mugitu-proto.js"></script>
+<script src="../physics.js"></script>
+<script src="../ink.js"></script>
+<script src="../site.js"></script>
+</body>
+</html>

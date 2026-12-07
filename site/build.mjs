@@ -1,4 +1,4 @@
-// builds the static site into _site/: the landing (docs/landing-tinta) as is, /docs from site/docs/*.md, /tools from
+// builds the static site into _site/: the landing (site/landing) as is, /docs from site/docs/*.md, /tools from
 // site/tools, a sitemap; fails on a broken internal link
 import { readFile, writeFile, readdir, mkdir, rm, cp, stat } from 'node:fs/promises'
 import { join, dirname, relative, extname } from 'node:path'
@@ -17,7 +17,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html')).then(() => true, () => false) : true, () => false)
 
 await rm(out, { recursive: true, force: true })
-await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
+await cp(join(here, 'landing'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
 for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js']) await cp(join(here, f), join(out, f))

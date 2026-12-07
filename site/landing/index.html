@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mugitu: animate more, download less</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="/chrome.css">
+<script src="/reveal.js"></script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div id="pagefold" class="transition-fold" data-page="home" data-word="mugitu">
+<style>
+[data-page=home]{
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{margin:0;overflow-x:auto}
+p{margin:0 0 12px;max-width:56ch}
+button{font:inherit}
+main{position:relative;z-index:1}
+.logo{font-weight:900;font-size:24px;letter-spacing:-.04em;text-decoration:none;display:flex;gap:8px;align-items:center}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--em2);box-shadow:0 0 14px var(--em2)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn.fill{background:var(--em2);border-color:var(--em2);color:#050505}
+.btn .ok{font-size:13px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset:3px}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.06em;margin-bottom:-.06em}
+.big{font-weight:900;line-height:.92;letter-spacing:-.045em;margin:0 0 22px}
+.act1{height:100vh;position:relative}
+.step{position:absolute;left:max(5vw,16px);top:50%;transform:translateY(-50%);width:min(620px,90vw)}
+.step .big{font-size:clamp(46px,7vw,104px)}
+.step p{font-size:clamp(17px,1.5vw,20px);color:var(--soft)}
+.step em{font-style:normal;color:var(--pk)}
+.step code{white-space:nowrap}
+.g{color:var(--em2)}
+.s1,.s2,.s3{visibility:hidden;opacity:0}
+.kicker{display:inline-block;margin-bottom:16px;font-size:14px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.meter{position:absolute;right:max(5vw,16px);bottom:max(5vh,24px);text-align:right}
+.meter .n{font-weight:900;font-size:clamp(56px,9vw,128px);line-height:.9;letter-spacing:-.05em;white-space:nowrap}
+.meter .n small{font-size:.28em;letter-spacing:0;color:var(--soft);margin-left:6px}
+.meter .l{color:var(--soft);font-size:14px}
+
+
+
+.marquee{padding:clamp(40px,6vw,90px) 0;overflow:hidden;white-space:nowrap}
+.marquee div{font-weight:900;font-size:clamp(72px,13vw,210px);line-height:.95;letter-spacing:-.05em}
+.marquee .o{color:transparent;-webkit-text-stroke:1.5px var(--em2)}
+.chap{padding:clamp(90px,12vw,170px) max(5vw,16px);position:relative}
+.wrap{max-width:1240px;margin:0 auto;width:100%}
+.chap .big{font-size:clamp(48px,7.4vw,112px);max-width:12ch}
+.chap .lead{font-size:clamp(17px,1.5vw,21px);color:var(--soft);max-width:58ch}
+.num{font-size:14px;color:var(--em2);font-family:"JetBrains Mono",monospace;margin-bottom:16px;display:block}
+.frame{margin-top:48px;display:grid;gap:22px}
+.frow{display:grid;grid-template-columns:7em minmax(0,1fr);gap:16px;align-items:center}
+.frow>b{font-size:18px}
+.bar{position:relative;height:64px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);display:flex}
+.seg{height:100%;display:grid;place-items:center;font-size:13px;font-weight:600;color:#050505;transform-origin:left;transform:scaleX(0);border-right:2px solid var(--bg);overflow:hidden;white-space:nowrap}
+.seg.r{background:#e8e4d6}.seg.wr{background:var(--pk)}.seg.c{background:#d9cf6e}.seg.ww{background:var(--em2)}
+.seg.free{background:transparent;color:var(--soft);border:0;font-weight:400}
+.flash{position:absolute;top:0;bottom:0;width:3px;background:#ff5d7d;opacity:0}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);padding-left:calc(7em + 16px);font-family:"JetBrains Mono",monospace}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.small{font-size:13px;color:var(--soft);margin-top:14px}
+.lab{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+#anyH{--hue:56;color:hsl(var(--hue) 100% 68%);transform-origin:left center}
+#anyH.center{text-align:center;max-width:none}
+.probe{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px}
+.probe button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.probe button[aria-pressed=true]{border-color:var(--em2);color:var(--em2)}
+.console{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.console h3{margin:0;padding:12px 18px;font-size:14px;color:var(--soft);border-bottom:1px solid var(--line);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.console h3 b{color:var(--em2);font-weight:600}
+.console pre{padding:16px 18px;line-height:1.7;color:#e8e4d6;min-height:7.2em}
+.live{font-family:"JetBrains Mono",monospace;font-size:14px;padding:14px 18px;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;color:var(--soft)}
+.live b{color:var(--ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.live i{display:block;height:6px;border-radius:3px;background:var(--line);align-self:center;overflow:hidden}
+.live i span{display:block;height:100%;background:var(--em2);transform-origin:left}
+.cmp{margin-top:40px;border-top:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:9em 16em minmax(0,1fr) 5em;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+.crow.head{background:none;color:var(--soft);font-size:13px;padding:10px 0}
+.crow b{font-size:20px}.crow.me b{color:var(--em2)}
+.crow code{color:var(--soft);font-size:13px}
+.crow .kb{font-family:"JetBrains Mono",monospace;font-weight:600;text-align:right}
+.crow i{display:block;height:14px;background:var(--ink);transform-origin:left;transform:scaleX(0)}.crow.me i{background:var(--em2)}
+.swap{margin-top:24px}
+.open{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:44px}
+.card{border:1px solid var(--line);border-radius:14px;padding:22px;background:var(--panel);display:flex;flex-direction:column;gap:8px;text-decoration:none}
+.card:hover{border-color:var(--em2)}
+.card b{font-size:20px}.card span{color:var(--soft);font-size:15px}
+.card .u{margin-top:auto;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--em2);padding-top:10px}
+.made{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin-top:36px}
+.made div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.made code{color:var(--em2);font-weight:600}
+.made span{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+.end{min-height:100vh;display:grid;align-content:end;padding-bottom:clamp(60px,10vw,120px)}
+.end .big{font-size:clamp(48px,7vw,112px);max-width:8em}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.products{padding:clamp(90px,12vw,170px) max(5vw,16px) 0}
+.products>.big{font-size:clamp(48px,7.4vw,112px);margin:0 0 clamp(32px,5vw,64px)}
+.product{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(32px,5vw,64px) 0;border-top:1px solid var(--line)}
+.product .pv{aspect-ratio:5/3;border-radius:22px;background:var(--panel);border:1px solid var(--line);position:relative;overflow:hidden;display:grid;place-items:center}
+.product .pv svg{width:100%;height:100%}
+.product h3{color:var(--c);font-weight:900;font-size:clamp(40px,5vw,72px);line-height:.95;letter-spacing:-.04em;margin:0 0 14px}
+.product p{color:var(--soft);font-size:clamp(17px,1.5vw,21px);max-width:36ch;margin:0 0 24px}
+.product .bars{display:grid;gap:14px;width:70%}.product .bars i{height:18px;border-radius:9px;background:var(--c);transform-origin:left}
+.product .word{font-weight:900;font-size:clamp(48px,8vw,110px);letter-spacing:-.04em;color:var(--c);overflow:hidden;line-height:1.05}.product .word span{display:inline-block}
+.product .puck2{width:88px;height:88px;border-radius:50%;background:var(--c);box-shadow:0 0 40px var(--c)}
+.product .ball{position:absolute;left:calc(50% - 32px);top:14%;width:64px;height:64px;border-radius:50%;background:var(--c)}.product .floor{position:absolute;left:15%;right:15%;bottom:14%;height:4px;background:var(--line)}
+@media(max-width:600px){.product{grid-template-columns:minmax(0,1fr)}}
+.feat{height:100vh;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:center}
+.feat .head{padding:0 max(5vw,16px);margin-bottom:28px;display:flex;justify-content:space-between;align-items:end;gap:20px}
+.feat .head .big{font-size:clamp(40px,5.6vw,84px);margin:0;max-width:14ch}
+.feat .head .count{font-family:"JetBrains Mono",monospace;color:var(--soft);font-size:14px;white-space:nowrap}
+.track{display:flex;gap:clamp(14px,2vw,28px);padding:0 max(5vw,16px);width:max-content;will-change:transform}
+.fp{width:min(78vw,620px);height:min(58vh,460px);flex:none;border:1px solid var(--line);border-radius:22px;background:var(--panel);position:relative;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;padding:22px 24px;text-decoration:none}
+.fp:hover{border-color:var(--em2)}
+.fp .k{display:flex;justify-content:space-between;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}
+.fp .k b{color:var(--em2);font-weight:600}
+.fp h3{font-weight:900;font-size:clamp(30px,3.4vw,50px);line-height:.95;letter-spacing:-.04em;margin:10px 0 0;max-width:11ch}
+.fp .vis{position:relative;margin:10px -24px;overflow:hidden}
+.fp .go{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft)}
+.fp .go span:last-child{font-family:"JetBrains Mono",monospace;color:var(--em2)}
+.fp .soon{color:var(--soft)!important}
+.fp .go a.more{font-family:"JetBrains Mono",monospace;color:var(--em2);text-decoration:none;padding:8px 0}
+.vis .rows{position:absolute;inset:10% 24px;display:grid;gap:8px}.vis .rows i{display:block;background:var(--em2);border-radius:6px;transform-origin:left}
+.vis .bigw{position:absolute;left:24px;bottom:8%;font-weight:900;font-size:clamp(44px,6vw,88px);letter-spacing:-.05em;line-height:.9;white-space:nowrap}
+.vis .scr{position:absolute;left:24px;top:12%;font-family:"JetBrains Mono",monospace;color:var(--pk);font-size:clamp(18px,2vw,26px)}
+.vis .grid{position:absolute;inset:8% 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vis .grid.list{grid-template-columns:1fr}
+.vis .grid i{display:block;min-height:22px;border-radius:6px;background:var(--em2)}.vis .grid i:nth-child(3n){background:var(--pk)}.vis .grid i:nth-child(4n){background:var(--ink)}
+.vis svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.vis .tok{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--pk);box-shadow:0 0 24px var(--pk)}
+.vis .puck{position:absolute;left:calc(50% - 46px);top:calc(50% - 46px);width:92px;height:92px;border-radius:50%;background:var(--em2);display:grid;place-items:center;color:#050505;font-weight:900;cursor:grab;touch-action:none;user-select:none}
+.vis .puck:active{cursor:grabbing}
+.vis .arrow{position:absolute;left:50%;top:50%;font-size:96px;font-weight:900;line-height:1;margin:-52px 0 0 -30px;color:var(--em2)}
+.vis .glog{position:absolute;left:24px;bottom:8px;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}
+@media(max-width:600px){.fp{width:84vw;height:62vh}.feat .head{flex-direction:column;align-items:start}}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.open{grid-template-columns:repeat(2,minmax(0,1fr))}.crow{grid-template-columns:6em minmax(0,1fr) 4em;gap:12px}.crow code,.crow.head span:nth-child(2){display:none}.frow{grid-template-columns:minmax(0,1fr);gap:6px}.ticks{padding-left:0}}
+@media(max-width:600px){.open{grid-template-columns:minmax(0,1fr)}.meter{right:16px;bottom:64px}.step{top:88px;transform:none;text-shadow:0 0 18px #050505,0 0 4px #050505}.kicker{display:none}.seg{font-size:11px}.step .big{font-size:clamp(42px,12.5vw,58px)}}
+
+}
+</style>
+<!--#nav-->
+
+<main id="top">
+  <section class="act1" aria-label="Weight">
+    <div class="step s0">
+      <h1 class="big split">We all ship more than we use.</h1>
+      <p>This ink is an animation library with every feature switched on. Move your mouse through it and feel how heavy it is.</p>
+    </div>
+    <div class="step s1">
+      <h2 class="big split">Most of it <em>never</em> runs.</h2>
+      <p>The magenta is code your visitors download and never use. So we split mugitu up: every feature is its own import, and it only comes along when you call it.</p>
+    </div>
+    <div class="step s2">
+      <h2 class="big split">So keep only what you call.</h2>
+      <p>Let the rest go, and watch it drip away.</p>
+    </div>
+    <div class="step s3">
+      <h2 class="big split"><span class="g">14.6 kB.</span> Tweens, scroll and pin.</h2>
+      <p>That is everything this page needs to move. You write one config object, place steps with <code>'-=0.2'</code> and scroll ranges with <code>to: '+=600'</code>. Measured with esbuild --minify and gzip -9.</p>
+      <div class="ctas"><button type="button" class="btn fill copy" data-copy="npm i mugitu">npm i mugitu <span class="ok" aria-live="polite"></span></button><a class="btn" href="/docs/" data-no-pagefold>Read the docs</a></div>
+    </div>
+    <div class="meter"><div class="n"><span id="kb">0.0</span><small>kB gz</small></div><div class="l" id="kbl">tweens + scroll + pin</div></div>
+  </section>
+
+  <section class="marquee" id="marquee" aria-label="Animate more, download less">
+    <div class="m1">Animate more · <span class="o">Download less</span> · Animate more · <span class="o">Download less</span> ·</div>
+    <div class="m2"><span class="o">14.6 kB</span> · Tweens · Scroll · Pin · <span class="o">14.6 kB</span> · Tweens · Scroll · Pin ·</div>
+  </section>
+
+  <section class="chap" id="frame" aria-label="One frame"><div class="wrap">
+    <h2 class="big split">You get 16.6 ms. Spend them in order.</h2>
+    <p class="lead">Behind this, the ink has stretched into two lanes: the top one stutters, the bottom one flows. When many animations start at once, a loop that reads and writes the DOM tween by tween makes the browser recalculate layout after every write. mugitu splits the frame into phases: read everything, compute, then write once per element.</p>
+    <div class="frame">
+      <div class="frow"><b>tween by tween</b><div class="bar" id="barG"></div></div>
+      <div class="frow"><b class="g">mugitu</b><div class="bar" id="barV"></div></div>
+      <div class="ticks"><span>0 ms</span><span>8 ms</span><span>16.6 ms</span></div>
+      <div class="legend"><span style="--c:#e8e4d6">read</span><span style="--c:var(--pk)">write</span><span style="--c:#ff5d7d">forced layout</span><span style="--c:#d9cf6e">compute</span><span style="--c:var(--em2)">write once</span></div>
+    </div>
+    <p class="small">A diagram of the order of work, not a measurement. Published benchmarks, with their code, are a requirement for v1.</p>
+  </div></section>
+
+  <section class="chap" id="try" aria-label="Try it"><div class="wrap lab">
+    <div>
+      <h2 class="big split" id="anyH" style="--hue:56">If it has a number, it moves.</h2>
+      <p class="lead">This headline is your test bench. Each button runs a mugitu module on it, and the panel shows the exact code that just ran.</p>
+      <div class="probe" role="group" aria-label="Run modules on the headline">
+        <button type="button" data-p="split" aria-pressed="false">split</button>
+        <button type="button" data-p="spring" aria-pressed="false">spring</button>
+        <button type="button" data-p="alter" aria-pressed="false">alter</button>
+        <button type="button" data-p="color" aria-pressed="false">CSS variable</button>
+        <button type="button" data-p="burst" aria-pressed="false">WebGL</button>
+      </div>
+    </div>
+    <div class="console">
+      <h3><span>What just ran</span><b id="ranName">tweenTo(uniforms)</b></h3>
+<pre id="ran">// The background is a plain JavaScript object:
+tweenTo(uniforms, {
+  ring: 1,
+  scroll: { el: '#try', attached: true }
+})</pre>
+      <div class="live" aria-label="Live background values">
+        <span>fall</span><i><span id="lv0"></span></i><b id="lb0">0</b>
+        <span>core</span><i><span id="lv1"></span></i><b id="lb1">0</b>
+        <span>stage</span><i><span id="lv2"></span></i><b id="lb2">0</b>
+        <span>mouse.x</span><i><span id="lv3"></span></i><b id="lb3">0</b>
+      </div>
+    </div>
+  </div></section>
+
+
+  <section class="feat" id="features" aria-label="One import per idea">
+    <div class="head"><h2 class="big split">One import per idea.</h2><span class="count">scroll ↓ moves this sideways →</span></div>
+    <div class="track" id="track">
+      <a class="fp" href="features/scroll.html" data-k="scroll"><div><div class="k"><span>01 · mugitu/scroll + pin</span><b>+4.6 kB</b></div><h3>Scroll is the timeline.</h3></div><div class="vis"><div class="rows"><i></i><i></i><i></i><i></i><i></i></div></div><div class="go"><span>attached, friction, pin, snap, zones</span><span>Explore →</span></div></a>
+      <div class="fp" data-k="text"><div><div class="k"><span>02 · mugitu/split + text</span><b>+3.9 kB</b></div><h3>Letters on cue.</h3></div><div class="vis"><div class="scr" id="scr">DOWNLOAD LESS</div><div class="bigw" id="wr"></div></div><div class="go"><span>split, mask, write, scramble</span><span><a class="more" href="/features/split" data-no-pagefold>Split →</a> <a class="more" href="/features/text" data-no-pagefold>Text →</a></span></div></div>
+      <div class="fp" data-k="alter"><div><div class="k"><span>03 · mugitu/alter</span><b>+4.2 kB</b></div><h3>Layouts that glide.</h3></div><div class="vis"><div class="grid" id="agrid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="go"><span>capture, from, fit, group</span><a class="more" href="/features/alter" data-no-pagefold>Explore →</a></div></div>
+      <div class="fp" data-k="svg"><div><div class="k"><span>04 · mugitu/svg</span><b>+6.2 kB</b></div><h3>Lines that draw themselves.</h3></div><div class="vis"><svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMid meet"><path id="tr" d="M20 200 C 120 20, 220 20, 300 130 S 480 240, 580 60" fill="none" stroke="#fff447" stroke-width="10" stroke-linecap="round"/><path id="mo" d="M450 130 C 450 80, 520 80, 520 130 C 520 180, 450 180, 450 130" fill="#e02bd1"/></svg></div><div class="go"><span>trace, morph</span><a class="more" href="/features/svg" data-no-pagefold>Explore →</a></div></div>
+      <div class="fp" data-k="path"><div><div class="k"><span>05 · mugitu/path</span><b>+3.9 kB</b></div><h3>Follow any line.</h3></div><div class="vis" id="pvis"><svg viewBox="0 0 600 260" preserveAspectRatio="none"><path d="M30 210 C 150 -40, 300 300, 420 90 S 560 60, 580 200" fill="none" stroke="#2b2a24" stroke-width="3" stroke-dasharray="6 8"/></svg><i class="tok" id="tok"></i></div><div class="go"><span>along, face, bend</span><a class="more" href="/features/path" data-no-pagefold>Explore →</a></div></div>
+      <div class="fp" data-k="drag"><div><div class="k"><span>06 · mugitu/drag + fling</span><b>+5.2 kB</b></div><h3>Throw it.</h3></div><div class="vis" id="dvis"><div class="puck" id="puck">drag me</div></div><div class="go"><span>drag, fling, snap, within</span><a class="more" href="features/drag.html">Explore →</a></div></div>
+      <div class="fp" data-k="gesture"><div><div class="k"><span>07 · mugitu/gesture</span><b>+1.9 kB</b></div><h3>Every input, one listener.</h3></div><div class="vis" id="gvis"><div class="arrow" id="arrow">↓</div><div class="glog" id="glog">wheel, swipe or drag inside this card</div></div><div class="go"><span>wheel, touch, pointer</span><a class="more" href="features/gesture.html">Explore →</a></div></div>
+      <a class="fp" href="features/physics.html" data-k="physics"><div><div class="k"><span>08 · mugitu/physics</span><b>+7.7 kB</b></div><h3>Layout is the world.</h3></div><div class="vis"><div class="bigw">drop.</div></div><div class="go"><span>collision, tipping, links, launch</span><span>Explore →</span></div></a>
+    </div>
+  </section>
+
+  <section class="products" id="products" aria-label="What is inside">
+    <h2 class="big split">What is inside.</h2>
+    <div class="product" data-k="core" style="--c:#fff447"><div class="pv" aria-hidden="true"><svg viewBox="0 0 400 240"><path d="M40 170 H360" stroke="#2b2a24" stroke-width="4" stroke-linecap="round"/><circle class="dot" cx="40" cy="170" r="22" fill="#fff447"/></svg></div>
+      <div class="pt"><h3>Core</h3><p>Tweens, sequences and easing: the few lines that move everything else.</p><a class="btn" href="/docs/tween" data-no-pagefold>Explore Core</a></div></div>
+    <div class="product" data-k="scroll" style="--c:#e02bd1"><div class="pv" aria-hidden="true"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="pt"><h3>Scroll</h3><p>Tie any animation to the scroll, pin a section, act when something comes into view.</p><a class="btn" href="/docs/scroll" data-no-pagefold>Explore Scroll</a></div></div>
+    <div class="product" data-k="text" style="--c:#f4f1e6"><div class="pv" aria-hidden="true"><div class="word"><span>l</span><span>e</span><span>t</span><span>t</span><span>e</span><span>r</span><span>s</span></div></div>
+      <div class="pt"><h3>Text</h3><p>Split words into letters and lines, then write, scramble or reveal them.</p><a class="btn" href="/docs/split" data-no-pagefold>Explore Text</a></div></div>
+    <div class="product" data-k="shapes" style="--c:#fff447"><div class="pv" aria-hidden="true"><svg viewBox="0 0 400 240"><path class="line" d="M30 190 C 110 20, 190 20, 210 120 S 330 230, 370 50" fill="none" stroke="#fff447" stroke-width="10" stroke-linecap="round"/></svg></div>
+      <div class="pt"><h3>Shapes &amp; motion</h3><p>Draw strokes, morph one shape into another, send things along a path, let layouts glide.</p><a class="btn" href="/docs/svg" data-no-pagefold>Explore Shapes &amp; motion</a></div></div>
+    <div class="product" data-k="interaction" style="--c:#e02bd1"><div class="pv" aria-hidden="true"><div class="puck2"></div></div>
+      <div class="pt"><h3>Interaction</h3><p>Drag, throw and catch every wheel, touch and pointer with one listener.</p><a class="btn" href="/docs/drag" data-no-pagefold>Explore Interaction</a></div></div>
+    <div class="product" data-k="physics" style="--c:#f4f1e6"><div class="pv" aria-hidden="true"><div class="ball"></div><div class="floor"></div></div>
+      <div class="pt"><h3>Physics</h3><p>Your layout becomes a world: things fall, collide, tip over and launch.</p><a class="btn" href="/docs/physics" data-no-pagefold>Explore Physics</a></div></div>
+  </section>
+
+  <section class="chap" id="compare" aria-label="Compare"><div class="wrap">
+    <h2 class="big split">Same job, same scale.</h2>
+    <p class="lead">Four libraries, each asked for one tween driven by scroll, bundled and compressed the same way. No winners declared: pick what fits your project.</p>
+    <div class="cmp" id="cmp" role="table" aria-label="Bundle size for a scroll-driven tween">
+      <div class="crow head" role="row"><span role="columnheader">Library</span><span role="columnheader">Imported</span><span role="columnheader" class="cbar">Size</span><span role="columnheader">kB gz</span></div>
+    </div>
+    <div class="ctas"><button type="button" class="btn fill swap" id="sort">Sort by size</button><a class="btn" href="/compare" data-no-pagefold>See the full comparison</a></div>
+    <p class="small">esbuild --minify, gzip -9, 1 kB = 1000 bytes, measured on December 7, 2026. Feature sets are not identical: <a href="/compare" data-no-pagefold>/compare</a> shows thirteen jobs side by side, with speed.</p>
+  </div></section>
+
+  <section class="chap" id="open" aria-label="In the open"><div class="wrap">
+    <h2 class="big split">Built in the open. With you.</h2>
+    <p class="lead">The ink breaks into drops: each one could be someone who builds with it. Ask, share what you made, and tell us what is missing.</p>
+    <div class="open">
+      <a class="card in" href="https://discord.gg/Ffa4dqaUk" rel="noopener"><b>Join Discord</b><span>Questions, ideas and demos, with the people who build mugitu.</span><span class="u">discord.gg</span></a>
+      <a class="card in" href="/docs/" data-no-pagefold><b>Docs</b><span>Getting started, one page per import, and a live example for every idea.</span><span class="u">/docs</span></a>
+      <a class="card in" href="/examples/" data-no-pagefold><b>Examples</b><span>Small pieces of interaction you can copy, each one on a single screen.</span><span class="u">/examples</span></a>
+      <a class="card in" href="/tools/easing" data-no-pagefold><b>Easing editor</b><span>Draw a curve, feel it move, copy the code.</span><span class="u">/tools/easing</span></a>
+    </div>
+    <h3 style="margin:64px 0 0;font-size:24px">This page uses all of mugitu</h3>
+    <p class="lead" style="margin-top:6px">Every module in the library is at work somewhere on this page. The core is 10 kB gz; each module adds only what it does.</p>
+    <div class="made" id="made"></div>
+  </div></section>
+
+  <section class="chap end" id="end" aria-label="Closing"><div class="wrap">
+    <h2 class="big split">Animate more. Download less.</h2>
+    <div class="ctas"><button type="button" class="btn fill copy" data-copy="npm i mugitu">npm i mugitu <span class="ok" aria-live="polite"></span></button><a class="btn" href="#top" data-to="0">Start over</a></div>
+  </div></section>
+</main>
+
+<!--#footer-->
+</div>
+
+<script src="vendor/pagefold.js"></script>
+<script src="vendor/overlap.js"></script>
+<script src="mugitu-proto.js"></script>
+<script src="physics.js"></script>
+<script src="ink.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

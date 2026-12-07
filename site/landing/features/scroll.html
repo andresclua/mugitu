@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mugitu/scroll: scroll is the timeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="/chrome.css">
+<script src="/reveal.js"></script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div id="pagefold" class="transition-fold" data-page="scroll" data-word="scroll">
+<style>
+[data-page=scroll]{
+color:var(--ink);transition:background-color .5s,color .5s;
+&.light{--bg:#f4f1e6;--ink:#050505;--soft:#4b483f;--line:#d6d1c0;--panel:rgba(244,241,230,.86);background-color:rgba(244,241,230,.9)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+p{margin:0 0 12px;max-width:54ch}
+main{position:relative;z-index:1}
+nav{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:20px;padding:16px max(5vw,16px)}
+.logo{font-weight:900;font-size:24px;letter-spacing:-.04em;text-decoration:none;display:flex;gap:8px;align-items:center}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--em2);box-shadow:0 0 14px var(--em2)}
+nav .crumb{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft);flex:1}
+.prog{position:fixed;left:0;right:0;top:0;height:3px;background:var(--em2);transform-origin:left;transform:scaleX(0);z-index:31}
+.pct{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--em2);font-variant-numeric:tabular-nums}
+.big{font-weight:900;line-height:.92;letter-spacing:-.045em;margin:0 0 22px}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.06em;margin-bottom:-.06em}
+.sec{padding:clamp(90px,12vw,160px) max(5vw,16px);position:relative}
+.wrap{max-width:1240px;margin:0 auto;width:100%}
+.num{font-size:14px;color:var(--em2);font-family:"JetBrains Mono",monospace;margin-bottom:16px;display:block}
+.lead{font-size:clamp(17px,1.5vw,21px);color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
+.code{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.code h3{margin:0;padding:10px 16px;font-size:13px;color:var(--soft);border-bottom:1px solid var(--line);font-weight:600;font-family:"JetBrains Mono",monospace}
+.code pre{margin:0;padding:14px 16px;line-height:1.65;overflow-x:auto}
+.hero{min-height:100vh;display:grid;align-content:end;padding-bottom:clamp(60px,10vh,120px)}
+.hero .big{font-size:clamp(64px,11vw,190px);max-width:9ch}
+.hint{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft)}
+.rows{overflow:hidden;white-space:nowrap;margin-top:48px;display:grid;gap:6px}
+.row{display:flex;align-items:center;gap:24px;width:max-content}.row>*{flex:none}
+.row b{font-weight:900;font-size:clamp(56px,9vw,150px);letter-spacing:-.05em;line-height:1}
+.row b.o{color:transparent;-webkit-text-stroke:1.5px var(--em2)}
+.row b.p{color:var(--pk)}
+.row small{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft);white-space:nowrap}
+.pin{height:100vh;position:relative;overflow:hidden}
+.pin .copy{position:absolute;left:max(5vw,16px);top:50%;transform:translateY(-50%);width:min(520px,88vw)}
+.pin .copy .big{font-size:clamp(44px,6vw,92px)}
+.cap{position:absolute;inset:auto 0 0;visibility:hidden;opacity:0}
+.cap:first-child{position:relative}
+.caps{position:relative;min-height:6em}
+.stack{position:absolute;right:max(6vw,16px);top:50%;width:min(36vw,420px);aspect-ratio:3/4;transform:translateY(-50%)}
+.stack i{position:absolute;inset:0;border-radius:24px;display:grid;place-items:center;font-weight:900;font-size:clamp(60px,8vw,130px);color:#050505;letter-spacing:-.05em}
+.stack i:nth-child(1){background:var(--em2)}.stack i:nth-child(2){background:var(--pk);color:var(--ink)}.stack i:nth-child(3){background:var(--ink);color:var(--bg)}
+.dots{position:absolute;left:max(5vw,16px);bottom:32px;display:flex;gap:8px}
+.dots i{width:28px;height:4px;border-radius:2px;background:var(--line);display:block}.dots i.on{background:var(--em2)}
+.side{height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.side .head{padding:0 max(5vw,16px);margin-bottom:24px}
+.side .head .big{font-size:clamp(40px,5vw,80px);margin:0}
+.htrack{display:flex;gap:24px;padding:0 max(5vw,16px);width:max-content}
+.hp{width:min(70vw,760px);height:min(56vh,480px);flex:none;border-radius:24px;position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.hp b{position:absolute;left:-2%;bottom:-6%;font-weight:900;font-size:clamp(120px,20vw,320px);letter-spacing:-.06em;line-height:1;white-space:nowrap;color:var(--em2);opacity:.9}
+.hp:nth-child(even) b{color:var(--pk)}
+.hp span{position:absolute;left:24px;top:20px;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}
+.vel{overflow:hidden;white-space:nowrap;margin-top:40px}
+.vel b{display:block;font-weight:900;font-size:clamp(60px,10vw,170px);letter-spacing:-.05em;line-height:.95;transform-origin:center}
+.meter{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--soft);margin-top:16px}.meter b{color:var(--em2)}
+.zone{min-height:120vh;display:grid;align-content:center}
+.zone .big{font-size:clamp(56px,9vw,150px)}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:40px}
+.tiles i{display:block;aspect-ratio:1;border-radius:12px;background:var(--em2)}.tiles i:nth-child(3n){background:var(--pk)}.tiles i:nth-child(5n){background:var(--ink)}
+.end{min-height:90vh;display:grid;align-content:end}
+.end .big{font-size:clamp(52px,8vw,130px);max-width:10ch}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--ink);color:var(--ink);background:transparent}
+.btn.fill{background:var(--em2);border-color:var(--em2);color:#050505}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+a:focus-visible{outline:3px solid var(--em2);outline-offset:3px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.stack{width:52vw;right:6vw;top:auto;bottom:90px;transform:none}.pin .copy{top:96px;transform:none}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.stack{width:60vw}.hp{width:84vw}}
+}
+</style>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<!--#nav-->
+
+<main>
+  <section class="sec hero"><div class="wrap">
+    <span class="num">mugitu/scroll + mugitu/pin · adds 4.6 kB gz</span>
+    <h1 class="big split">Scroll is the timeline.</h1>
+    <p class="lead">Every option on this page is running on this page. The bar at the top and the percentage are one tween attached to the whole document.</p>
+    <p class="hint">scroll ↓</p>
+  </div></section>
+
+  <section class="sec" id="attached"><div class="wrap two">
+    <div><span class="num">01 · attached + friction</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Glued, or dragged behind.</h2><p class="lead"><code>attached: true</code> ties progress to the scrollbar. <code>friction</code> adds seconds of drag. Same scroll, three feelings.</p></div>
+    <div class="code"><h3>running below</h3><pre>tweenTo('.r1', { xPercent: -30, scroll: { attached: true } })
+tweenTo('.r2', { xPercent: 30,  scroll: { attached: true, friction: 1.2 } })
+tweenTo('.r3', { xPercent: -30, scroll: { attached: true, friction: 0.3 } })</pre></div>
+  </div>
+    <div class="rows" aria-hidden="true">
+      <div class="row r1"><b>Animate more</b><small>friction: 0</small><b class="o">Animate more</b><small>friction: 0</small><b>Animate more</b></div>
+      <div class="row r2"><b class="o">Download less</b><small>friction: 1.2</small><b class="p">Download less</b><small>friction: 1.2</small><b class="o">Download less</b></div>
+      <div class="row r3"><b class="p">One timeline</b><small>friction: 0.3</small><b>One timeline</b><small>friction: 0.3</small><b class="p">One timeline</b></div>
+    </div>
+  </section>
+
+  <section class="pin" id="pin" aria-label="02 · pin and sequence">
+    <div class="copy">
+      <span class="num">02 · pin + sequence + snap</span>
+      <div class="caps">
+        <div class="cap"><h2 class="big">Hold the page.</h2><p class="lead"><code>pin: true</code> keeps this section in place for <code>to: '+=2400'</code> pixels while a sequence plays.</p></div>
+        <div class="cap"><h2 class="big">Play a story.</h2><p class="lead">Each card is a tween in one <code>sequence</code>, placed with positions like <code>'&lt;'</code> and <code>'+=0.3'</code>.</p></div>
+        <div class="cap"><h2 class="big">Land on a step.</h2><p class="lead">Let go of the scroll: <code>snap: 'labels'</code> settles on the nearest label.</p></div>
+      </div>
+    </div>
+    <div class="stack" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </section>
+
+  <section class="side" id="side" aria-label="03 · sideways">
+    <div class="head"><span class="num">03 · sideways</span><h2 class="big split">Down becomes across.</h2></div>
+    <div class="htrack" id="htrack">
+      <div class="hp"><span>pin + x</span><b>across</b></div>
+      <div class="hp"><span>inner parallax</span><b>depth</b></div>
+      <div class="hp"><span>friction 0.5</span><b>weight</b></div>
+      <div class="hp"><span>one tween</span><b>simple</b></div>
+    </div>
+  </section>
+
+  <section class="sec" id="velocity"><div class="wrap two">
+    <div><span class="num">04 · velocity</span><h2 class="big split" style="font-size:clamp(44px,6vw,92px)">Fast scroll, bent type.</h2><p class="lead"><code>on.update(self)</code> runs on every scroll change. Here it reads the speed and a <code>follow</code> eases the skew back to zero.</p></div>
+    <div class="code"><h3>running below</h3><pre>const skew = follow('.vel b', 'skewX', { duration: 0.5 })
+scrollZone({ el: '#velocity', on: {
+  update: self => skew(utils.clamp(-20, 20, self.velocity / -60))
+} })</pre></div>
+  </div>
+    <div class="vel" aria-hidden="true"><b>Scroll faster</b><b style="color:var(--em2)">and faster</b><b style="color:var(--pk)">then stop.</b></div>
+    <div class="wrap"><p class="meter">velocity <b id="vv">0</b> px/s</p></div>
+  </section>
+
+  <section class="sec zone" id="zone"><div class="wrap two">
+    <div><span class="num">05 · scrollZone + toggleClass</span><h2 class="big split">Lights on.</h2><p class="lead">No animation at all: while this section crosses the middle of the screen, the page gets the class <code>light</code>. CSS does the rest.</p></div>
+    <div class="code"><h3>running here</h3><pre>scrollZone({
+  el: '#zone',
+  from: { element: 'top', screen: 'center' },
+  to: { element: 'bottom', screen: 'center' },
+  toggleClass: { targets: page, className: 'light' }
+})</pre></div>
+  </div></section>
+
+  <section class="sec" id="batch"><div class="wrap">
+    <span class="num">06 · scrollZone.batch</span>
+    <h2 class="big split" style="font-size:clamp(44px,6vw,92px)">In batches, not one by one.</h2>
+    <p class="lead">Tiles that enter in the same frame animate together, with <code>lag</code> between them.</p>
+    <div class="tiles" id="tiles"></div>
+  </div></section>
+
+  <section class="sec end"><div class="wrap">
+    <span class="num">import 'mugitu/scroll' · import 'mugitu/pin'</span>
+    <h2 class="big split">Your scroll, your story.</h2>
+    <div class="ctas"><a class="btn fill" href="../index.html#features">All features</a><a class="btn" href="drag.html">Next: drag</a><a class="btn" href="../index.html">Home</a></div>
+  </div></section>
+</main>
+<!--#footer-->
+</div>
+
+<script src="../vendor/pagefold.js"></script>
+<script src="../vendor/overlap.js"></script>
+<script src="../mugitu-proto.js"></script>
+<script src="../physics.js"></script>
+<script src="../ink.js"></script>
+<script src="../site.js"></script>
+</body>
+</html>
