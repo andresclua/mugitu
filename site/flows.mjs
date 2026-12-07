@@ -211,6 +211,8 @@ const FLOWS = {
     must(names[0] === 'All' && names.includes('Scroll') && !names.includes('CTA') && !names.includes('Canvas'), 'filters ' + names)
     const cards = await page.$$eval('.ex', cs => cs.map(c => c.getAttribute('href')))
     must(cards.length >= 6 && cards.every(h => /^\/examples\/[a-z-]+\/$/.test(h)), 'cards ' + cards.slice(0, 3))
+    for (const slug of ['product-slider', 'pricing', 'launch-hero', 'checkout-done', 'kanban'])
+      must(cards.includes(`/examples/${slug}/`), `no card for ${slug}`)
     for (const [type, n] of [['scroll', 6], ['physics', 6]]) {
       await page.goto(base + '/examples/?type=' + type, { waitUntil: 'networkidle0' }); await wait(300)
       const shown = await page.$$eval('.ex', cs => cs.filter(c => !c.hidden).length)
