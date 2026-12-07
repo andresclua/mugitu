@@ -5,7 +5,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import puppeteer from 'puppeteer-core'
 
-const out = new URL('../_site/', import.meta.url).pathname
+const out = process.env.SITE_OUT || new URL('../_site/', import.meta.url).pathname
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.xml': 'application/xml' }
 const server = createServer(async (req, res) => {
   let p = join(out, decodeURIComponent(req.url.split('?')[0]))
