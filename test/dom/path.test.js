@@ -5,7 +5,7 @@ const NS = 'http://www.w3.org/2000/svg'
 const P = 'M10 10 C60 -40 160 60 210 10 A50 50 0 0 1 210 110 L10 110 Z'
 
 const P2 = 'M10 10 L110 10 A40 40 0 0 1 110 90 M150 150 C180 100 220 200 250 150'
-import { tweenTo, tweenFrom, kill, read } from '/src/index.js'
+import { tweenTo, tweenFrom, kill, read, set } from '/src/index.js'
 import '/src/path.js'
 
 // the same along / motionPath on two twins, read with the reference's own reader
@@ -56,12 +56,13 @@ test('along: revert and kill(el) put x and y back', async stage => {
 })
 
 // ---- alignTo, pivot, face: compared on screen (the two twins sit at the same place)
-async function onScreen(stage, { along, ref, at = [0, 0.3, 0.5, 0.8, 1], rot = false }) {
+async function onScreen(stage, { along, ref, at = [0, 0.3, 0.5, 0.8, 1], rot = false, pre }) {
   const { gsap } = await loadRef()
   stage.innerHTML = `<div style="height:60px"></div><div style="position:relative;padding:30px"><svg xmlns="${NS}" width="600" height="440" viewBox="0 0 300 220" style="margin-left:40px"><path id="p" d="${P}" fill="none" stroke="#000"/></svg>` +
     `<div class="m" style="position:absolute;left:5px;top:12px;width:24px;height:12px;background:blue"></div><div class="r" style="position:absolute;left:5px;top:12px;width:24px;height:12px;background:red"></div></div>`
   scrollTo(0, 25)
   const m = stage.querySelector('.m'), r = stage.querySelector('.r')
+  if (pre) { set(m, pre); gsap.set(r, { x: pre.x, y: pre.y, rotation: pre.rotate }) }
   const a = tweenTo(m, { along, duration: 1, easing: 'linear' }), b = gsap.to(r, { motionPath: ref, duration: 1, ease: 'none', paused: true })
   a.pause()
   const c = el => { const q = el.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width, q.height] }
@@ -178,6 +179,17 @@ test('along alignTo: an SVG element\'s pivot counts its own x and y, like the re
     ok(Math.abs(u[0] - v[0]) <= 0.6 && Math.abs(u[1] - v[1]) <= 0.6, `at ${p}: ${u} vs ${v}`)
   }
 })
+
+test('along alignTo on an element already moved and turned, like the reference', async stage => {
+  const pre = { x: 40, y: 20, rotate: 30 }
+  await onScreen(stage, { pre, along: { path: '#p', alignTo: '#p', pivot: { x: 0.5, y: 0.5 }, face: true }, ref: { path: '#p', align: '#p', alignOrigin: [0.5, 0.5], autoRotate: true }, rot: true })
+  await onScreen(stage, { pre, along: { path: '#p', alignTo: '#p', pivot: { x: 0.5, y: 0.5 } }, ref: { path: '#p', align: '#p', alignOrigin: [0.5, 0.5] }, rot: true })
+  await onScreen(stage, { pre, along: { path: '#p', alignTo: '#p' }, ref: { path: '#p', align: '#p' }, rot: true })
+  await onScreen(stage, { pre, along: { path: '#p', alignTo: '#p', face: true }, ref: { path: '#p', align: '#p', autoRotate: true }, rot: true })
+})
+
+test('along face with alignTo and no pivot keeps the transform origin, like the reference', stage =>
+  onScreen(stage, { along: { path: '#p', alignTo: '#p', face: true }, ref: { path: '#p', align: '#p', autoRotate: true }, rot: true }))
 
 test('along face with a corner pivot turns round the pivot, like the reference', stage =>
   onScreen(stage, { along: { path: '#p', alignTo: '#p', pivot: { x: 0, y: 0 }, face: true }, ref: { path: '#p', align: '#p', alignOrigin: [0, 0], autoRotate: true }, rot: true }))

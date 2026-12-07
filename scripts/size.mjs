@@ -28,7 +28,7 @@ const cases = [
   { name: 'core + svg + even', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}svg-even.mjs'` },
   { name: '  svg-even (adds)', minus: 'core + svg', of: 'core + svg + even', budget: 2 },
   { name: 'core + path', code: `${CORE}; import '${root}path.mjs'` },
-  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.9 },
+  { name: '  path (adds)', minus: 'core', of: 'core + path', budget: 3.95 }, // 3.9 → 3.95: alignTo on an element already moved or turned lands like the reference (2026-12-07)
   { name: 'core + svg + path', code: `${CORE}; export { svg } from '${root}svg.mjs'; import '${root}path.mjs'` },
   { name: '  path (adds over svg)', minus: 'core + svg', of: 'core + svg + path' },
   { name: 'core + text', code: `${CORE}; import '${root}text.mjs'` },
