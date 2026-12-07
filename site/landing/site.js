@@ -640,6 +640,13 @@ if (window.Pagefold && window.PagefoldOverlap && location.protocol !== 'file:') 
   const pf = new Pagefold({ containers: ['#pagefold'], animateHistoryBrowsing: true, plugins: [new PagefoldOverlap()] });
   let reveal = () => {};
   pf.hooks.replace('content:scroll', () => true);  // el scroll lo llevamos nosotros, al insertar
+  // analítica (como el plugin de Pagefold con provider 'gtm'): la primera página la cuenta el snippet de GTM; cada cambio
+  // de página sin recarga empuja un 'pageview' al dataLayer. En GTM: activador de evento personalizado 'pageview'.
+  let from = location.href;
+  pf.hooks.on('page:view', (v, { url, title }) => {
+    (window.dataLayer = window.dataLayer || []).push({ event: 'pageview', page_title: title, page_location: location.href, page_path: url, page_referrer: from });
+    from = location.href;
+  });
   pf.hooks.on('content:insert', (v, { containers }) => {
     const { next, previous } = containers[0];
     // la vieja: quieta y fija donde estaba (sin transform, para que sus pins fixed no salten)
