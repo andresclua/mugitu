@@ -32,6 +32,13 @@ const CASES = [
   ['step, scrolling down', { ref: 0.25, mu: 0.25 }, 1100, 1300],
   ['step, scrolling up', { ref: 0.25, mu: 0.25 }, 1600, 1300],
   ['array', { ref: [0, 0.5, 1], mu: [0, 0.5, 1] }, 1900, 1700],
+  ['array, scrolling up a little', { ref: [0, 0.5, 1], mu: [0, 0.5, 1] }, 1600, 1420],
+  ['array, scrolling down a little', { ref: [0, 0.5, 1], mu: [0, 0.5, 1] }, 1100, 1120],
+  ['array, scrolling down past the middle', { ref: [0, 0.5, 1], mu: [0, 0.5, 1] }, 1100, 1300],
+  // the reference's directional snapping depends on scroll speed and timing; mugitu always takes the nearest point
+  ['array, nearest point', { ref: { snapTo: [0, 0.5, 1], directional: false }, mu: [0, 0.5, 1] }, 1600, 1300],
+  ['step, nearest point', { ref: { snapTo: 0.25, directional: false }, mu: 0.25 }, 1600, 1300],
+  ['function, scrolling up', { ref: v => Math.round(v * 10) / 10, mu: v => Math.round(v * 10) / 10 }, 1600, 1330],
   ['function', { ref: v => Math.round(v * 10) / 10, mu: v => Math.round(v * 10) / 10 }, 1100, 1330],
   ['labels, a tie', { ref: 'labels', mu: 'labels' }, 1700, 1500, true],
   ['object', { ref: { snapTo: 0.5, duration: { min: 0.2, max: 0.6 }, delay: 0.3, ease: 'power1.inOut' }, mu: { to: 0.5, duration: { min: 0.2, max: 0.6 }, delay: 0.3, easing: 'inOut1' } }, 1100, 1150]

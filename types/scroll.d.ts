@@ -12,7 +12,6 @@ export interface SnapObject {
   duration?: number | { min?: number; max?: number }
   delay?: number
   easing?: Easing
-  directional?: boolean
 }
 
 export interface ScrollVars {

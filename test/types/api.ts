@@ -44,7 +44,7 @@ tweenFrom('.card', { y: 40, autoAlpha: 0, lag: 0.1, scroll: {
   el: '.cards', toEl: '.otro', from: { element: 'top', screen: 'bottom-=100', clamp: true }, to: '+=600', axis: 'y',
   on: { enter: 'play', leaveBack: 'reverse', update: self => self.progress, refresh: self => self.start },
   attached: true, friction: 0.4, pin: true, pinSpacing: true, anticipatePin: 1,
-  snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, delay: 0.1, easing: 'inOut2', directional: true },
+  snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, delay: 0.1, easing: 'inOut2' },
   toggleClass: 'active', once: true, markers: true, scroller: '.panel', inPin: '.pinned', remeasure: true, fastEnd: true
 } })
 const zone = scrollZone({ el: '.precios', toggleClass: { targets: '.nav', className: 'dark' } })

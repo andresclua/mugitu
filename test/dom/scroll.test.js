@@ -33,6 +33,9 @@ test('scroll: alignment with offsets and the short form', async stage => {
 test('scroll: distance, toEl and functions', async stage => {
   html(stage, TALL)
   same(await both({ trigger: '.a', end: '+=600' }, { el: '.a', to: '+=600' }))
+  // a percentage distance is a share of the screen
+  same(await both({ trigger: '.a', start: 'top top', end: '+=100%' }, { el: '.a', from: 'top top', to: '+=100%' }))
+  same(await both({ trigger: '.a', start: 'top center', end: '+=250%' }, { el: '.a', from: 'top center', to: '+=250%' }))
   same(await both({ trigger: '.a', endTrigger: '.b', end: 'bottom center' }, { el: '.a', toEl: '.b', to: { element: 'bottom', screen: 'center' } }))
   same(await both({ trigger: '.a', start: () => 300, end: () => 'bottom 30%' }, { el: '.a', from: () => 300, to: () => ({ element: 'bottom', screen: '30%' }) }))
 })
