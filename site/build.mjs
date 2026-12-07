@@ -152,6 +152,69 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
   urls.push(path)
 }
 
+// ---- examples: site/examples/<slug>.md → /examples/scroll/<slug>/, the running demo large and its code below
+const CATS = ['Expand', 'Pin', 'Reveal', 'Path', 'Horizontal', 'Text']
+const exShell = ({ title, description, path, body }) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/chrome.css">
+<link rel="stylesheet" href="/demo.css">
+<link rel="stylesheet" href="/examples.css">
+<script type="module" src="/demo.js"></script>
+</head>
+<body data-no-pagefold>
+<div data-page="feature" data-feature="example">
+${nav()}
+<main>${body}</main>
+${footer()}
+</div>
+</body>
+</html>
+`
+const exFiles = (await readdir(join(here, 'examples')).catch(() => [])).filter(f => f.endsWith('.md') && f !== 'README.md')
+const examples = (await Promise.all(exFiles.map(async f => {
+  const src = await readFile(join(here, 'examples', f), 'utf8'), m = src.match(/^---\n([\s\S]*?)\n---\n/)
+  if (!m) throw new Error(`site/examples/${f}: no front matter`)
+  const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
+  for (const k of ['title', 'lead', 'category', 'order']) if (!meta[k]) throw new Error(`site/examples/${f}: no ${k}`)
+  if (!CATS.includes(meta.category)) throw new Error(`site/examples/${f}: category must be one of ${CATS.join(', ')}`)
+  const slug = f.slice(0, -3)
+  const html = marked.parse(await demos(src.slice(m[0].length), 'scroll-' + slug, out, { layout: 'example' }))
+  return { slug, ...meta, order: +meta.order, tags: (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean), html }
+}))).sort((a, b) => a.order - b.order)
+if (examples.length) {
+  await cp(join(here, 'examples.css'), join(out, 'examples.css'))
+  if (await exists(join(here, 'examples/img'))) await cp(join(here, 'examples/img'), join(out, 'examples/scroll/img'), { recursive: true })
+}
+for (const [i, e] of examples.entries()) {
+  const next = examples[(i + 1) % examples.length], path = `/examples/scroll/${e.slug}`
+  const body = `<section class="sec ex-hero"><div class="wrap">
+  <span class="num">example ${String(i + 1).padStart(2, '0')} · <a href="/examples/?type=scroll">all scroll examples</a></span>
+  <h1 class="big">${esc(e.title)}.</h1>
+  <p class="lead">${esc(e.lead)}</p>
+  <div class="tags">${[e.category, ...e.tags].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+</div></section>
+<section class="sec ex-body"><div class="wrap">${e.html}</div></section>
+<section class="sec end"><div class="wrap">
+  <span class="num">next</span>
+  <h2 class="big">${esc(next.title)}.</h2>
+  <div class="ctas"><a class="btn fill" href="/examples/scroll/${next.slug}/">Next example</a><a class="btn" href="/examples/?type=scroll">All examples</a></div>
+</div></section>`
+  await mkdir(join(out, path), { recursive: true })
+  await writeFile(join(out, path, 'index.html'), exShell({ title: `${e.title}: mugitu scroll example`, description: `${e.lead} A scroll example built with mugitu.`, path, body }))
+  urls.push(path)
+}
+await mkdir(join(out, 'examples/scroll'), { recursive: true })
+await writeFile(join(out, 'examples/scroll/index.json'), JSON.stringify(examples.map(({ slug, title, lead, category, tags, order }) => ({ slug, title, lead, category, tags, order })), null, 1))
+
 // ---- pages built from data (each module returns [{ path, title, description, body }])
 for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {
   await mkdir(join(out, pg.path), { recursive: true })

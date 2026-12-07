@@ -151,6 +151,30 @@ const FLOWS = {
     const t = await page.$eval('.demo iframe', f => f.getBoundingClientRect().height)
     must(Math.abs(t - 280) <= 2, `a plain demo is ${t} px tall`)
   },
+  'example-page': async page => {
+    await page.setViewport({ width: 1440, height: 900 })
+    const r = await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' })
+    must(r.status() === 200, `/examples/scroll/expand/ answered ${r.status()}`)
+    const got = await page.evaluate(() => {
+      const d = document.querySelector('.demo.example'), f = d && d.querySelector('iframe'), tabs = d && d.querySelector('[role=tablist]')
+      return { h1: document.querySelector('main h1')?.textContent.trim(), lead: !!document.querySelector('main .lead')?.textContent.trim(),
+        cat: [...document.querySelectorAll('main .tag')].map(t => t.textContent), h: f ? f.getBoundingClientRect().height : 0,
+        below: !!(f && tabs && f.getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top + 1),
+        next: [...document.querySelectorAll('main a')].some(a => /next example/i.test(a.textContent)) }
+    })
+    must(got.h1 && got.lead, `title ${got.h1}, lead ${got.lead}`)
+    must(got.cat.includes('Expand'), `tags ${got.cat}`)
+    must(got.h >= Math.max(480, 0.8 * 900) - 2, `the stage is ${got.h} px tall`)
+    must(got.below, 'the code tabs are not below the stage')
+    must(got.next, 'no Next example link')
+  },
+  'example-reduced-motion': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.goto(base + '/examples/scroll/expand/', { waitUntil: 'networkidle0' }); await wait(800)
+    must(await page.$eval('.demo.example iframe', f => !!f.getAttribute('src')), 'reduced motion: the example waits for Play')
+    must(!errs.length, errs.join(' | '))
+  },
   'demo-replay': async page => {
     await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
     await page.$eval('.demo', d => d.scrollIntoView({ block: 'center' })); await wait(1200)

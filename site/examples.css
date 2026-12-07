@@ -1,0 +1,12 @@
+/* /examples/scroll/<slug> (site/build.mjs): the landing's example look, with the docs' demo panel made large */
+[data-page=feature][data-feature=example] .ex-hero{padding-bottom:28px}
+[data-page=feature][data-feature=example] .ex-hero .big{margin-bottom:18px}
+[data-page=feature][data-feature=example] .ex-body{padding-top:0}
+[data-page=feature][data-feature=example] .ex-body .wrap>p{max-width:68ch;color:var(--soft);font-size:18px;line-height:1.6}
+.demo.example{max-width:none;margin:0 0 28px}
+.demo.example iframe{height:max(480px,80vh);border-top:0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.demo.example iframe{height:max(420px,75vh)}}
+[data-page=feature][data-feature=example] .ex-hero .big{font-size:clamp(48px,7vw,110px);max-width:14ch}
+[data-page=feature][data-feature=example] .end .big{font-size:clamp(44px,6vw,96px);max-width:12ch}
+[data-page=feature][data-feature=example] .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+[data-page=feature][data-feature=example] .tag{font:600 12px "JetBrains Mono",monospace;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
