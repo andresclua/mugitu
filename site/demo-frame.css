@@ -1,7 +1,7 @@
 /* the document of every live demo: dark stage, content centered, ready-made boxes */
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;background:#050505;color:#f4f1e6;font:16px/1.5 system-ui,sans-serif}
+html,body{margin:0;min-height:100%;overflow-x:clip} /* a stage: what moves off it is cut, it never widens the page */
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:20px;background:#050505;color:#f4f1e6;font:16px/1.5 system-ui,sans-serif}
 .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 .box{width:64px;height:64px;border-radius:12px;background:#fff447;flex:none}
 .box.pink{background:#e02bd1}
@@ -12,3 +12,7 @@ button{font:600 14px system-ui,sans-serif;color:#f4f1e6;background:none;border:1
 button:hover{border-color:#f4f1e6}
 .big{font-size:44px;font-weight:900;letter-spacing:-.03em}
 .mono{font-family:ui-monospace,monospace}
+/* scroll demos: the demo document scrolls on its own; .space is one screen of room, .scroll-hint says so */
+.space{height:100vh;flex:none}
+.scroll-hint{position:fixed;top:10px;right:12px;font:600 12px ui-monospace,monospace;color:#b3ae9f;z-index:9;pointer-events:none}
+.panel{width:min(100%,520px);min-height:220px;flex:none;border:1px solid #2b2a24;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:20px}
