@@ -3,7 +3,7 @@ title: Auto
 description: Physics worlds and scroll reveals from HTML data- attributes, with no JavaScript to write. One script tag or one import.
 order: 14
 import: import 'mugitu/auto'
-size: +1.00 kB gz over core + split + scroll + physics
+size: +1.06 kB gz over core + split + scroll + physics
 ---
 
 ## Auto
@@ -30,7 +30,7 @@ The letters of the heading fall and pile up at the bottom of the section. The pa
 | bundler | `import 'mugitu/auto'` | the page is scanned when the module loads |
 | bundler, with control | `import { auto } from 'mugitu/auto'` | the same, plus `auto.scan()` and `auto.revert()` |
 
-The page is scanned once on load (on `DOMContentLoaded` if the document is still loading). The whole stack weighs 23.91 kB gz: auto itself adds 1.00 kB over core + split + scroll + physics.
+The page is scanned once on load (on `DOMContentLoaded` if the document is still loading). The whole stack weighs 24.15 kB gz: auto itself adds 1.06 kB over core + split + scroll + physics.
 
 ## Attributes
 
@@ -46,7 +46,7 @@ The page is scanned once on load (on `DOMContentLoaded` if the document is still
 | `data-grab` | a body, or an element around bodies | none | those bodies can be grabbed and thrown with the pointer |
 | `data-home` | a button inside a world | a selector | on click, sends those bodies back to their place in the layout |
 | `data-push` | a button inside a world | push options | on click, gives bodies a push |
-| `data-reveal` | any element | tween options (optional) | fades the element in once, when it scrolls into view |
+| `data-reveal` | any element | tween options (optional), and scroll options as `scroll.*` | fades the element in once, when it scrolls into view |
 
 Elements are looked up inside each `data-world`, so the selectors of `data-home` and `data-push` only match inside their own world.
 
@@ -91,9 +91,9 @@ These are the options of `physics()`. See [Physics](/docs/physics) for each one.
 | `pointer.push` | `pointer.push: 120` | the pointer shoves bodies it moves through |
 | `debug` | `debug: true` | draws the collision shapes on a canvas over the stage |
 
-`gravity: 2200` does not work: gravity has two parts, so write `gravity.y: 2200`.
+`gravity: 2200` is short for `gravity.y: 2200`.
 
-If you set any `pointer.*` key on `data-world`, it replaces the grab setting that `data-grab` makes. Add `pointer.grab: [data-grab]` to keep it.
+`pointer.*` keys on `data-world` add to the grab setting that `data-grab` makes; they do not replace it.
 
 ### `data-link` options
 
@@ -244,7 +244,6 @@ See [Accessibility](/docs/accessibility).
 | --- | --- | --- |
 | Watching the page for new elements | an observer would cost on every page, even pages that never change | call `auto.scan(root)` after you add content |
 | Attributes for other modules (drag, morphing, sequences, pins) | the layer covers physics and simple reveals; it grows only when there is real use | the JavaScript API |
-| Scroll options in `data-reveal` | the reveal always plays once, when the element enters | `tweenFrom(el, { …, scroll: { … } })` in JavaScript |
 | Canvas or WebGL scenes | there are no elements to read attributes from | `physics()` with objects, in JavaScript |
 
 ## See also

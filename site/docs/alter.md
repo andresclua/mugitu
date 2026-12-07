@@ -133,7 +133,7 @@ A leaving element with `display: none` is invisible, so animating it does nothin
 
 ## fit
 
-`alter.fit(el, dest, options)` draws `el` exactly over `dest`: same place, same size, same rotation. `dest` is an element, a selector or a captured state. `el` must be an element.
+`alter.fit(el, dest, options)` draws `el` exactly over `dest`: same place, same size, same rotation. `dest` is an element, a selector or a captured state. `el` is an element or a selector (its first element).
 
 | option | type | default | what it does |
 |---|---|---|---|
