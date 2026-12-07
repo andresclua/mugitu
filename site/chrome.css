@@ -1,22 +1,23 @@
-/* the nav and the footer of every page (site/chrome.mjs). One look from top to bottom. */
-.site-nav{position:fixed;top:0;left:0;right:0;z-index:30;height:64px;display:flex;align-items:center;gap:24px;padding:0 max(5vw,16px);
+/* the nav and the footer of every page (site/chrome.mjs). One look from top to bottom. Hung on #nav and footer.site-foot so a
+   page's scoped styles ([data-page=home] .btn …) never win over them. */
+#nav.site-nav{position:fixed;top:0;left:0;right:0;z-index:30;height:64px;display:flex;align-items:center;gap:24px;padding:0 max(5vw,16px);
   background:rgba(5,5,5,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #2b2a24;font-family:"Schibsted Grotesk",system-ui,sans-serif}
-.site-nav .logo{font-weight:900;font-size:24px;letter-spacing:-.04em;text-decoration:none;display:flex;gap:8px;align-items:center;color:#f4f1e6}
-.site-nav .logo i{width:12px;height:12px;border-radius:50%;background:#fff447;box-shadow:0 0 14px #fff447}
-.site-nav .links{display:flex;gap:22px;flex:1}
-.site-nav .links a{text-decoration:none;color:#b3ae9f;font-weight:600;font-size:16px;white-space:nowrap;padding:8px 0}
-.site-nav .links a:hover,.site-nav .links a:focus-visible{color:#f4f1e6}
-.site-nav .copy{font:600 14px "JetBrains Mono",monospace;color:#f4f1e6;background:none;border:1px solid #2b2a24;border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
-.site-nav .copy:hover{border-color:#f4f1e6}
-.site-nav .copy .ok{color:#fff447;margin-left:6px}
-.site-nav .copy .ok:empty{display:none}
-@media(max-width:600px){.site-nav{gap:14px}.site-nav .logo{font-size:20px}.site-nav .links{gap:14px;justify-content:flex-end}.site-nav .links a{font-size:14px}.site-nav .copy{display:none}}
+#nav.site-nav .logo{font-weight:900;font-size:24px;letter-spacing:-.04em;text-decoration:none;display:flex;gap:8px;align-items:center;color:#f4f1e6}
+#nav.site-nav .logo i{width:12px;height:12px;border-radius:50%;background:#fff447;box-shadow:0 0 14px #fff447}
+#nav.site-nav .links{display:flex;gap:22px;flex:1}
+#nav.site-nav .links a{text-decoration:none;color:#b3ae9f;font-weight:600;font-size:16px;white-space:nowrap;padding:8px 0}
+#nav.site-nav .links a:hover,#nav.site-nav .links a:focus-visible{color:#f4f1e6}
+#nav.site-nav .copy{font:600 14px "JetBrains Mono",monospace;color:#f4f1e6;background:none;border:1px solid #2b2a24;border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+#nav.site-nav .copy:hover{border-color:#f4f1e6}
+#nav.site-nav .copy .ok{color:#fff447;margin-left:6px}
+#nav.site-nav .copy .ok:empty{display:none}
+@media(max-width:600px){#nav.site-nav{gap:12px;padding:0 14px}#nav.site-nav .logo{font-size:19px;gap:6px}#nav.site-nav .links{gap:12px;justify-content:flex-end}#nav.site-nav .links a{font-size:13px}#nav.site-nav .copy{display:none}}
 
-.site-foot{position:relative;z-index:1;border-top:1px solid #2b2a24;padding:40px max(5vw,16px) 28px;color:#b3ae9f;font:14px/1.5 "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
-.site-foot .map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-bottom:32px;max-width:900px}
-.site-foot .map div{display:flex;flex-direction:column;gap:6px}
-.site-foot .map b{color:#f4f1e6;font-size:15px;margin-bottom:4px}
-.site-foot .map a{color:#b3ae9f;text-decoration:none;width:fit-content}
-.site-foot .map a:hover,.site-foot .map a:focus-visible{color:#fff447}
-.site-foot .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0;font-family:"JetBrains Mono",monospace;font-size:12px}
-@media(max-width:600px){.site-foot .map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+footer.site-foot{position:relative;z-index:1;border-top:1px solid #2b2a24;padding:40px max(5vw,16px) 28px;color:#b3ae9f;font:14px/1.5 "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
+footer.site-foot .map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-bottom:32px;max-width:900px}
+footer.site-foot .map div{display:flex;flex-direction:column;gap:6px}
+footer.site-foot .map b{color:#f4f1e6;font-size:15px;margin-bottom:4px}
+footer.site-foot .map a{color:#b3ae9f;text-decoration:none;width:fit-content}
+footer.site-foot .map a:hover,footer.site-foot .map a:focus-visible{color:#fff447}
+footer.site-foot .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0;font-family:"JetBrains Mono",monospace;font-size:12px}
+@media(max-width:600px){footer.site-foot .map{grid-template-columns:repeat(2,minmax(0,1fr))}}
