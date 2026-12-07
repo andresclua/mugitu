@@ -70,6 +70,32 @@ responsive({
 
 With `conditions`, the function runs only while at least one condition matches. That is why both queries are listed: one of them always matches, so the function always runs.
 
+The demo can't switch your system setting, so the switch below stands in for it: the same two branches, run by hand.
+
+```html demo
+<label><input type="checkbox" id="reduce"> reduce motion</label>
+<div class="panel box"></div>
+<button id="play">Play</button>
+```
+
+```css demo
+.panel { width: 160px; height: 90px; min-height: 0; border: 0; padding: 0; flex: none }
+label { color: #b3ae9f }
+```
+
+```js demo
+import { tweenFrom } from 'mugitu'
+
+const reduce = document.getElementById('reduce')
+const play = () => {
+  if (reduce.checked) tweenFrom('.panel', { autoAlpha: 0, duration: 0.3 })
+  else tweenFrom('.panel', { x: -80, rotate: -4, autoAlpha: 0, duration: 0.8, easing: 'outBack' })
+}
+document.getElementById('play').addEventListener('click', play)
+reduce.addEventListener('change', play)
+play()
+```
+
 ### One-off checks
 
 For a single animation that runs on a click, reading the media query at that moment is enough:

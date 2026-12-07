@@ -56,6 +56,18 @@ import { tweenTo } from 'mugitu'
 const anim = tweenTo('.box', { x: 200, duration: 1 })
 ```
 
+Here it is, running. Every docs page has demos like this one: the tabs show the whole page, Replay runs it again.
+
+```html demo
+<div class="box"></div>
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+
+const anim = tweenTo('.box', { x: 200, duration: 1 })
+```
+
 `tweenTo` animates from the current value to the one you give. It returns an animation you can control (`pause()`, `reverse()`, `seek()`…) and `await`. The full list is on the [tween page](/docs/tween).
 
 The defaults are `duration: 0.5` (seconds) and `easing: 'out2'`.
@@ -180,6 +192,36 @@ button?.addEventListener('click', s.wrap(() => {
 
 `root` is what keeps two copies of the same component from animating each other.
 
+Two cards, one scope each, with `root`: each button animates only the title inside its own card. Revert puts both back.
+
+```html demo
+<div class="row">
+  <div class="card"><p class="title">One</p><button>Move</button></div>
+  <div class="card"><p class="title">Two</p><button>Move</button></div>
+</div>
+<button id="revert">Revert both</button>
+```
+
+```css demo
+.card { width: 180px; padding: 14px; border: 1px solid #2b2a24; border-radius: 14px }
+.title { font-size: 28px; font-weight: 900; margin: 0 0 10px }
+```
+
+```js demo
+import { scope, tweenTo, tweenFrom } from 'mugitu'
+
+const scopes = [...document.querySelectorAll('.card')].map(card => {
+  const s = scope(() => {
+    tweenFrom('.title', { y: 20, autoAlpha: 0 }) // only the .title inside card
+  }, { root: card })
+  card.querySelector('button').addEventListener('click', s.wrap(() => {
+    tweenTo('.title', { x: 50 }) // created later, still collected
+  }))
+  return s
+})
+document.getElementById('revert').addEventListener('click', () => scopes.forEach(s => s.revert()))
+```
+
 ## Change with the screen: responsive
 
 `responsive` creates a scope while a media query matches and reverts it when it stops matching.
@@ -211,6 +253,33 @@ responsive({
 ```
 
 Where `matchMedia` does not exist (on the server), `responsive` does nothing. See [accessibility](/docs/accessibility) for reduced motion.
+
+Resize your browser window: below 800 px the menu slides out, above it slides back. The demo is as wide as the panel, so on a phone you see the narrow one.
+
+```html demo
+<div class="menu">menu</div>
+<p class="mono" id="v"></p>
+```
+
+```css demo
+.menu { padding: 14px 40px; background: #fff447; color: #050505; font-weight: 800; border-radius: 12px }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { responsive, tweenTo } from 'mugitu'
+
+const v = document.getElementById('v')
+responsive({
+  conditions: {
+    isDesktop: '(min-width: 600px)',
+    reduceMotion: '(prefers-reduced-motion: reduce)'
+  }
+}, c => {
+  v.textContent = c.isDesktop ? 'wide: menu in' : 'narrow: menu out'
+  tweenTo('.menu', { x: c.isDesktop ? 0 : -300, duration: c.reduceMotion ? 0 : 0.6 })
+})
+```
 
 ## Modules
 

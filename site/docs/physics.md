@@ -27,6 +27,26 @@ import { physics } from 'mugitu/physics'
 physics({ stage: '.hero', bodies: '.hero .ball', statics: '.hero .shelf', pointer: { grab: true } })
 ```
 
+Grab a ball and throw it:
+
+```html demo
+<div class="hero"><i class="ball" style="left:40px;top:20px"></i><i class="ball" style="left:110px;top:50px"></i><i class="ball" style="left:180px;top:80px"></i><i class="ball" style="left:250px;top:20px"></i><i class="ball" style="left:320px;top:50px"></i><i class="ball" style="left:390px;top:80px"></i><div class="shelf" style="left:30%;width:40%;top:150px"></div></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+```
+
+```js demo
+import { physics } from 'mugitu/physics'
+
+physics({ stage: '.hero', bodies: '.hero .ball', statics: '.hero .shelf', pointer: { grab: true } })
+```
+
 The balls fall onto the shelf and the edges of `.hero`, and you can pick them up with the pointer.
 
 To build a world from HTML attributes, with no JavaScript, see [/docs/auto](/docs/auto).
@@ -36,6 +56,25 @@ To build a world from HTML attributes, with no JavaScript, see [/docs/auto](/doc
 `launch` is a tween option. The position comes straight from the time, so the motion is the same every time, works with `seek`, `reverse`, `repeat`, `yoyo`, `lag`, sequences and scroll-linked tweens, and costs almost nothing.
 
 ```js
+import { tweenTo } from 'mugitu'
+import 'mugitu/physics/launch'
+
+tweenTo('.ball', { launch: { speed: 800, angle: -60, gravity: 980, air: 0.1 }, duration: 2 })
+```
+
+```html demo
+<div class="box"><i class="ball" style="left:20px;top:200px"></i></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+```
+
+```js demo
 import { tweenTo } from 'mugitu'
 import 'mugitu/physics/launch'
 
@@ -90,6 +129,30 @@ tweenTo('.spark', {
 })
 ```
 
+```html demo
+<div class="box"><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.spark { position: absolute; left: calc(50% - 6px); top: 230px; width: 12px; height: 12px; border-radius: 3px; background: #fff447 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import 'mugitu/physics/launch'
+
+tweenTo('.spark', {
+  launch: { speed: () => 300 + Math.random() * 250, angle: i => -90 + (i - 5) * 12, gravity: 1200 },
+  duration: 1.5,
+  lag: 0.02
+})
+```
+
 Because it is a plain tween, it can be tied to the scroll and played backward:
 
 ```js
@@ -119,6 +182,38 @@ const world = physics({
   bounce: 0.35,
   pointer: { grab: true },
   on: { hit: h => console.log('hit at', h.speed, 'px/s') }
+})
+```
+
+```html demo
+<div class="hero"><span class="letter">D</span><span class="letter">R</span><span class="letter">O</span><span class="letter">P</span><i class="ball" style="left:40px;top:20px"></i><i class="ball" style="left:110px;top:50px"></i><p>a static paragraph</p></div>
+<p class="mono log"></p>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.letter { position: absolute; top: 10px; font-size: 48px; font-weight: 900; line-height: 1 }
+.letter:nth-child(1) { left: 60px } .letter:nth-child(2) { left: 120px } .letter:nth-child(3) { left: 180px } .letter:nth-child(4) { left: 240px }
+.hero p { position: absolute; left: 40px; top: 170px; margin: 0; padding: 6px 12px; border: 1px solid #2b2a24; border-radius: 8px; color: #b3ae9f }
+.log { color: #b3ae9f; margin: 0 }
+```
+
+```js demo
+import { physics } from 'mugitu/physics'
+
+const log = document.querySelector('.log')
+const world = physics({
+  stage: '.hero',
+  bodies: '.hero .letter, .hero .ball',
+  statics: '.hero p',
+  gravity: { y: 2200 },
+  bounce: 0.35,
+  pointer: { grab: true },
+  on: { hit: h => { log.textContent = 'hit at ' + Math.round(h.speed) + ' px/s' } }
 })
 ```
 
@@ -249,6 +344,32 @@ sequence({ paused: true })
   .add(world.drop('.hero .letter'))
 ```
 
+In plain JS, with the two buttons:
+
+```html demo
+<div class="hero"><div class="word"><span class="letter">h</span><span class="letter">o</span><span class="letter">m</span><span class="letter">e</span></div><div class="floor" style="left:0;right:0;bottom:0"></div></div>
+<div class="row"><button class="break">Break</button><button class="rebuild">Rebuild</button></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.word { position: absolute; left: 0; right: 0; top: 60px; text-align: center }
+.letter { display: inline-block; font-size: 72px; font-weight: 900; line-height: 1 }
+```
+
+```js demo
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.hero', bodies: '.hero .letter', statics: '.hero .floor', wait: true })
+
+document.querySelector('.break').addEventListener('click', () => { world.drop('.hero .letter') })
+document.querySelector('.rebuild').addEventListener('click', () => { world.home('.hero .letter', { easing: 'out3', lag: 0.02 }) })
+```
+
 ### Links
 
 ```js
@@ -265,6 +386,33 @@ rod.length = 120
 world.unlink(rod)
 ```
 
+Grab them: the sign swings from its point, the rod keeps the two balls apart.
+
+```html demo
+<div class="stage"><div class="sign">sign</div><i class="ball a" style="left:420px;top:40px"></i><i class="ball b" style="left:500px;top:40px"></i></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.sign { position: absolute; left: 260px; top: 40px; padding: 8px 16px; background: #e02bd1; color: #050505; font-weight: 800; border-radius: 8px }
+```
+
+```js demo
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.stage', bodies: '.stage .sign, .stage .a, .stage .b', pointer: { grab: true } })
+
+// a sign hanging from a point of the stage
+world.link([200, 0], '.stage .sign', { length: 160, stiffness: 60 })
+
+// two bodies joined by a rod
+world.link('.stage .a', '.stage .b', { length: 80, rigid: true })
+```
+
 ### Sensors
 
 ```js
@@ -274,6 +422,36 @@ import { physics } from 'mugitu/physics'
 const world = physics({ stage: '.game', bodies: '.game .ball', pointer: { grab: true } })
 world.sensor('.game .cup', {
   on: { change: count => { tweenTo('.score', { scale: count ? 1.2 : 1 }) } }
+})
+```
+
+Throw the balls into the cup:
+
+```html demo
+<div class="game"><i class="ball" style="left:40px;top:20px"></i><i class="ball" style="left:110px;top:50px"></i><i class="ball" style="left:180px;top:80px"></i><i class="ball" style="left:250px;top:20px"></i><div class="cup"></div></div>
+<p class="big score">0</p>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.cup { position: absolute; right: 20px; bottom: 0; width: 120px; height: 90px; border: 3px solid #e02bd1; border-top: 0; border-radius: 0 0 16px 16px }
+.score { margin: 0 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.game', bodies: '.game .ball', pointer: { grab: true } })
+world.sensor('.game .cup', {
+  on: { change: count => {
+    document.querySelector('.score').textContent = count
+    tweenTo('.score', { scale: count ? 1.2 : 1 })
+  } }
 })
 ```
 
@@ -287,6 +465,28 @@ world.sensor('.game .cup', {
 Grabbable elements get `touch-action: none`, so touch does not scroll the page when you grab them. Other elements leave touch scrolling alone.
 
 ```js
+import { physics } from 'mugitu/physics'
+
+physics({ stage: '.toys', bodies: '.toys .toy', pointer: { grab: '.handle', push: 120 } })
+```
+
+Move the pointer through them to push; grab only by the dark handle.
+
+```html demo
+<div class="toys"><div class="toy" style="left:40px;top:30px"><i class="handle"></i></div><div class="toy" style="left:130px;top:70px"><i class="handle"></i></div><div class="toy" style="left:220px;top:30px"><i class="handle"></i></div><div class="toy" style="left:310px;top:70px"><i class="handle"></i></div><div class="toy" style="left:400px;top:30px"><i class="handle"></i></div><div class="toy" style="left:490px;top:70px"><i class="handle"></i></div></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.toy { position: absolute; width: 60px; height: 60px; border-radius: 12px; background: #fff447; display: grid; place-items: center }
+.handle { width: 20px; height: 20px; border-radius: 50%; background: #050505 }
+```
+
+```js demo
 import { physics } from 'mugitu/physics'
 
 physics({ stage: '.toys', bodies: '.toys .toy', pointer: { grab: '.handle', push: 120 } })
@@ -309,6 +509,29 @@ While dragged, the body is kinematic: it pushes the others and nothing pushes it
 While a tween moves a body's element (a plain tween, one in a sequence, or a `launch`), the body follows the tween instead of the physics. It still pushes other bodies, with the velocity of its moves. When the tween ends, the body is free again and keeps that velocity.
 
 ```js
+import { tweenTo } from 'mugitu'
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.box', bodies: '.box .paddle, .box .ball' })
+
+// the paddle sweeps across and knocks the balls; then it falls with the speed it had
+tweenTo('.box .paddle', { x: 400, duration: 0.6, easing: 'linear', delay: 1 })
+```
+
+```html demo
+<div class="box"><div class="paddle"></div><i class="ball" style="left:40px;top:150px"></i><i class="ball" style="left:110px;top:180px"></i><i class="ball" style="left:180px;top:210px"></i><i class="ball" style="left:250px;top:150px"></i><i class="ball" style="left:320px;top:180px"></i></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.paddle { position: absolute; left: 0; top: 160px; width: 30px; height: 80px; border-radius: 8px; background: #e02bd1 }
+```
+
+```js demo
 import { tweenTo } from 'mugitu'
 import { physics } from 'mugitu/physics'
 
@@ -361,6 +584,31 @@ tweenTo(world, { 'gravity.y': -2200, duration: 1 }) // everything falls up
 tweenTo(world, { timeScale: 0.2, duration: 0.5 })   // slow motion
 ```
 
+```html demo
+<div class="box"><i class="item" style="left:30px;top:20px"></i><i class="item" style="left:100px;top:50px"></i><i class="item" style="left:170px;top:80px"></i><i class="item" style="left:240px;top:20px"></i><i class="item" style="left:310px;top:50px"></i><i class="item" style="left:380px;top:80px"></i><i class="item" style="left:450px;top:20px"></i><i class="item" style="left:520px;top:50px"></i></div>
+<div class="row"><button id="up">gravity up</button><button id="slow">slow motion</button><button id="reset">normal</button></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.box', bodies: '.box .item' })
+const on = (id, fn) => document.getElementById(id).addEventListener('click', fn)
+
+on('up', () => tweenTo(world, { 'gravity.y': -2200, duration: 1 })) // everything falls up
+on('slow', () => tweenTo(world, { timeScale: 0.2, duration: 0.5 }))  // slow motion
+on('reset', () => tweenTo(world, { 'gravity.y': 2200, timeScale: 1, duration: 0.5 }))
+```
+
 `world.air`, `world.bounce` and `world.friction` can also be changed. `bounce` and `friction` apply to bodies added after the change.
 
 ## Objects: canvas and WebGL
@@ -377,6 +625,31 @@ const balls = Array.from({ length: 30 }, (_, i) => ({ x: 30 + (i % 10) * 70, y: 
 
 physics({ stage: canvas, bodies: balls, pointer: { grab: true } })
 
+engine.add(() => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill() }
+}, 'render')
+```
+
+```html demo
+<canvas width="700" height="250"></canvas>
+```
+
+```css demo
+canvas { width: 100%; max-width: 700px; border: 1px dashed #2b2a24; border-radius: 14px; touch-action: none }
+```
+
+```js demo
+import { engine } from 'mugitu'
+import { physics } from 'mugitu/physics'
+
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const balls = Array.from({ length: 30 }, (_, i) => ({ x: 30 + (i % 10) * 70, y: 40 + Math.floor(i / 10) * 60, radius: 18, rotation: 0 }))
+
+physics({ stage: canvas, bodies: balls, pointer: { grab: true } })
+
+ctx.fillStyle = '#fff447'
 engine.add(() => {
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill() }
@@ -465,6 +738,29 @@ const world = physics({ stage: '.hero', bodies: chars, statics: '.hero p', wait:
 world.drop(chars)
 ```
 
+```html demo
+<div class="hero"><h1>letters that fall</h1><p>and land here</p></div>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+.hero h1 { margin: 20px; font-size: 46px }
+.hero p { position: absolute; left: 30%; top: 190px; margin: 0; padding: 6px 14px; border: 1px solid #2b2a24; border-radius: 8px; color: #b3ae9f }
+```
+
+```js demo
+import { split } from 'mugitu/split'
+import { physics } from 'mugitu/physics'
+
+const { chars } = split('.hero h1', 'chars')
+const world = physics({ stage: '.hero', bodies: chars, statics: '.hero p', wait: true, pointer: { grab: true } })
+setTimeout(() => world.drop(chars), 600)
+```
+
 ### Shake everything
 
 ```js
@@ -472,6 +768,28 @@ import { physics } from 'mugitu/physics'
 
 const world = physics({ stage: '.box', bodies: '.box .item' })
 document.querySelector('.shake')!.addEventListener('click', () => {
+  world.push('.box .item', { y: -900, spin: 180 })
+})
+```
+
+```html demo
+<div class="box"><i class="item" style="left:30px;top:120px"></i><i class="item" style="left:100px;top:160px"></i><i class="item" style="left:170px;top:120px"></i><i class="item" style="left:240px;top:160px"></i><i class="item" style="left:310px;top:120px"></i><i class="item" style="left:380px;top:160px"></i><i class="item" style="left:450px;top:120px"></i><i class="item" style="left:520px;top:160px"></i></div>
+<button class="shake">Shake</button>
+```
+
+```css demo
+body { padding: 10px }
+.box, .hero, .stage, .game, .toys { position: relative; width: 100%; height: 250px; border: 1px dashed #2b2a24; border-radius: 14px; overflow: hidden; touch-action: none; flex: none; background: none }
+.ball { width: 40px; height: 40px; border-radius: 50%; background: #fff447; position: absolute }
+.item, .block, .crate { width: 56px; height: 40px; border-radius: 8px; background: #e02bd1; position: absolute }
+.shelf, .floor { position: absolute; height: 12px; background: #2b2a24; border-radius: 6px }
+```
+
+```js demo
+import { physics } from 'mugitu/physics'
+
+const world = physics({ stage: '.box', bodies: '.box .item' })
+document.querySelector('.shake').addEventListener('click', () => {
   world.push('.box .item', { y: -900, spin: 180 })
 })
 ```
