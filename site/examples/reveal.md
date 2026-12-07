@@ -2,7 +2,8 @@
 title: Day into night
 lead: Two pictures of the same street; the night one wipes across the day one as you scroll.
 category: Reveal
-tags: Scroll, Pin
+tags: Scroll
+word: wipe.
 order: 3
 ---
 
@@ -30,7 +31,7 @@ order: 3
   </div>
   <div class="edge"></div>
 </section>
-<section class="after"><p>Lights brighten only when someone walks by.</p></section>
+<section class="after"><p>Lights brighten only when someone walks by.</p><a class="cta" href="#" data-cta>Talk to sales</a></section>
 ```
 
 ```css demo
@@ -45,6 +46,7 @@ h1 { font-size: clamp(34px, 6vw, 72px); line-height: .95; letter-spacing: -.03em
 .day .label { left: 24px } .night .label { right: 24px }
 .edge { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: #fff447; box-shadow: 0 0 24px #fff447; display: none }
 .after { min-height: 70vh; display: grid; place-items: center; font-size: 22px; color: #b3ae9f }
+.cta { display: inline-block; margin-top: 18px; padding: 14px 24px; border-radius: 999px; background: #fff447; color: #050505; font: 700 16px system-ui, sans-serif; text-decoration: none }
 ```
 
 ```js demo

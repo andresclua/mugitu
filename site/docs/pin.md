@@ -301,7 +301,7 @@ document.querySelectorAll('.stack .card').forEach(card => {
 - Turn on `markers: true` while you build. It shows where each zone starts and ends.
 - Create pins from top to bottom, in page order. Each pin changes the height of the page below it.
 
-See it in a real layout → [steps that stay](/examples/scroll/pin/).
+See it in a real layout → [steps that stay](/examples/pin/).
 
 ## Not supported
 
