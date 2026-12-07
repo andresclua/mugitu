@@ -67,6 +67,30 @@ mapRange(-1, 1, 0, 500)(0)         // 250
 normalize(100, 200, 150)           // 0.5
 ```
 
+Move the pointer across the demo: `mapRange` turns its position into an angle, `clamp` keeps it inside ±45°.
+
+```html demo
+<div class="box needle"></div>
+<p class="mono" id="v">move the pointer here</p>
+```
+
+```css demo
+.needle { width: 12px; height: 110px; transform-origin: 50% 100% }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { set } from 'mugitu'
+import { clamp, mapRange } from 'mugitu/utils'
+
+const toAngle = mapRange(0, innerWidth, -90, 90)
+addEventListener('pointermove', e => {
+  const angle = clamp(-45, 45, toAngle(e.clientX))
+  set('.needle', { rotate: angle })
+  document.getElementById('v').textContent = angle.toFixed(0) + '°'
+})
+```
+
 ### interpolate
 
 ```js
@@ -83,6 +107,35 @@ interpolate({ x: 0, c: '#000' }, { x: 10, c: '#fff' }, 0.5)
 - Strings blend each number in them. The text around the numbers, and the unit, come from `b`. Units are not converted: `'10px'` to `'3em'` blends the numbers and writes `em`.
 - Two strings with a different count of numbers do not blend: you get `a` until `progress` reaches 1, then `b`.
 - Arrays and objects blend key by key, at any depth.
+
+A slider through `interpolate`, for a color and for a string with numbers:
+
+```html demo
+<div class="box swatch"></div>
+<input type="range" min="0" max="1" step="0.01" value="0.5">
+<p class="mono" id="v"></p>
+```
+
+```css demo
+.swatch { width: 90px; height: 90px }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { set } from 'mugitu'
+import { interpolate } from 'mugitu/utils'
+
+const color = interpolate('#fff447', '#e02bd1')
+const shadow = interpolate('0px 0px 0px #fff447', '0px 20px 40px #e02bd1')
+const input = document.querySelector('input')
+const paint = () => {
+  const p = +input.value
+  set('.swatch', { backgroundColor: color(p), boxShadow: shadow(p) })
+  document.getElementById('v').textContent = color(p)
+}
+input.addEventListener('input', paint)
+paint()
+```
 
 ### random
 
@@ -101,6 +154,27 @@ const color = random(['#f00', '#0f0'], true)
 color()
 ```
 
+```html demo
+<div class="row"></div>
+<button>Again</button>
+```
+
+```css demo
+.row { gap: 8px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { random } from 'mugitu/utils'
+
+const row = document.querySelector('.row')
+row.innerHTML = '<i class="dot"></i>'.repeat(12)
+const color = random(['#fff447', '#e02bd1', '#f4f1e6'], true)
+const shuffle = () => tweenTo('.dot', { y: () => random(-60, 60, 10), backgroundColor: color, duration: 0.6 })
+document.querySelector('button').addEventListener('click', shuffle)
+shuffle()
+```
+
 ### snap and wrap
 
 ```js
@@ -111,6 +185,34 @@ snap([0, 25, 100], 60)             // 25
 wrap(0, 360, -10)                  // 350
 wrap(['a', 'b', 'c'], 4)           // 'b'
 wrap(['a', 'b', 'c'], -1)          // 'c'
+```
+
+`snap` in steps of 40 px, `wrap` around 360°:
+
+```html demo
+<div class="row track"><div class="box s"></div></div>
+<div class="box pink w"></div>
+<p class="mono" id="v"></p>
+```
+
+```css demo
+.track { width: 300px }
+.box { width: 40px; height: 40px }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { set, engine } from 'mugitu'
+import { snap, wrap } from 'mugitu/utils'
+
+let t = 0
+engine.add(dt => {
+  t += dt
+  const x = 120 * Math.sin(t), r = t * 200
+  set('.s', { x: snap(40, x) })
+  set('.w', { rotate: wrap(0, 360, r) })
+  document.getElementById('v').textContent = `snap ${snap(40, x)}   wrap ${wrap(0, 360, r).toFixed(0)}°`
+})
 ```
 
 ### toArray, onScreen, screenPosition
@@ -146,6 +248,24 @@ import { wrap } from 'mugitu/utils'
 tweenTo('.wheel', { rotate: 1080, duration: 3, modify: { rotate: wrap(0, 360) } })
 ```
 
+```html demo
+<div class="box wheel"></div>
+<p class="mono" id="v"></p>
+```
+
+```css demo
+.wheel { width: 90px; height: 24px }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { tweenTo, read } from 'mugitu'
+import { wrap } from 'mugitu/utils'
+
+tweenTo('.wheel', { rotate: 1080, duration: 3, modify: { rotate: wrap(0, 360) },
+  onUpdate: () => { document.getElementById('v').textContent = read('.wheel', 'rotate').toFixed(0) + '°' } })
+```
+
 **A different random value for each element.** A function value runs once per target.
 
 ```js
@@ -155,12 +275,48 @@ import { random } from 'mugitu/utils'
 tweenTo('.star', { x: () => random(-200, 200), y: () => random(-100, 100), rotate: () => random(-30, 30, 5), duration: 1.5 })
 ```
 
+```html demo
+<div class="sky"></div>
+```
+
+```css demo
+.sky { position: relative; width: 0; height: 0 }
+.star { position: absolute; width: 14px; height: 14px; background: #fff447; clip-path: polygon(50% 0, 61% 35%, 100% 35%, 68% 57%, 79% 100%, 50% 72%, 21% 100%, 32% 57%, 0 35%, 39% 35%) }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { random } from 'mugitu/utils'
+
+document.querySelector('.sky').innerHTML = '<i class="star"></i>'.repeat(20)
+tweenTo('.star', { x: () => random(-200, 200), y: () => random(-100, 100), rotate: () => random(-30, 30, 5), duration: 1.5 })
+```
+
 **Blend a color by hand.** Useful on a canvas, where there is no CSS to animate.
 
 ```js
 import { tweenTo } from 'mugitu'
 import { interpolate } from 'mugitu/utils'
 
+const sky = interpolate('#87ceeb', '#1a1a40')
+const state = { t: 0 }
+tweenTo(state, { t: 1, duration: 4, onUpdate: () => { paint(sky(state.t)) } })
+```
+
+```html demo
+<canvas width="400" height="180"></canvas>
+```
+
+```css demo
+canvas { border-radius: 12px; max-width: 100% }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { interpolate } from 'mugitu/utils'
+
+const ctx = document.querySelector('canvas').getContext('2d')
+const paint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, 400, 180) }
 const sky = interpolate('#87ceeb', '#1a1a40')
 const state = { t: 0 }
 tweenTo(state, { t: 1, duration: 4, onUpdate: () => { paint(sky(state.t)) } })
