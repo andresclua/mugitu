@@ -8,8 +8,8 @@ test('colors mix in rgba', () => {
   assert.equal(mix(parse('#00000000'), parse('#000000ff'), 0.25), 'rgba(0, 0, 0, 0.25)')
 })
 
-test('transparent is rgba(0,0,0,0)', () => {
-  assert.equal(mix(parse('transparent'), parse('transparent'), 0), 'rgba(0, 0, 0, 0)')
+test('transparent is white at alpha 0, like the reference', () => {
+  assert.equal(mix(parse('transparent'), parse('transparent'), 0), 'rgba(255, 255, 255, 0)')
 })
 
 test('multi-number strings', () => {

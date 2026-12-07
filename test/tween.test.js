@@ -197,3 +197,10 @@ test('invalidate reads the start values again', () => {
   engine.tick(0.5)
   near(o.x, 15)
 })
+
+test('a named color tweens like any color', () => {
+  const o = { c: 'red' }
+  tweenTo(o, { c: 'blue', duration: 1, easing: 'linear' })
+  engine.tick(0.5)
+  assert.equal(o.c, 'rgba(128, 0, 128, 1)')
+})

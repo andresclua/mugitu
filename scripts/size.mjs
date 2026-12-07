@@ -6,10 +6,10 @@ import { gzipSync } from 'node:zlib'
 const root = new URL('../dist/', import.meta.url).pathname
 const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap', 'wrap', 'toArray', 'onScreen', 'screenPosition']
 // interpolate shares the core's value parser (colors, units): free when the core is imported
-const BUDGET = { interpolate: 1, toArray: 0.3 }
+const BUDGET = { interpolate: 1.2, toArray: 0.3 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 9.8 },
+  { name: 'core', code: CORE, budget: 10 }, // 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
@@ -44,7 +44,7 @@ const cases = [
   { name: 'core + bridge', code: `${CORE}; export * from '${root}bridge.mjs'` },
   { name: '  bridge (adds)', minus: 'core', of: 'core + bridge', budget: 1 },
   { name: 'core + physics', code: `${CORE}; export * from '${root}physics.mjs'` },
-  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.2 }, // 7 → 7.1: one hidden class per body; → 7.2: geometry with no garbage and kept contacts (2026-12-06)
+  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.21 }, // 7 → 7.1: one hidden class per body; → 7.2: geometry with no garbage and kept contacts (2026-12-06); → 7.21: same code, gzip shifts a few bytes when the core grows (2026-12-07)
   { name: 'core + split + scroll + physics', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'` },
   { name: 'core + split + scroll + physics + auto', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'; export * from '${root}auto.mjs'` },
   { name: '  auto (adds)', minus: 'core + split + scroll + physics', of: 'core + split + scroll + physics + auto', budget: 1.2 },
