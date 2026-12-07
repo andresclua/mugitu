@@ -1,7 +1,8 @@
 ---
 title: Drag
 description: Drag elements with the pointer, with bounds, snapping, axis lock and inertia on release. Works inside rotated and scaled parents.
-order: 11
+group: Interaction
+order: 1
 import: import { drag } from 'mugitu/drag'
 size: +5.16 kB gz over the core
 ---

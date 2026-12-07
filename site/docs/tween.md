@@ -1,7 +1,8 @@
 ---
 title: Tween
 description: Animate CSS, transforms, colors, SVG attributes and plain objects with tweenTo, tweenFrom, tweenFromTo and set. Every option and method.
-order: 2
+group: Core
+order: 1
 import: import { tweenTo, tweenFrom, tweenFromTo, set } from 'mugitu'
 size: 9.99 kB gz (core)
 ---

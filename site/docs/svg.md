@@ -1,7 +1,8 @@
 ---
 title: SVG
 description: Draw SVG strokes with trace and turn one shape into another with morph. Plus helpers to measure, slice, parse and convert paths.
-order: 8
+group: Shapes & motion
+order: 1
 import: import { svg } from 'mugitu/svg'
 size: +6.19 kB gz over the core
 ---

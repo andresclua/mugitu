@@ -1,7 +1,8 @@
 ---
 title: Engine
 description: The single frame loop behind every mugitu animation: its phases, engine.add for your own per-frame work, timeScale, fps, lagSmoothing and manual ticks.
-order: 16
+group: Core
+order: 5
 import: import { engine } from 'mugitu'
 size: 9.99 kB gz (core)
 ---

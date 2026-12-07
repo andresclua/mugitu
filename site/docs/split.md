@@ -1,7 +1,8 @@
 ---
 title: Split
 description: Split text into lines, words and characters you can animate. Keeps inner HTML, masks for reveals, re-splits on resize, accessible.
-order: 6
+group: Text
+order: 1
 import: import { split } from 'mugitu/split'
 size: +1.97 kB gz over the core
 ---

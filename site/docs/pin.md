@@ -1,7 +1,8 @@
 ---
 title: Pin
 description: Hold an element in place while its scroll zone is active, with a spacer that keeps the layout and works without CSS changes.
-order: 5
+group: Scroll
+order: 2
 import: import 'mugitu/pin'
 size: +0.94 kB gz over core + scroll
 ---

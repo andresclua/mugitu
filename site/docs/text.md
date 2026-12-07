@@ -1,7 +1,8 @@
 ---
 title: Text
 description: Animate text with tweens. write types new text step by step; scramble reveals it through random characters. Accessible by default.
-order: 9
+group: Text
+order: 2
 import: import 'mugitu/text'
 size: +1.95 kB gz over the core
 ---

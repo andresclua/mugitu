@@ -1,7 +1,8 @@
 ---
 title: Physics
 description: Physics for the page you already have. Throw elements with a formula, drop them into a world where they collide, or connect another physics engine.
-order: 13
+group: Physics
+order: 1
 import: import { physics } from 'mugitu/physics'
 size: +7.64 kB gz over the core
 ---

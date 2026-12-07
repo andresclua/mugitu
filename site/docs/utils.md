@@ -1,7 +1,8 @@
 ---
 title: Utils
 description: Small pure helpers for motion code - clamp, mapRange, normalize, interpolate, random, snap, wrap, toArray, onScreen and screenPosition.
-order: 13
+group: Core
+order: 4
 import: import { clamp, mapRange, interpolate } from 'mugitu/utils'
 size: 0.10–1.14 kB gz per function, no core needed
 ---

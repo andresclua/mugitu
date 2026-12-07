@@ -1,7 +1,8 @@
 ---
 title: Scroll
 description: Tie tweens and sequences to the scroll position. Start, end, actions, scrubbing, snapping, batches and smooth scrollTo.
-order: 4
+group: Scroll
+order: 1
 import: import 'mugitu/scroll'
 size: +3.66 kB gz over the core
 ---

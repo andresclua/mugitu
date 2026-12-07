@@ -1,7 +1,8 @@
 ---
 title: Sequence
 description: Chain tweens on one timeline with sequence(): positions, labels, pauses, nested sequences, playTo and every method.
-order: 3
+group: Core
+order: 2
 import: import { sequence } from 'mugitu'
 size: 9.99 kB gz (core)
 ---

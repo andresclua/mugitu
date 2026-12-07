@@ -47,6 +47,10 @@ const FLOWS = {
       await page.goto(base + p, { waitUntil: 'networkidle0' })
       const [sw, w] = await page.$eval('#nav', n => [n.scrollWidth, innerWidth])
       must(sw <= w, `${p}: nav ${sw}px wide in ${w}px`)
+      const hit = await page.$$eval('#nav a, #nav button', es => { const r = es.filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect())
+        const vis = es.filter(e => getComputedStyle(e).display !== 'none')
+        return vis.some(e => e.scrollWidth > e.clientWidth + 1) || r.some((a, i) => r.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) })
+      must(!hit, `${p}: nav items overlap at ${w}px`)
     }
   },
   'scroll-stays-home': async page => {
@@ -86,6 +90,44 @@ const FLOWS = {
     const h = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), seen = []
     for (const y of [0, h / 2, h]) { await page.evaluate(y => scrollTo(0, y), y); await wait(700); seen.push(await look()) }
     must(new Set(seen).size === 1, `nav changes while scrolling: ${seen.join(' / ')}`)
+  },
+  'reduced-motion-still': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(1200)
+    const [n, seen] = await page.evaluate(() => {
+      const s = [...document.querySelectorAll('.act1 .step')], r = s[0].getBoundingClientRect()
+      return [s.filter(e => e.textContent.trim().length > 20).length, r.bottom > 0 && r.top < innerHeight && getComputedStyle(s[0]).visibility !== 'hidden' && +getComputedStyle(s[0]).opacity > 0.5]
+    })
+    must(n === 4, `story has ${n} steps with text`)
+    must(seen, 'first step not visible with reduced motion')
+  },
+  'products-explore': async page => {
+    await page.goto(base + '/', { waitUntil: 'networkidle0' }); await wait(800)
+    const rows = await page.$$eval('.product', ps => ps.map(p => [p.dataset.k, p.querySelector('h3')?.textContent.trim(), p.querySelector('p')?.textContent.trim(), p.querySelector('a.btn')?.getAttribute('href'), p.querySelector('a.btn')?.hasAttribute('data-no-pagefold'), p.querySelector('a.btn')?.textContent.trim()]))
+    const want = ['/docs/tween', '/docs/scroll', '/docs/split', '/docs/svg', '/docs/drag', '/docs/physics']
+    must(rows.length === 6, `${rows.length} products`)
+    must(JSON.stringify(rows.map(r => r[3])) === JSON.stringify(want), `explore links ${rows.map(r => r[3])}`)
+    for (const [k, h, t, , nf, b] of rows) must(h && t && nf && b === `Explore ${h}`, `${k}: name "${h}", sentence "${t}", button "${b}", no-pagefold ${nf}`)
+    must(await page.$('#compare a.btn[href="/compare"]'), 'no "See the full comparison" button in #compare')
+    const top = await page.$eval('#features', s => s.getBoundingClientRect().top + scrollY)
+    const x = async y => { await page.evaluate(y => scrollTo(0, y), y); await wait(900); return page.$eval('#track', t => new DOMMatrix(getComputedStyle(t).transform).m41) }
+    const a = await x(top + 50), b = await x(top + 900)
+    must(Math.abs(a - b) > 100, `#track does not move sideways (${a} → ${b})`)
+  },
+  'sidebar-groups': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'domcontentloaded' })
+    const hs = await page.$$eval('.side .side-h', h => h.map(e => e.textContent.trim()))
+    const want = ['Start', 'Core', 'Scroll', 'Text', 'Shapes & motion', 'Interaction', 'Physics', 'Guides', 'Tools']
+    must(JSON.stringify(hs) === JSON.stringify(want), `side groups ${JSON.stringify(hs)}`)
+    const bad = await page.$$eval('.side a', as => as.map(a => a.getAttribute('href')).filter(h => h === '/' || h === '/examples/' || h.startsWith('/compare')))
+    must(!bad.length, `side links ${bad}`)
+    await page.goto(base + '/docs/frameworks', { waitUntil: 'domcontentloaded' })
+    must(await page.$eval('.pn .nx', a => a.getAttribute('href')) === '/docs/tween', 'frameworks → next is not tween')
+    await page.goto(base + '/compare', { waitUntil: 'domcontentloaded' })
+    must(!(await page.$('.side')), '/compare still has the docs sidebar')
+    await page.goto(base + '/docs/', { waitUntil: 'domcontentloaded' })
+    const h2 = await page.$$eval('main h2', h => h.map(e => e.textContent.trim()))
+    must(JSON.stringify(h2) === JSON.stringify(want.slice(0, -1)), `docs index groups ${JSON.stringify(h2)}`)
   },
   'no-snap-in-source': async () => {
     for (const f of ['site.js', 'ink.js', 'physics.js']) {

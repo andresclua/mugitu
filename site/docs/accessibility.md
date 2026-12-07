@@ -1,7 +1,8 @@
 ---
 title: Accessibility
 description: How mugitu handles screen readers in split and text, what drag does not do for keyboards, and how to honor reduced motion with responsive.
-order: 17
+group: Guides
+order: 1
 import: import { responsive } from 'mugitu'
 size: +0 kB gz over the core
 ---

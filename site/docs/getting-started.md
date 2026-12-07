@@ -1,6 +1,7 @@
 ---
 title: Getting started
 description: Install mugitu, write your first animation, learn the few rules every module shares, and clean up with scope and responsive.
+group: Start
 order: 1
 import: import { tweenTo, sequence } from 'mugitu'
 size: 9.99 kB gz (core)

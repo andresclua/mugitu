@@ -1,7 +1,8 @@
 ---
 title: Alter
 description: Animate layout changes. Capture where elements are, change the DOM or classes, and alter moves them smoothly from the old layout to the new one.
-order: 7
+group: Shapes & motion
+order: 3
 import: import { alter } from 'mugitu/alter'
 size: +4.15 kB gz over the core
 ---
