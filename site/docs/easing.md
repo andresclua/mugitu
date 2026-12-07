@@ -3,7 +3,7 @@ title: Easing
 description: Every easing curve in mugitu: named curves, cubic-bezier arrays, your own functions, and the spring, back, elastic and steps factories.
 order: 15
 import: import { spring, back, elastic, steps } from 'mugitu'
-size: 9.80 kB gz (core)
+size: 9.98 kB gz (core)
 ---
 
 ## Overview

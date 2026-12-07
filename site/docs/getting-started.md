@@ -3,7 +3,7 @@ title: Getting started
 description: Install mugitu, write your first animation, learn the few rules every module shares, and clean up with scope and responsive.
 order: 1
 import: import { tweenTo, sequence } from 'mugitu'
-size: 9.80 kB gz (core)
+size: 9.98 kB gz (core)
 ---
 
 ## What mugitu is
@@ -217,10 +217,10 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 
 | module | import | size |
 |---|---|---|
-| [tween](/docs/tween) | `mugitu` | 9.80 kB (core) |
+| [tween](/docs/tween) | `mugitu` | 9.98 kB (core) |
 | [sequence](/docs/sequence) | `mugitu` | in the core |
 | [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.66 kB (snap, `mugitu/snap`, adds 0.50 kB more) |
-| [pin](/docs/pin) | `mugitu/pin` | adds 0.94 kB to core + scroll (14.39 kB together) |
+| [pin](/docs/pin) | `mugitu/pin` | adds 0.94 kB to core + scroll (14.58 kB together) |
 | [split](/docs/split) | `mugitu/split` | adds 1.97 kB |
 | [alter](/docs/alter) | `mugitu/alter` | adds 4.14 kB |
 | [svg](/docs/svg) | `mugitu/svg` | adds 6.17 kB (`mugitu/svg-even` adds 0.41 kB more) |
@@ -228,14 +228,14 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 | [text](/docs/text) | `mugitu/text` | adds 1.96 kB |
 | [drag](/docs/drag) | `mugitu/drag` | adds 4.18 kB to core + fling (`mugitu/fling` adds 0.97 kB) |
 | [gesture](/docs/gesture) | `mugitu/gesture` | adds 1.90 kB |
-| [physics](/docs/physics) | `mugitu/physics` | 17.44 kB with the core; `mugitu/physics/launch` adds 0.51 kB |
-| [auto](/docs/auto) | `mugitu/auto` | adds 1.00 kB to core + split + scroll + physics |
-| [utils](/docs/utils) | `mugitu/utils` | 0.10 to 0.96 kB per function, no core needed |
+| [physics](/docs/physics) | `mugitu/physics` | 17.62 kB with the core; `mugitu/physics/launch` adds 0.51 kB |
+| [auto](/docs/auto) | `mugitu/auto` | adds 1.06 kB to core + split + scroll + physics |
+| [utils](/docs/utils) | `mugitu/utils` | 0.10 to 1.14 kB per function, no core needed |
 | [easing](/docs/easing) | `mugitu` | in the core |
 | [engine](/docs/engine) | `mugitu` | in the core |
 | [accessibility](/docs/accessibility) | `mugitu` | in the core (`responsive`) |
 
-Everything exported by `mugitu` together is 10.96 kB. `tweenTo` alone is 8.59 kB.
+Everything exported by `mugitu` together is 11.14 kB. `tweenTo` alone is 8.77 kB.
 
 ## See also
 

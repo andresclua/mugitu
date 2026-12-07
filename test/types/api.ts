@@ -44,7 +44,7 @@ tweenFrom('.card', { y: 40, autoAlpha: 0, lag: 0.1, scroll: {
   el: '.cards', toEl: '.otro', from: { element: 'top', screen: 'bottom-=100', clamp: true }, to: '+=600', axis: 'y',
   on: { enter: 'play', leaveBack: 'reverse', update: self => self.progress, refresh: self => self.start },
   attached: true, friction: 0.4, pin: true, pinSpacing: true, anticipatePin: 1,
-  snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, delay: 0.1, easing: 'inOut2', directional: true },
+  snap: { to: 'labels', duration: { min: 0.2, max: 0.6 }, delay: 0.1, easing: 'inOut2' },
   toggleClass: 'active', once: true, markers: true, scroller: '.panel', inPin: '.pinned', remeasure: true, fastEnd: true
 } })
 const zone = scrollZone({ el: '.precios', toggleClass: { targets: '.nav', className: 'dark' } })
@@ -133,3 +133,10 @@ import { auto, parse } from 'mugitu/auto'
 const ws: import('mugitu/physics').World[] = auto.scan(document.body); auto.revert(); const po: Record<string, unknown> = parse('a: 1')
 // @ts-expect-error root is an element or a document
 auto.scan(3)
+
+// an element gives one Drag; a list or selector may give several
+declare const knob: HTMLElement
+const dOne: import('mugitu/drag').Drag = drag(knob)
+drag(document.querySelectorAll('.k')); drag([knob, knob])
+// null in keyframes: the current value
+tweenTo('.k', { x: [null, 100, 0] })

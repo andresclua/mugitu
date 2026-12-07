@@ -3,7 +3,7 @@ title: Drag
 description: Drag elements with the pointer, with bounds, snapping, axis lock and inertia on release. Works inside rotated and scaled parents.
 order: 11
 import: import { drag } from 'mugitu/drag'
-size: +5.15 kB gz over the core
+size: +5.16 kB gz over the core
 ---
 
 ## Drag
@@ -327,7 +327,7 @@ import { set } from 'mugitu'
 import { drag, type Drag } from 'mugitu/drag'
 
 const thumb = document.querySelector<HTMLElement>('.thumb')!
-const d = drag(thumb, { axis: 'x', within: { x: { min: 0, max: 200 } } }) as Drag
+const d = drag(thumb, { axis: 'x', within: { x: { min: 0, max: 200 } } }) // an element: one Drag
 
 thumb.tabIndex = 0
 thumb.setAttribute('role', 'slider')

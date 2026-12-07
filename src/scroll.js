@@ -102,7 +102,7 @@ export function parseSpec(v, isFrom) {
   }
   const s = v.trim(), c = /^clamp\((.*)\)$/.exec(s)
   if (c) return { ...parseSpec(c[1], isFrom), clamp: true }
-  if (/^[+-]=/.test(s)) return { distance: edge(s.slice(2), 0) * (s[0] === '-' ? -1 : 1) }
+  if (/^[+-]=/.test(s)) return { distance: s.slice(2), sign: s[0] === '-' ? -1 : 1 } // px, or % of the screen (on refresh)
   const [element, screen = d.screen] = s.split(/\s+/)
   return { element, screen }
 }
@@ -193,7 +193,7 @@ export class Zone {
     this.start = at(this._from, this.el, true)
     let to = this._to
     if (typeof to === 'function') to = parseSpec(to(this), false)
-    this.end = to.distance != null ? this.start + to.distance : at(to, this._toEl || this.el, false)
+    this.end = to.distance != null ? this.start + to.sign * edge(to.distance, view) : at(to, this._toEl || this.el, false)
     pin && pin.size()
     ip && (ip.size(), ip.update(ip.z._cur()))
     if (keep) { jump(sc, keep[0], keep[1]); readPos(this._s) }

@@ -3,7 +3,7 @@ title: Tween
 description: Animate CSS, transforms, colors, SVG attributes and plain objects with tweenTo, tweenFrom, tweenFromTo and set. Every option and method.
 order: 2
 import: import { tweenTo, tweenFrom, tweenFromTo, set } from 'mugitu'
-size: 9.80 kB gz (core)
+size: 9.98 kB gz (core)
 ---
 
 ## Overview
@@ -83,7 +83,7 @@ The callbacks are listed under [events](#events).
 |---|---|
 | number | `x: 100` (px for lengths, degrees for angles) |
 | string with a unit | `width: '50%'`, `x: '10vw'` |
-| color | `'#f40'`, `'rgb(255, 68, 0)'`, `'hsl(16, 100%, 50%)'`, `'transparent'` |
+| color | `'#f40'`, `'rgb(255, 68, 0)'`, `'hsl(16, 100%, 50%)'`, `'transparent'`, and 18 names: `red`, `blue`, `white`, `black`, `gray`, `orange`, `yellow`, `green`, `purple`, `pink`, `cyan`, `aqua`, `lime`, `silver`, `maroon`, `teal`, `navy`, `olive` |
 | several numbers | `boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.5)'` (same structure at both ends) |
 | relative | `'+=50'`, `'-=50'`, `'*=2'` |
 | function | `(index, target, targets) => value`, called once per target |
@@ -125,7 +125,7 @@ An array is a list of values the property passes through, evenly spaced.
 
 ```js
 tweenTo('.ball', { y: [0, -120, 0], duration: 1 })
-tweenTo('.ball', { x: ['+=0', 100, 50] }) // '+=0': start where it is
+tweenTo('.ball', { x: [null, 100, 50] }) // null: start where it is
 ```
 
 To move several properties together with steps at chosen points, use `keyframes` with percentages. `easingEach` is the curve inside each step; `easing` is applied to the whole tween.

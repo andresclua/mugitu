@@ -14,7 +14,8 @@ test('edge: words, percent, px and offsets', () => {
 })
 test('parseSpec: short form, distance, objects', () => {
   assert.deepEqual(parseSpec('top 80%'), { element: 'top', screen: '80%' })
-  assert.deepEqual(parseSpec('+=600'), { distance: 600 })
+  assert.deepEqual(parseSpec('+=600'), { distance: '600', sign: 1 })
+  assert.deepEqual(parseSpec('-=50%'), { distance: '50%', sign: -1 }) // % of the screen, resolved on refresh
   assert.deepEqual(parseSpec({ element: 'center' }, true), { element: 'center', screen: 'bottom' })
   assert.deepEqual(parseSpec(undefined, false), { element: 'bottom', screen: 'top' })
   assert.deepEqual(parseSpec('clamp(top bottom)'), { element: 'top', screen: 'bottom', clamp: true })

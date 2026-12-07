@@ -39,7 +39,7 @@ A **zone** is a stretch of scroll. It starts at `from` and ends at `to`. While y
 | form | example | meaning |
 | --- | --- | --- |
 | alignment | `{ element: 'top', screen: 'bottom' }` | the zone starts when this edge of the element meets this line of the screen |
-| distance | `'+=600'` | (`to` only) the zone is 600 px long |
+| distance | `'+=600'`, `'+=150%'` | (`to` only) the zone is 600 px long, or 1.5 screen heights |
 | absolute | `1200` | a scroll position in px |
 | function | `zone => ({ element: 'top', screen: 'center' })` | called again on every refresh; returns any of the forms above |
 

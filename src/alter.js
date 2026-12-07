@@ -233,6 +233,7 @@ alter.makeAbsolute = t => {
 // (getVars). scale stretches it instead of resizing; fitChild fits that child's box instead of el's (an SVG child: its getBBox)
 alter.fit = (el, dest, vars = {}) => {
   const { scale, fitChild, getVars, absolute, duration, easing = 'out1', ...rest } = vars
+  el = toArray(el)[0] // a selector or a list: its first element, like the reference
   const D = dest instanceof State ? dest.elementStates[0] : record(toArray(dest)[0])
   const s = record(el), sc = scale || fitChild
   let x = 0, y = 0, w = s.width, h = s.height

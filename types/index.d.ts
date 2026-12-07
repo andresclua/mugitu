@@ -6,7 +6,8 @@ export type EasingName =
   | `${'in' | 'out' | 'inOut'}${1 | 2 | 3 | 4 | 5 | 'Sine' | 'Expo' | 'Circ' | 'Back' | 'Elastic' | 'Bounce'}`
 export type Easing = EasingName | EasingFn | [number, number, number, number]
 export type Value = number | string
-export type PropValue = Value | Value[] | ((index: number, target: any, targets: any[]) => Value | Value[])
+/** in an array of keyframes, null is the current value */
+export type PropValue = Value | (Value | null)[] | ((index: number, target: any, targets: any[]) => Value | Value[])
 
 export interface LagObject {
   each?: number

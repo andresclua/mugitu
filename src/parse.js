@@ -1,6 +1,9 @@
 // Values as a template of numbers: "10px 4px rgba(0, 0, 0, 0.5)" → nums + text parts.
 const NUM = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi
-const COLOR = /#[\da-f]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\btransparent\b/gi
+// the 18 names the reference knows; transparent is white at alpha 0
+const NAMES = { aqua: '0ff', lime: '0f0', silver: 'c0c0c0', black: '000', maroon: '800000', teal: '008080', blue: '00f', navy: '000080', white: 'fff',
+  olive: '808000', yellow: 'ff0', orange: 'ffa500', gray: '808080', purple: '800080', green: '008000', red: 'f00', pink: 'ffc0cb', cyan: '0ff', transparent: 'fff0' }
+const COLOR = RegExp(`#[\\da-f]{3,8}\\b|(?:rgba?|hsla?)\\([^)]*\\)|\\b(?:${Object.keys(NAMES).join('|')})\\b`, 'gi')
 export const r4 = x => Math.round(x * 1e4) / 1e4
 
 function hsl(h, s, l) {
@@ -11,7 +14,7 @@ function hsl(h, s, l) {
 
 export function toRgba(c) {
   c = c.toLowerCase()
-  if (c === 'transparent') return [0, 0, 0, 0]
+  if (NAMES[c]) c = '#' + NAMES[c]
   if (c[0] === '#') {
     let h = c.slice(1)
     if (h.length < 6) h = [...h].map(x => x + x).join('')

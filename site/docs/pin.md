@@ -149,14 +149,14 @@ tweenFrom('.showcase .caption', {
 
 ### Overlapping cards
 
-With `pinSpacing: false` the next card slides over the pinned one. A distance is in px (`'+=100%'` is not a screen height), so use a function: it is read again on every refresh.
+With `pinSpacing: false` the next card slides over the pinned one. A distance in `%` is a share of the screen height, measured again on every refresh.
 
 ```js
 import { scrollZone } from 'mugitu/scroll'
 import 'mugitu/pin'
 
 document.querySelectorAll('.stack .card').forEach(card => {
-  scrollZone({ el: card, pin: true, pinSpacing: false, to: () => '+=' + innerHeight })
+  scrollZone({ el: card, pin: true, pinSpacing: false, to: '+=100%' })
 })
 ```
 

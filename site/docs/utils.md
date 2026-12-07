@@ -3,7 +3,7 @@ title: Utils
 description: Small pure helpers for motion code - clamp, mapRange, normalize, interpolate, random, snap, wrap, toArray, onScreen and screenPosition.
 order: 13
 import: import { clamp, mapRange, interpolate } from 'mugitu/utils'
-size: 0.10–0.96 kB gz per function, no core needed
+size: 0.10–1.14 kB gz per function, no core needed
 ---
 
 ## Utils
@@ -43,7 +43,7 @@ angle(370)                         // 10
 | `clamp(min, max, value?)` | `number` | Keeps `value` between `min` and `max`. | 0.11 kB |
 | `mapRange(inMin, inMax, outMin, outMax, value?)` | `number` | Maps `value` from one range to another. It does not clamp. | 0.11 kB |
 | `normalize(min, max, value?)` | `number` | Where `value` sits between `min` and `max`, as 0–1. It does not clamp. | 0.10 kB |
-| `interpolate(a, b, progress?)` | same type as `a` | The value at `progress` (0–1) between `a` and `b`: numbers, strings with numbers, colors, arrays and objects. | 0.96 kB |
+| `interpolate(a, b, progress?)` | same type as `a` | The value at `progress` (0–1) between `a` and `b`: numbers, strings with numbers, colors, arrays and objects. | 1.14 kB |
 | `random(min, max, step?, asFunction?)` | `number` | A random number in the range, rounded to `step` if given. | 0.20 kB |
 | `random(values, asFunction?)` | an item | A random item of the array. | (same) |
 | `snap(increment, value?)` | `number` | Rounds to the nearest multiple of `increment`, or to the nearest value of an array. | 0.14 kB |
@@ -78,7 +78,7 @@ interpolate({ x: 0, c: '#000' }, { x: 10, c: '#fff' }, 0.5)
 // { x: 5, c: 'rgba(128, 128, 128, 1)' }
 ```
 
-- Colors can be hex (`#f00`, `#ff0000`, `#ff000080`), `rgb()`, `rgba()`, `hsl()`, `hsla()` or `transparent`. The result is `rgba()`. Named colors such as `red` are not parsed.
+- Colors can be hex (`#f00`, `#ff0000`, `#ff000080`), `rgb()`, `rgba()`, `hsl()`, `hsla()` `transparent` (white at alpha 0) or one of 18 names (`red`, `blue`, `white`, `black`, `gray`, `orange`, `yellow`, `green`, `purple`, `pink`, `cyan`, `aqua`, `lime`, `silver`, `maroon`, `teal`, `navy`, `olive`). The result is `rgba()`. Other names, such as `fuchsia`, are not parsed.
 - Strings blend each number in them. The text around the numbers, and the unit, come from `b`. Units are not converted: `'10px'` to `'3em'` blends the numbers and writes `em`.
 - Two strings with a different count of numbers do not blend: you get `a` until `progress` reaches 1, then `b`.
 - Arrays and objects blend key by key, at any depth.

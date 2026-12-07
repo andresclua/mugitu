@@ -308,3 +308,12 @@ test('a tween that starts inside a seek reads what the seek wrote before it (aut
   near(parseFloat(getComputedStyle(c).width), 80, 0.5, 'width') // the reference: 80px
   b.kill()
 })
+
+test('dom: a named color tweens on an element', async stage => {
+  stage.innerHTML = '<p style="color:rgb(0, 0, 255)">x</p>'
+  const p = stage.firstChild
+  tweenTo(p, { color: 'red', duration: 1, easing: 'linear' })
+  engine.tick(0); engine.tick(0.5)
+  eq(getComputedStyle(p).color, 'rgb(128, 0, 128)')
+  engine.tick(1)
+})
