@@ -2,9 +2,23 @@
 // viejo se va hacia arriba mientras el nuevo aparece, a la vez (Overlap), y el hero del nuevo entra al llegar.
 // Salir de /docs es una carga normal, con la pila del navegador (chrome.css).
 (() => {
-const { tweenTo, tweenFromTo } = mugitu
+const { tweenTo, tweenFromTo, split } = mugitu
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-const hero = root => still || tweenFromTo(root.querySelectorAll('.doc-h > *'), { y: [28, 0], opacity: [0, 1], duration: 0.7, easing: 'out3', lag: 0.06 })
+// la intro de cada artículo: el título letra a letra, luego migas, descripción e import, la línea se dibuja, el índice
+// y sus enlaces, y los bloques del texto que caben en la primera pantalla. Lo que queda más abajo no se toca.
+const hero = root => {
+  if (still) return
+  const h = root.querySelector('.doc-h'); if (!h) return
+  const t = h.querySelector('h1'), rest = [...h.children].filter(e => e !== t)
+  if (t) tweenFromTo(split(t, 'words,chars', { mask: 'chars' }).chars, { yPercent: [110, 0], duration: 0.8, easing: 'out4', lag: 0.03 })
+  tweenFromTo(rest, { y: [24, 0], opacity: [0, 1], duration: 0.7, delay: 0.15, easing: 'out3', lag: 0.07 })
+  tweenFromTo(h, { '--rule': [0, 1], duration: 1, delay: 0.3, easing: 'inOut3' })
+  const toc = root.querySelector('.toc')
+  if (toc) { tweenFromTo(toc, { y: [30, 0], opacity: [0, 1], duration: 0.7, delay: 0.35, easing: 'out3' })
+    tweenFromTo(toc.querySelectorAll('li'), { y: [12, 0], opacity: [0, 1], duration: 0.5, delay: 0.5, easing: 'out3', lag: 0.025 }) }
+  const first = [...root.querySelectorAll('.prose > *, .cards > li, h2.grp')].filter(e => e.getBoundingClientRect().top < innerHeight)
+  tweenFromTo(first, { y: [36, 0], opacity: [0, 1], duration: 0.8, delay: 0.5, easing: 'out3', lag: 0.06 })
+}
 // orden de la barra lateral: ir hacia abajo entra por la derecha, hacia arriba por la izquierda (el índice /docs va primero)
 const at = url => [...document.querySelectorAll('.side a')].findIndex(a => a.getAttribute('href') === new URL(url, location.href).pathname.replace(/\/$/, ''))
 let dir = 1

@@ -22,7 +22,11 @@ h1{font-weight:900;font-size:clamp(44px,6vw,80px);line-height:.95;letter-spacing
 .lead{font-size:20px;color:var(--soft);margin:0 0 20px;max-width:60ch}
 .imp{margin:0 0 8px;display:inline-block;max-width:100%}
 .size{font:600 13px "JetBrains Mono",monospace;color:var(--em2);margin:0}
-.doc-h{padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.doc-h{padding-bottom:28px;margin-bottom:28px;position:relative}
+/* la línea bajo la intro: un ::after que docs-nav.js dibuja con --rule (0 → 1) */
+.doc-h::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);transform:scaleX(var(--rule,1));transform-origin:left}
+/* split con máscara: sitio para los descendentes (la g, la p) */
+.doc-h h1 [class*=mask]{padding-bottom:.12em;margin-bottom:-.12em}
 
 .toc{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:28px;background:var(--panel)}
 .toc p{margin:0 0 6px;font:600 12px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}

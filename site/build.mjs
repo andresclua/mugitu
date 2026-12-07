@@ -21,8 +21,8 @@ await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => 
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
 for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js']) await cp(join(here, f), join(out, f))
-// la librería de verdad para docs-nav.js (la landing sigue con su prototipo)
-await build({ entryPoints: [join(root, 'src/index.js')], bundle: true, minify: true, format: 'iife', globalName: 'mugitu', outfile: join(out, 'mugitu.js'), logLevel: 'warning' })
+// la librería de verdad para docs-nav.js, núcleo + split (la landing sigue con su prototipo)
+await build({ stdin: { contents: "export * from './src/index.js'; export { split } from './src/split.js'", resolveDir: root }, bundle: true, minify: true, format: 'iife', globalName: 'mugitu', outfile: join(out, 'mugitu.js'), logLevel: 'warning' })
 // the landing's pages get the shared nav and footer where they mark them
 for await (const f of walk(out)) if (f.endsWith('.html')) {
   const s = await readFile(f, 'utf8')
