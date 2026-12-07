@@ -181,6 +181,29 @@ const FLOWS = {
     const seen = await page.evaluate(() => ['.step:nth-of-type(1)', '.step:nth-of-type(3)', '.s3'].map(q => getComputedStyle(document.querySelector(q)).visibility))
     must(seen.join() === 'hidden,visible,visible', `reduced motion shows the end state: step 1, step 3, .s3 = ${seen}`)
   },
+  'cheatsheet': async page => {
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.goto(base + '/cheatsheet/', { waitUntil: 'networkidle0' })
+    must(!errs.length, errs.join(' | '))
+    must((await page.$$('.cs-card')).length >= 15, 'fewer than 15 module cards')
+    const link = /^A \/docs\/[a-z-]+#[a-z0-9-]+$/
+    const hrefs = await page.$$eval('.cs-line', ls => ls.map(l => l.tagName + ' ' + l.getAttribute('href')))
+    must(hrefs.length > 80 && hrefs.every(h => link.test(h)), 'a line is not a docs link: ' + hrefs.find(h => !link.test(h)))
+    for (const h of [hrefs[0], hrefs[30], hrefs[60], hrefs.at(-1)].map(h => h.slice(2))) {
+      const [path, id] = h.split('#'); await page.goto(base + path, { waitUntil: 'domcontentloaded' })
+      must(await page.$('#' + id), `${h}: no such section`)
+    }
+    await page.goto(base + '/cheatsheet/', { waitUntil: 'networkidle0' })
+    await page.type('.cs-filter input', 'pin'); await wait(200)
+    const shown = await page.$$eval('.cs-line', ls => ls.filter(l => !l.closest('[hidden]')).map(l => l.closest('.cs-card').dataset.name + ' ' + l.textContent.toLowerCase()))
+    must(shown.length && shown.every(t => t.startsWith('Pin ') || t.includes('pin')), 'filter pin shows ' + shown.slice(0, 3))
+    must(await page.$eval('.cs-empty', e => e.hidden), 'empty message shown with matches')
+    await page.$eval('.cs-filter input', i => { i.value = '' }); await page.type('.cs-filter input', 'zzzz'); await wait(200)
+    must(await page.$eval('.cs-empty', e => !e.hidden), 'no message when nothing matches')
+    await page.$eval('.cs-filter input', i => { i.value = ''; i.dispatchEvent(new Event('input')) })
+    for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => document.activeElement.classList.contains('cs-line'))) break }
+    must(await page.evaluate(() => document.activeElement.classList.contains('cs-line')), 'Tab never reaches a line')
+  },
   'examples-scroll-filter': async page => {
     await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)
     must(await page.$('.filters button[data-type=scroll]'), 'no Scroll filter on /examples/')

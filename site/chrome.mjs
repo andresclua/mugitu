@@ -15,7 +15,7 @@ ${copy}</nav>`
 const col = (h, links) => `<div><b>${h}</b>${links.map(([t, href, own]) => `<a href="${href}"${own ? '' : nf}>${t}</a>`).join('')}</div>`
 export const footer = () => `<footer class="site-foot">
 <div class="map" role="navigation" aria-label="Site map">
-${col('Docs', [['Getting started', '/docs/getting-started'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
+${col('Docs', [['Getting started', '/docs/getting-started'], ['Cheatsheet', '/cheatsheet/'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
 ${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/', 1], ['Easing editor', '/tools/easing'], ['Compare', '/compare']])}
 ${col('Community', [['Join Discord', DISCORD, 1], ['npm', NPM, 1]])}
 </div>
