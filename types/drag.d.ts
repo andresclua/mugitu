@@ -79,7 +79,9 @@ export interface Drag {
 }
 
 export interface DragFn {
-  (targets: Element | string, vars?: DragVars): Drag | Drag[]
+  (target: Element, vars?: DragVars): Drag
+  /** one Drag per element: a Drag when there is one, an array when there are several */
+  (targets: Targets, vars?: DragVars): Drag | Drag[]
   /** the drag on an element */
   get(el: Targets): Drag | undefined
 }

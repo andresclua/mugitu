@@ -480,3 +480,11 @@ test('alter.from: an element killed out of an alter gets no min/max back when it
   ok(els[1].style.minWidth, 'the others are held again')
   q.kill()
 })
+
+test('alter.fit: takes a selector for the element, like the reference', async stage => {
+  const { Flip } = await loadRef()
+  stage.innerHTML = `<style>.m,.r{position:relative;width:400px;height:300px}</style><div class="m">${FIT}</div><div class="r">${FIT}</div>`
+  const M = stage.querySelector('.m'), R = stage.querySelector('.r')
+  const m = alter.fit('.m .a', '.m .b', { getVars: true }), r = Flip.fit('.r .a', '.r .b', { getVars: true })
+  sameVars(m, r)
+})

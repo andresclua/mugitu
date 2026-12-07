@@ -133,3 +133,10 @@ import { auto, parse } from 'mugitu/auto'
 const ws: import('mugitu/physics').World[] = auto.scan(document.body); auto.revert(); const po: Record<string, unknown> = parse('a: 1')
 // @ts-expect-error root is an element or a document
 auto.scan(3)
+
+// an element gives one Drag; a list or selector may give several
+declare const knob: HTMLElement
+const dOne: import('mugitu/drag').Drag = drag(knob)
+drag(document.querySelectorAll('.k')); drag([knob, knob])
+// null in keyframes: the current value
+tweenTo('.k', { x: [null, 100, 0] })
