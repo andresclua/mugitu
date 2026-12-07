@@ -372,6 +372,19 @@ test('scroll: markers inside a scroller follow it', async stage => {
   sameLines(a, b)
 })
 
+test('scroll: markers in a static scroller follow their lines when it scrolls', async stage => {
+  const BOX = '<div style="height:100px"></div><div class="box" style="height:300px;overflow:auto"><div style="height:500px"></div><div class="a" style="height:100px"></div><div style="height:800px"></div></div>'
+  const { ScrollTrigger } = await loadRef(), at = async () => { const b = document.querySelector('.box'); b.scrollTop = 200; await frame(); ScrollTrigger.update(); engine.tick(1 / 60) }
+  html(stage, BOX); scrollTo(0, 0); await frame()
+  const st = ScrollTrigger.create({ trigger: '.a', scroller: '.box', start: 'top 80%', markers: true }); await at()
+  const a = markersOf('ref'); st.kill(true)
+  html(stage, BOX); await frame()
+  const box = document.querySelector('.box'), z = scrollZone({ el: '.a', scroller: '.box', from: { element: 'top', screen: '80%' }, markers: true }); await at()
+  const b = markersOf('mu', box); z.revert()
+  sameLines(a, b)
+  eq(box.style.position, '', 'revert gives the scroller its position back')
+})
+
 test('scroll: horizontal markers indent across', async stage => {
   const WIDE = '<div style="display:flex;width:4000px;height:200px"><div style="width:1500px;flex:none"></div><div class="a" style="width:300px;flex:none"></div></div>'
   const [a, b] = await markersBoth(stage, WIDE, { trigger: '.a', horizontal: true, start: 'left 80%', markers: { indent: 30 } }, { el: '.a', axis: 'x', from: { element: 'left', screen: '80%' }, markers: { indent: 30 } })

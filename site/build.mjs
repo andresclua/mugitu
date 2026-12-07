@@ -7,6 +7,7 @@ import { marked } from 'marked'
 import { build } from 'esbuild'
 import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
+import { exampleMeta, indexDiff } from './examples.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -153,7 +154,6 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
 }
 
 // ---- examples: site/examples/<slug>.md → /examples/scroll/<slug>/, the running demo large and its code below
-const CATS = ['Expand', 'Pin', 'Reveal', 'Path', 'Horizontal', 'Text']
 const exShell = ({ title, description, path, body }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -181,13 +181,8 @@ ${footer()}
 `
 const exFiles = (await readdir(join(here, 'examples')).catch(() => [])).filter(f => f.endsWith('.md') && f !== 'README.md')
 const examples = (await Promise.all(exFiles.map(async f => {
-  const src = await readFile(join(here, 'examples', f), 'utf8'), m = src.match(/^---\n([\s\S]*?)\n---\n/)
-  if (!m) throw new Error(`site/examples/${f}: no front matter`)
-  const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
-  for (const k of ['title', 'lead', 'category', 'order']) if (!meta[k]) throw new Error(`site/examples/${f}: no ${k}`)
-  if (!CATS.includes(meta.category)) throw new Error(`site/examples/${f}: category must be one of ${CATS.join(', ')}`)
-  const slug = f.slice(0, -3)
-  const html = marked.parse(await demos(src.slice(m[0].length), 'scroll-' + slug, out, { layout: 'example' }))
+  const { meta, body } = exampleMeta(f, await readFile(join(here, 'examples', f), 'utf8')), slug = f.slice(0, -3)
+  const html = marked.parse(await demos(body, 'scroll-' + slug, out, { layout: 'example' }))
   return { slug, ...meta, order: +meta.order, tags: (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean), html }
 }))).sort((a, b) => a.order - b.order)
 if (examples.length) {
@@ -212,8 +207,9 @@ for (const [i, e] of examples.entries()) {
   await writeFile(join(out, path, 'index.html'), exShell({ title: `${e.title}: mugitu scroll example`, description: `${e.lead} A scroll example built with mugitu.`, path, body }))
   urls.push(path)
 }
-await mkdir(join(out, 'examples/scroll'), { recursive: true })
-await writeFile(join(out, 'examples/scroll/index.json'), JSON.stringify(examples.map(({ slug, title, lead, category, tags, order }) => ({ slug, title, lead, category, tags, order })), null, 1))
+// the /examples cards are a hand list in build.py: stop if it no longer matches site/examples/*.md
+const off = indexDiff(examples, await readFile(join(root, 'docs/landing-tinta/examples/index.html'), 'utf8'))
+if (off.length) throw new Error(`docs/landing-tinta/examples/build.py SCROLL does not match site/examples/*.md: ${off.join(', ')}`)
 
 // ---- pages built from data (each module returns [{ path, title, description, body }])
 for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {

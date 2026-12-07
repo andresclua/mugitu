@@ -175,6 +175,12 @@ const FLOWS = {
     must(await page.$eval('.demo.example iframe', f => !!f.getAttribute('src')), 'reduced motion: the example waits for Play')
     must(!errs.length, errs.join(' | '))
   },
+  'example-pin-reduced-motion': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.goto(base + '/demos/scroll-pin/1.html', { waitUntil: 'networkidle0' }); await wait(600)
+    const seen = await page.evaluate(() => ['.step:nth-of-type(1)', '.step:nth-of-type(3)', '.s3'].map(q => getComputedStyle(document.querySelector(q)).visibility))
+    must(seen.join() === 'hidden,visible,visible', `reduced motion shows the end state: step 1, step 3, .s3 = ${seen}`)
+  },
   'examples-scroll-filter': async page => {
     await page.goto(base + '/examples/', { waitUntil: 'networkidle0' }); await wait(600)
     must(await page.$('.filters button[data-type=scroll]'), 'no Scroll filter on /examples/')

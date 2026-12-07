@@ -55,18 +55,18 @@ import { sequence } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/pin'
 
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  sequence({ scroll: { el: '.how', pin: true, to: '+=200%', attached: true } })
-    .tweenTo('.step:nth-of-type(1)', { autoAlpha: 0, y: -30, duration: 0.3 }, 1)
-    .tweenFromTo('.step:nth-of-type(2)', { autoAlpha: [0, 1], y: [30, 0], duration: 0.3 }, '<')
-    .tweenFromTo('.s2', { autoAlpha: [0, 1], scale: [1.08, 1], duration: 0.3 }, '<')
-    .tweenTo('.bar i', { scaleY: 0.66, duration: 0.3 }, '<')
-    .tweenTo('.step:nth-of-type(2)', { autoAlpha: 0, y: -30, duration: 0.3 }, 2)
-    .tweenFromTo('.step:nth-of-type(3)', { autoAlpha: [0, 1], y: [30, 0], duration: 0.3 }, '<')
-    .tweenFromTo('.s3', { autoAlpha: [0, 1], scale: [1.08, 1], duration: 0.3 }, '<')
-    .tweenTo('.bar i', { scaleY: 1, duration: 0.3 }, '<')
-    .set({}, {}, 3)
-}
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const how = sequence({ paused: still, scroll: still ? undefined : { el: '.how', pin: true, to: '+=200%', attached: true } })
+  .tweenTo('.step:nth-of-type(1)', { autoAlpha: 0, y: -30, duration: 0.3 }, 1)
+  .tweenFromTo('.step:nth-of-type(2)', { autoAlpha: [0, 1], y: [30, 0], duration: 0.3 }, '<')
+  .tweenFromTo('.s2', { autoAlpha: [0, 1], scale: [1.08, 1], duration: 0.3 }, '<')
+  .tweenTo('.bar i', { scaleY: 0.66, duration: 0.3 }, '<')
+  .tweenTo('.step:nth-of-type(2)', { autoAlpha: 0, y: -30, duration: 0.3 }, 2)
+  .tweenFromTo('.step:nth-of-type(3)', { autoAlpha: [0, 1], y: [30, 0], duration: 0.3 }, '<')
+  .tweenFromTo('.s3', { autoAlpha: [0, 1], scale: [1.08, 1], duration: 0.3 }, '<')
+  .tweenTo('.bar i', { scaleY: 1, duration: 0.3 }, '<')
+  .set({}, {}, 3)
+if (still) how.progress = 1 // reduced motion: the last step, no movement
 ```
 
 One sequence drives everything. Its children sit at times 1 and 2, so each step gets the same share of the scroll, and the empty `set` at 3 keeps the last step on screen before the pin lets go.

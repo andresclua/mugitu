@@ -220,9 +220,12 @@ export class Zone {
       ;(s.win ? document.body : s.sc).append(e)
       return e
     })
+    // in a scroller the marks are placed against it, so a static one becomes relative until revert
+    if (!s.win && this._mp == null && getComputedStyle(s.sc).position == 'static') { this._mp = s.sc.style.position; s.sc.style.position = 'relative' }
     const scr = sp => typeof sp === 'object' && sp.screen != null ? edge(sp.screen, view) : 0
     const far = ind + (x ? m[2].offsetHeight : m[2].offsetWidth)
-    ;[this.start + scr(from), this.end + scr(to), scr(from), scr(to)].forEach((v, i) => {
+    this._ms = [scr(from), scr(to)]
+    ;[this.start + scr(from), this.end + scr(to), ...this._ms].forEach((v, i) => {
       const st = m[i].style
       st[x ? 'left' : 'top'] = v + 'px'
       st[x ? 'bottom' : 'right'] = (i > 1 ? ind : far) + 'px'
@@ -235,6 +238,8 @@ export class Zone {
     if (pos !== this._pos) this.direction = pos > this._pos ? 1 : -1
     this._pos = pos
     this._pin && this._pin.update(pos)
+    // screen marks inside a scroller ride with its scroll, so they stay on the screen lines
+    if (this._m && !this._s.win) for (let i = 2; i < 4; i++) this._m[i].style[this._x ? 'left' : 'top'] = this._ms[i - 2] + pos + 'px'
     const p = clamp01((pos - this.start) / (this.end - this.start || 1)), prev = this.progress
     if (p === prev && !force) return
     if (!force && this._snap) this._snap.moved(pos)
@@ -304,6 +309,7 @@ export class Zone {
   revert() {
     this.kill()
     if (this._m) { this._m.forEach(e => e.remove()); this._m = null }
+    if (this._mp != null) { this._s.sc.style.position = this._mp; this._mp = null }
     const tc = this._tc
     if (tc) for (const t of tc.targets) t.classList.remove(tc.className)
   }
