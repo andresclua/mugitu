@@ -27,7 +27,9 @@ tweenTo('.intro h2', {
 })
 ```
 
-Scroll inside the demo: `.intro` stays while the heading grows.
+`.intro` sticks to the top of the screen for 800 px of scrolling while the heading grows. Then it moves on with the page.
+
+The demo below runs the same code with `to: '+=400'`, so it fits a small panel. Scroll inside it: `.intro` stays while the heading grows.
 
 ```html demo
 <p class="scroll-hint">scroll inside ↓</p>
@@ -57,8 +59,6 @@ tweenTo('.intro h2', {
 })
 ```
 
-`.intro` sticks to the top of the screen for 800 px of scrolling while the heading grows. Then it moves on with the page.
-
 Pin needs `mugitu/scroll`. Using `pin` without importing `mugitu/pin` throws a clear error.
 
 ## How it works
@@ -78,7 +78,7 @@ These go in the same `scroll` object (or `scrollZone()` object) as the other [sc
 | option | type | default | what it does |
 | --- | --- | --- | --- |
 | `pin` | `true` \| element or selector | `false` | `true` pins the zone's `el`; an element or selector pins that element instead |
-| `pinSpacing` | boolean | `true`, or `false` when the parent is a flex container | `false` adds no padding: the content after the element scrolls up underneath it |
+| `pinSpacing` | boolean | `true`, or `false` when the parent has `display: flex` | `false` adds no padding: the content after the element scrolls up underneath it |
 | `pinReparent` | boolean | `false` | moves the element to `<body>` while it is pinned, carrying its computed style inline |
 | `anticipatePin` | number | none | pins slightly early when you scroll fast, to avoid a visible jump; `1` is a good start |
 | `inPin` | element or selector | none | on another zone: the pinned element it sits inside, so it is measured correctly |

@@ -157,15 +157,19 @@ const FLOWS = {
     const [focus, shown] = await page.evaluate(() => { const t = document.activeElement; return [t.textContent, !document.getElementById(t.getAttribute('aria-controls')).hidden] })
     must(focus === 'HTML' && shown, `after ArrowRight focus is ${focus}, panel shown ${shown}`)
   },
+  // a same-origin iframe's errors always show in the tab's DevTools; what must hold is that the docs page keeps working
   'demo-errors-stay-inside': async page => {
     await mkdir(join(out, 'demos/_flow'), { recursive: true })
     await writeFile(join(out, 'demos/_flow/err.html'), '<!DOCTYPE html><script>throw new Error("inside")</script>')
     try {
       await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' })
-      await page.evaluate(() => { window.__errs = []; addEventListener('error', e => __errs.push(e.message)); document.querySelector('.demo iframe').src = '/demos/_flow/err.html' }); await wait(1200)
+      await page.evaluate(() => { document.querySelector('.demo iframe').src = '/demos/_flow/err.html' }); await wait(1200)
       must(await page.$eval('.demo iframe', f => f.getAttribute('src')) === '/demos/_flow/err.html', 'test demo did not load')
-      const errs = await page.evaluate(() => __errs)
-      must(!errs.length, `the page saw the demo error: ${errs}`)
+      await page.click('.demo [role=tab]')
+      must(await page.$eval('.demo [role=tab]', t => t.getAttribute('aria-selected')) === 'true', 'tabs stopped working after the demo threw')
+      const n = await page.$eval('.demo iframe', f => new Promise(r => { f.addEventListener('load', () => r(1), { once: true }); f.closest('.demo').querySelector('.replay').click(); setTimeout(() => r(0), 3000) }))
+      must(n, 'Replay stopped working after the demo threw')
+      must(await page.$$eval('.demo', d => d.length) > 1 && await page.evaluate(() => !!document.querySelector('.demo:nth-of-type(2) iframe')), 'the other demos are gone')
     } finally { await rm(join(out, 'demos/_flow'), { recursive: true, force: true }) }
   },
   'no-snap-in-source': async () => {

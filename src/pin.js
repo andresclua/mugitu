@@ -54,8 +54,8 @@ class Pin {
     const r = el.getBoundingClientRect(), d = this.dist = Math.max(0, z.end - z.start)
     this.top = x || !win ? r.top : r.top + scrollY - z.start
     this.left = x && win ? r.left + scrollX - z.start : r.left
-    // like the reference: in a flex parent there is no spacing unless asked for
-    const space = (this.vars.pinSpacing ?? !/flex/.test(getComputedStyle(sp.parentElement).display)) ? d : 0
+    // like the reference: in a flex parent (not inline-flex) there is no spacing unless asked for
+    const space = (this.vars.pinSpacing ?? getComputedStyle(sp.parentElement).display !== 'flex') ? d : 0
     Object.assign(sp.style, { width: r.width + (x ? space : 0) + 'px', height: r.height + (x ? 0 : space) + 'px', padding: x ? `0 ${space}px 0 0` : `0 0 ${space}px` })
     Object.assign(el.style, { width: r.width + 'px', maxWidth: r.width + 'px', height: r.height + 'px', maxHeight: r.height + 'px' })
   }
