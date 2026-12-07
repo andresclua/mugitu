@@ -1,0 +1,25 @@
+/* /cheatsheet (site/build.mjs): cards of one-line snippets in columns, each line a link to its docs section */
+.cs .big{font-size:clamp(48px,8vw,112px);max-width:12ch;margin-bottom:18px}
+.cs .lead{max-width:620px}
+.cs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:28px 0 36px}
+.cs-filter{display:flex;align-items:center;gap:12px;flex:1 1 320px;max-width:520px;border:1px solid #3a3830;border-radius:999px;padding:0 20px;background:#0d0d0b;color:#8d8a7f}
+.cs-filter:focus-within{border-color:#fff447}
+.cs-filter input{flex:1;min-width:0;height:48px;border:0;background:none;color:#f4f1e6;font:500 16px "JetBrains Mono",monospace;outline:none}
+.cs-filter input::placeholder{color:#8d8a7f}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cs-count{margin:0;font:500 14px "JetBrains Mono",monospace;color:#8d8a7f}
+.cs-empty{font-size:18px;color:#c9c5b8}.cs-empty b{color:#fff447}
+.cs-grid{columns:4 290px;column-gap:20px}
+.cs-card{break-inside:avoid;margin:0 0 20px;border:1px solid #2b2a24;border-radius:16px;padding:18px 20px 12px;background:#0b0b09}
+.cs-card[hidden],.cs-line[hidden]{display:none}
+.cs-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.cs-h h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.cs-h a{font:600 12px "JetBrains Mono",monospace;color:#8d8a7f;text-decoration:none}
+.cs-h a:hover{color:#fff447}
+.cs-imp{margin:0 0 10px;font:400 12px "JetBrains Mono",monospace;color:#8d8a7f;overflow-wrap:anywhere}
+.cs-line{display:flex;flex-direction:column;gap:1px;padding:7px 10px;margin:0 -10px;border-radius:8px;color:inherit;text-decoration:none}
+.cs-line code{font:500 13px/1.45 "JetBrains Mono",monospace;color:#f4f1e6;white-space:pre-wrap;overflow-wrap:anywhere;background:none;padding:0;font-variant-ligatures:none}
+.cs-line span{font-size:13px;color:#a9a597}
+.cs-line:hover,.cs-line:focus-visible{background:#1a1913;outline:none}
+.cs-line:hover span::after,.cs-line:focus-visible span::after{content:" →";color:#fff447}
+.cs-line:focus-visible{box-shadow:0 0 0 2px #fff447}

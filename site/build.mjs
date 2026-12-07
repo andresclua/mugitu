@@ -50,6 +50,7 @@ pages.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.orde
 const grouped = GROUPS.map(g => [g, pages.filter(p => p.group === g)])
 
 const side = cur => `<nav class="side" aria-label="Docs">
+<ul><li><a href="/cheatsheet/">Cheatsheet</a></li></ul>
 ${grouped.map(([g, ps]) => `<p class="side-h">${esc(g)}</p><ul>${ps.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n')}
 <p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul></nav>`
 
@@ -98,7 +99,7 @@ await mkdir(join(out, 'docs'), { recursive: true })
 await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
   path: '/docs', cur: null,
-  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import.</p></header>
+  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has every function in one line.</p></header>
 ${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
 urls.unshift('/docs')
@@ -154,7 +155,7 @@ for (const name of (await readdir(join(here, 'features'), { withFileTypes: true 
 }
 
 // ---- examples: site/examples/<slug>.md → /examples/scroll/<slug>/, the running demo large and its code below
-const exShell = ({ title, description, path, body }) => `<!DOCTYPE html>
+const exShell = ({ title, description, path, body, head = '<link rel="stylesheet" href="/demo.css">\n<link rel="stylesheet" href="/examples.css">\n<script type="module" src="/demo.js"></script>' }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -166,9 +167,7 @@ const exShell = ({ title, description, path, body }) => `<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/chrome.css">
-<link rel="stylesheet" href="/demo.css">
-<link rel="stylesheet" href="/examples.css">
-<script type="module" src="/demo.js"></script>
+${head}
 </head>
 <body data-no-pagefold>
 <div data-page="feature" data-feature="example">
@@ -210,6 +209,39 @@ for (const [i, e] of examples.entries()) {
 // the /examples cards are a hand list in build.py: stop if it no longer matches site/examples/*.md
 const off = indexDiff(examples, await readFile(join(root, 'docs/landing-tinta/examples/index.html'), 'utf8'))
 if (off.length) throw new Error(`docs/landing-tinta/examples/build.py SCROLL does not match site/examples/*.md: ${off.join(', ')}`)
+
+// ---- /cheatsheet: site/cheatsheet.md, every line checked against the docs headings
+{
+  const groups = parseCheatsheet(await readFile(join(here, 'cheatsheet.md'), 'utf8')), ids = {}
+  for (const f of await readdir(join(here, 'docs'))) if (f.endsWith('.md')) ids[f.slice(0, -3)] = headingIds(await readFile(join(here, 'docs', f), 'utf8'))
+  const bad = checkLinks(groups, ids)
+  if (bad.length) throw new Error(`site/cheatsheet.md: ${bad.join('; ')}`)
+  const n = groups.reduce((a, g) => a + g.lines.length, 0)
+  const body = `<section class="sec cs"><div class="wrap">
+  <span class="num">/cheatsheet</span>
+  <h1 class="big">Everything,<br>on one page.</h1>
+  <p class="lead">Every function and option of mugitu in one line of code. Click a line to open its section in the docs.</p>
+  <div class="cs-bar"><label class="cs-filter"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="vh">Filter the cheatsheet</span><input type="search" placeholder="Filter: pin, lag, stagger, snap…" autocomplete="off"></label><p class="cs-count" aria-live="polite">${n} lines · ${groups.length} modules</p></div>
+  <p class="cs-empty" hidden>Nothing matches. Try a module name, like <b>scroll</b>.</p>
+  <div class="cs-grid">
+${groups.map(g => `<section class="cs-card" data-name="${esc(g.name)}"><div class="cs-h"><h2 style="color:${g.color}">${esc(g.name)}</h2><a href="/docs/${g.page}">docs →</a></div><p class="cs-imp">${esc(g.imp)}</p>
+${g.lines.map(l => `<a class="cs-line" href="/docs/${g.page}#${l.anchor}"><code>${esc(l.code)}</code><span>${esc(l.note)}</span></a>`).join('\n')}</section>`).join('\n')}
+  </div>
+</div></section>
+<script>
+// ponytail: a plain filter over the rendered lines; no index, ~120 lines
+{ const q = document.querySelector('.cs-filter input'), count = document.querySelector('.cs-count'), empty = document.querySelector('.cs-empty'), all = count.textContent
+  q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); let n = 0
+    for (const c of document.querySelectorAll('.cs-card')) { const hit = !t || c.dataset.name.toLowerCase().includes(t); let k = 0
+      for (const l of c.querySelectorAll('.cs-line')) { l.hidden = !(hit || l.textContent.toLowerCase().includes(t)); k += !l.hidden }
+      c.hidden = !k; n += k }
+    empty.hidden = n > 0; count.textContent = t ? n + ' lines' : all }) }
+</script>`
+  await cp(join(here, 'cheatsheet.css'), join(out, 'cheatsheet.css'))
+  await mkdir(join(out, 'cheatsheet'), { recursive: true })
+  await writeFile(join(out, 'cheatsheet/index.html'), exShell({ title: 'mugitu cheatsheet: every function in one line', description: 'Every function and option of mugitu in one line of code, each linked to its docs section.', path: '/cheatsheet', body, head: '<link rel="stylesheet" href="/cheatsheet.css">' }))
+  urls.push('/cheatsheet')
+}
 
 // ---- pages built from data (each module returns [{ path, title, description, body }])
 for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(join(here, mod))).default()) {
