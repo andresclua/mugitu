@@ -20,7 +20,9 @@ await rm(out, { recursive: true, force: true })
 await cp(join(root, 'docs/landing-tinta'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
-for (const f of ['demo.css', 'demo-frame.css', 'demo.js']) await cp(join(here, f), join(out, f))
+for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js']) await cp(join(here, f), join(out, f))
+// la librería de verdad para docs-nav.js (la landing sigue con su prototipo)
+await build({ entryPoints: [join(root, 'src/index.js')], bundle: true, minify: true, format: 'iife', globalName: 'mugitu', outfile: join(out, 'mugitu.js'), logLevel: 'warning' })
 // the landing's pages get the shared nav and footer where they mark them
 for await (const f of walk(out)) if (f.endsWith('.html')) {
   const s = await readFile(f, 'utf8')
@@ -54,7 +56,8 @@ const side = cur => `<nav class="side" aria-label="Docs">
 ${grouped.map(([g, ps]) => `<p class="side-h">${esc(g)}</p><ul>${ps.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n')}
 <p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul></nav>`
 
-const shell = ({ title, description, path, body, cur, head = '', bare = false }) => `<!DOCTYPE html>
+const zone = `\n<script src="/vendor/pagefold.js" defer></script>\n<script src="/vendor/overlap.js" defer></script>\n<script src="/mugitu.js" defer></script>\n<script src="/docs-nav.js" defer></script>`
+const shell = ({ title, description, path, body, cur, head = '', bare = false, docs = false }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -62,13 +65,14 @@ const shell = ({ title, description, path, body, cur, head = '', bare = false })
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${SITE}${path}">
+<script src="/reveal.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff447'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/docs.css">
 <link rel="stylesheet" href="/chrome.css">
 <link rel="stylesheet" href="/demo.css">
-<script type="module" src="/demo.js"></script>${head}
+<script type="module" src="/demo.js"></script>${docs ? zone : ''}${head}
 </head>
 <body class="docs${bare ? ' bare' : ''}">
 <a class="skip" href="#content">Skip to content</a>
@@ -92,13 +96,13 @@ ${p.toc.length > 2 ? `<nav class="toc" aria-label="On this page"><p>On this page
 </article>`
   const path = `/docs/${p.slug}`
   await mkdir(join(out, path), { recursive: true })
-  await writeFile(join(out, path, 'index.html'), shell({ title: `${p.title} · mugitu docs`, description: p.description, path, body, cur: p }))
+  await writeFile(join(out, path, 'index.html'), shell({ title: `${p.title} · mugitu docs`, description: p.description, path, body, cur: p, docs: true }))
   urls.push(path)
 }
 await mkdir(join(out, 'docs'), { recursive: true })
 await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
-  path: '/docs', cur: null,
+  path: '/docs', cur: null, docs: true,
   body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p></header>
 ${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
@@ -128,6 +132,7 @@ const featShell = ({ title, description, path, name, body }) => `<!DOCTYPE html>
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${SITE}${path}">
+<script src="/reveal.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
@@ -163,6 +168,7 @@ const exShell = ({ title, description, path, body, head = '<link rel="stylesheet
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${SITE}${path}">
+<script src="/reveal.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">

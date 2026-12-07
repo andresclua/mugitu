@@ -21,3 +21,13 @@ footer.site-foot .map a{color:#b3ae9f;text-decoration:none;width:fit-content}
 footer.site-foot .map a:hover,footer.site-foot .map a:focus-visible{color:#fff447}
 footer.site-foot .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0;font-family:"JetBrains Mono",monospace;font-size:12px}
 @media(max-width:600px){footer.site-foot .map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* entre zonas (de la home a docs, de docs a examples…) la página entera cambia: la misma pila que la home, hecha por el
+   navegador (view transitions entre documentos). La vieja se encoge a tarjeta sobre negro y la nueva sube encima. Dentro
+   de una zona manda Pagefold. Sin soporte, o con movimiento reducido, es una carga normal. */
+@view-transition{navigation:auto}
+::view-transition{background:#000}
+::view-transition-old(root){animation:pf-old .8s cubic-bezier(.33,1,.68,1) both}
+::view-transition-new(root){animation:pf-new .9s cubic-bezier(.76,0,.24,1) .15s both}
+@keyframes pf-old{to{transform:scale(.9);opacity:.45;clip-path:inset(0 round 18px)}}
+@keyframes pf-new{from{transform:translateY(100%);clip-path:inset(0 round 18px 18px 0 0)}to{clip-path:inset(0 round 0)}}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
