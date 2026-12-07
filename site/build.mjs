@@ -282,12 +282,12 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
 urls.unshift('/', '/examples/')
 await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`)
 
-// ---- Google Tag Manager en el <head> de cada página de la web (no en las demos, que van en iframes). Los cambios de
-// página de Pagefold son pushState: en GTM se cuentan con el activador "Cambio en el historial".
-const GTM = "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-WFFWLB7B');</script>"
+// ---- Google Analytics (gtag.js) en el <head> de cada página de la web (no en las demos, que van en iframes). La primera
+// carga cuenta su page_view; los cambios de página de Pagefold los manda la propia web (site.js, docs-nav.js).
+const GA = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-P8MGHRKDN9"></script>\n<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag(\'js\',new Date());gtag(\'config\',\'G-P8MGHRKDN9\');</script>'
 for await (const f of walk(out)) if (f.endsWith('.html') && !relative(out, f).startsWith('demos')) {
   const s = await readFile(f, 'utf8')
-  if (!s.includes('GTM-WFFWLB7B')) await writeFile(f, s.replace(/<head>/i, '<head>\n' + GTM))
+  if (!s.includes('G-P8MGHRKDN9')) await writeFile(f, s.replace(/<head>/i, '<head>\n' + GA))
 }
 
 // ---- internal links: every href/src to a local file must exist (dir → dir/index.html)
