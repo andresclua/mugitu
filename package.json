@@ -5,6 +5,7 @@
   "type": "module",
   "license": "MIT",
   "sideEffects": [
+    "./dist/chunks/*",
     "./dist/scroll.*",
     "./dist/pin.*",
     "./dist/snap.*",
@@ -158,6 +159,7 @@
     "hammerjs": "^2.0.10",
     "marked": "^18.4.0",
     "matter-js": "^0.20.0",
+    "motion": "^15.0.1",
     "puppeteer-core": "^26.0.0",
     "split-type": "^0.3.4",
     "splitting": "^1.1.0",
