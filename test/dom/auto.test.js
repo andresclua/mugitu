@@ -139,3 +139,40 @@ test('auto: a scan reverted by an outer scope can be scanned again', async stage
   sc.revert(); ok(!physics.get(st), 'gone with the outer scope')
   const [W] = auto.scan(stage); ok(W && physics.get(st) === W, 'a new world'); auto.revert(stage)
 })
+
+test('auto: data-reveal takes scroll options from the attribute', async stage => {
+  stage.innerHTML = `<div style="height:1500px"></div><p data-reveal="scroll.attached: true; scroll.from: top bottom; scroll.to: +=200; easing: linear" style="margin:0">hi</p><div style="height:1500px"></div>`
+  const p = stage.children[1]
+  auto.scan(stage); run(0.1)
+  scrollTo(0, p.getBoundingClientRect().top + scrollY - innerHeight + 100); await new Promise(r => setTimeout(r, 50)); run(0.1)
+  const o = +getComputedStyle(p).opacity
+  ok(o > 0.4 && o < 0.6, `scrubbed halfway: ${o}`)
+  scrollTo(0, 0); auto.revert(stage)
+})
+
+test('auto: pointer options in data-world keep data-grab', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world="pointer.push: 0">${box('a', 'left:50px;top:540px;width:60px;height:60px', 'data-body data-grab')}${box('b', 'left:250px;top:540px;width:60px;height:60px', 'data-body')}</div>`
+  const st = stage.firstChild, [a, c] = st.children, [W] = auto.scan(stage)
+  run(1)
+  for (const [el, should] of [[a, true], [c, false]]) {
+    const r = el.getBoundingClientRect(), x = r.left + 30, y = r.top + 30
+    pe(el, 'pointerdown', x, y); for (let i = 1; i <= 20; i++) { pe(el, 'pointermove', x, y - i * 10); engine.tick(1 / 60) }
+    eq(body(W, el).y < 450, should, `${el.className} lifted: ${body(W, el).y}`); pe(el, 'pointerup', x, y - 200); run(1)
+  }
+  auto.revert(stage)
+})
+
+test('auto: a plain number for gravity is the downward pull', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world="gravity: 500">${box('a', 'left:50px;top:40px;width:30px;height:30px', 'data-body')}</div>`
+  const [W] = auto.scan(stage)
+  eq(JSON.stringify(W.gravity), JSON.stringify({ x: 0, y: 500 }))
+  auto.revert(stage)
+})
+
+test('auto: an empty data-home brings every body home', async stage => {
+  stage.innerHTML = `<div style="${ST}" data-world="gravity.y: 0; air: 0">${box('a', 'left:50px;top:40px;width:30px;height:30px', 'data-body')}<button data-push="target: .a; x: 400; y: 0">p</button><button data-home>h</button></div>`
+  const st = stage.firstChild, [a, push, home] = st.children, [W] = auto.scan(stage)
+  run(0.1); push.click(); run(0.3); home.click(); run(2)
+  ok(!body(W, a) && Math.abs(+read(a, 'x')) < 0.5, `home: ${read(a, 'x')}`)
+  auto.revert(stage)
+})

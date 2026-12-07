@@ -29,7 +29,10 @@ const all = (sel, root) => [...(root.matches?.(sel) ? [root] : []), ...root.quer
 const world = st => {
   const $ = s => [...st.querySelectorAll(s)], ac = new AbortController(), signal = ac.signal
   track({ revert: () => ac.abort() })
-  const W = physics({ stage: st, wait: true, ...($('[data-grab]').length && { pointer: { grab: '[data-grab]' } }), ...parse(st.dataset.world) })
+  const o = parse(st.dataset.world), g = $('[data-grab]').length
+  if (typeof o.gravity === 'number') o.gravity = { y: o.gravity } // 'gravity: 2200' is the pull down
+  if (g || o.pointer) o.pointer = { ...(g && { grab: '[data-grab]' }), ...o.pointer } // pointer.* keeps data-grab
+  const W = physics({ stage: st, wait: true, ...o })
   W.statics($('[data-static]'))
   for (const el of $('[data-sensor]')) W.sensor(el, { on: { change: n => { el.dataset.count = n } } })
   // a body, or the pieces of a split text, added on load, on a click on it, or when the world enters the screen
@@ -46,7 +49,7 @@ const world = st => {
     const L = parse(el.dataset.link), r = st.getBoundingClientRect(), [x, y] = String(L.anchor ?? '50% 0').split(/\s+/).map((v, i) => v.endsWith('%') ? parseFloat(v) / 100 * (i ? r.height : r.width) : +v)
     W.add(el); W.link([x, y || 0], el, L)
   }
-  for (const b of $('[data-home]')) b.addEventListener('click', () => W.home(b.dataset.home), { signal })
+  for (const b of $('[data-home]')) b.addEventListener('click', () => W.home(b.dataset.home || st), { signal })
   for (const b of $('[data-push]')) b.addEventListener('click', () => { const P = parse(b.dataset.push); W.push(P.target, P) }, { signal })
   return W
 }
@@ -55,7 +58,7 @@ export const auto = {
   // once per element: a second scan finds the world the first one made
   scan(root = document) {
     for (const el of all('[data-reveal]', root)) if (!done.has(el))
-      done.set(el, { s: scope(() => { tweenFrom(el, { autoAlpha: 0, y: 40, duration: 0.8, ...parse(el.dataset.reveal), scroll: { el, once: true } }); track({ revert: () => done.delete(el) }) }) })
+      done.set(el, { s: scope(() => { const o = parse(el.dataset.reveal); tweenFrom(el, { autoAlpha: 0, y: 40, duration: 0.8, ...o, scroll: { el, once: true, ...o.scroll } }); track({ revert: () => done.delete(el) }) }) })
     return all('[data-world]', root).map(st => {
       if (!done.has(st)) { let W; const s = scope(() => { W = world(st); track({ revert: () => done.delete(st) }) }); done.set(st, { s, W }) } // an outer scope may revert it too
       return done.get(st).W
