@@ -25,6 +25,34 @@ gesture({
 })
 ```
 
+Turn the wheel or swipe over the demo:
+
+```html demo
+<div class="panel box"></div>
+<p class="mono log">wheel, swipe or drag here</p>
+```
+
+```css demo
+.log { color: #b3ae9f; margin: 0 }
+.panel { margin-top: 80px }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { gesture } from 'mugitu/gesture'
+
+const log = document.querySelector('.log')
+gesture({
+  input: 'wheel touch',
+  threshold: 20,
+  prevent: true,
+  on: {
+    down: () => { log.textContent = 'down'; tweenTo('.panel', { y: -80 }) },
+    up: () => { log.textContent = 'up'; tweenTo('.panel', { y: 0 }) }
+  }
+})
+```
+
 ## How it works
 
 - Deltas add up per axis and are handed out once per engine frame. Ten wheel events in one frame fire one callback with their sum. `perFrame: false` hands them out on every event instead.
@@ -129,6 +157,43 @@ gesture({
 })
 ```
 
+One wheel turn or swipe, one section:
+
+```html demo
+<div class="sections"><section>1</section><section>2</section><section>3</section></div>
+```
+
+```css demo
+body { padding: 0; overflow: hidden; display: block }
+.sections section { height: 100vh; display: grid; place-items: center; font-size: 64px; font-weight: 900; color: #050505; background: #fff447 }
+.sections section:nth-child(2) { background: #e02bd1 }
+.sections section:nth-child(3) { background: #f4f1e6 }
+```
+
+```js demo
+import { tweenTo } from 'mugitu'
+import { gesture } from 'mugitu/gesture'
+
+const count = document.querySelectorAll('section').length
+let index = 0, busy = false
+
+function go(step) {
+  const next = Math.min(count - 1, Math.max(0, index + step))
+  if (busy || next === index) return
+  busy = true
+  index = next
+  tweenTo('.sections', { y: -index * innerHeight, duration: 0.9, onComplete: () => { busy = false } })
+}
+
+gesture({
+  input: 'wheel touch',
+  wheelScale: -1,
+  threshold: 10,
+  prevent: true,
+  on: { up: () => go(1), down: () => go(-1) }
+})
+```
+
 With `prevent: true` on touch screens, also set `touch-action: none` on the target in CSS. `prevent` does not set it, and without it the browser may still scroll.
 
 ### Drag a track and throw it
@@ -136,6 +201,37 @@ With `prevent: true` on touch screens, also set `touch-action: none` on the targ
 The gesture moves the track while you drag, and [`fling`](/docs/drag#fling-without-drag) throws it with the gesture's velocity on release.
 
 ```js
+import { set, read, kill } from 'mugitu'
+import { gesture } from 'mugitu/gesture'
+import { fling } from 'mugitu/fling'
+
+let x = 0
+gesture({
+  target: '.carousel',
+  input: 'touch pointer',
+  lock: true,
+  on: {
+    press: () => { kill('.track'); x = +read('.track', 'x') || 0 },
+    drag: g => { x += g.dx; set('.track', { x }) },
+    release: g => { fling('.track', { x: { velocity: g.vx, min: -1200, max: 0 } }) }
+  }
+})
+```
+
+Drag the strip and let go:
+
+```html demo
+<div class="carousel"><div class="track"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b></div></div>
+```
+
+```css demo
+.carousel { width: 300px; overflow: hidden; border-radius: 14px; touch-action: pan-y; cursor: grab }
+.track { display: flex; width: 1500px }
+.track b { width: 300px; height: 140px; display: grid; place-items: center; font-size: 48px; background: #fff447; color: #050505 }
+.track b:nth-child(even) { background: #e02bd1 }
+```
+
+```js demo
 import { set, read, kill } from 'mugitu'
 import { gesture } from 'mugitu/gesture'
 import { fling } from 'mugitu/fling'
@@ -171,9 +267,60 @@ gesture({
 })
 ```
 
+Turn the wheel over the scene:
+
+```html demo
+<div class="scene"><div class="box a"></div><div class="box pink b"></div></div>
+```
+
+```css demo
+.scene { width: 420px; height: 200px; border: 1px dashed #2b2a24; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 20px }
+```
+
+```js demo
+import { sequence } from 'mugitu'
+import { gesture } from 'mugitu/gesture'
+
+const s = sequence({ paused: true })
+  .tweenTo('.a', { x: 200 })
+  .tweenTo('.b', { rotate: 180 })
+
+gesture({
+  target: '.scene',
+  input: 'wheel',
+  prevent: true,
+  on: { change: g => { s.progress = Math.min(1, Math.max(0, s.progress + g.dy / 2000)) } }
+})
+```
+
 ### Hide a header while scrolling down
 
 ```js
+import { tweenTo } from 'mugitu'
+import { gesture } from 'mugitu/gesture'
+
+gesture({
+  input: 'scroll',
+  threshold: 8,
+  on: {
+    down: () => tweenTo('header', { yPercent: -100 }),
+    up: () => tweenTo('header', { yPercent: 0 })
+  }
+})
+```
+
+```html demo
+<header>header</header>
+<p class="scroll-hint">scroll inside ↓</p>
+<div class="space"></div><div class="space"></div><div class="space"></div>
+```
+
+```css demo
+header { position: fixed; top: 0; left: 0; right: 0; padding: 10px 14px; background: #fff447; color: #050505; font-weight: 800; z-index: 5 }
+.scroll-hint { top: 50px }
+```
+
+```js demo
 import { tweenTo } from 'mugitu'
 import { gesture } from 'mugitu/gesture'
 

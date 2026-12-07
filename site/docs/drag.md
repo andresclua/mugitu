@@ -19,6 +19,23 @@ import { drag } from 'mugitu/drag'
 drag('.card', { within: '.board', fling: true })
 ```
 
+Drag the card and throw it:
+
+```html demo
+<div class="board"><div class="card"></div></div>
+```
+
+```css demo
+.board { position: relative; width: 420px; height: 220px; border: 1px dashed #2b2a24; border-radius: 16px; display: grid; place-items: center; touch-action: none }
+.card { width: 90px; height: 60px; border-radius: 12px; background: #fff447; cursor: grab }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+drag('.card', { within: '.board', fling: true })
+```
+
 The card follows the pointer, stays inside `.board`, and keeps moving with its release speed until it slows down.
 
 ## How it works
@@ -86,6 +103,29 @@ drag('.piece', { snap: { points: [{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 240, y:
 drag('.dial', { axis: 'rotate', snap: { rotate: 30 } })
 ```
 
+The square snaps to three points; the dial turns in steps of 30°.
+
+```html demo
+<div class="row"><div class="slots"><i></i><i></i><i></i><div class="box piece"></div></div><div class="dial"></div></div>
+```
+
+```css demo
+.row { gap: 50px; align-items: center }
+.slots { position: relative; width: 304px; height: 64px; touch-action: none }
+.slots i { position: absolute; top: 0; width: 64px; height: 64px; border: 2px dashed #2b2a24; border-radius: 12px }
+.slots i:nth-child(2) { left: 120px } .slots i:nth-child(3) { left: 240px }
+.piece { position: absolute; left: 0; top: 0; cursor: grab }
+.dial { width: 90px; height: 90px; border-radius: 50%; background: #e02bd1; position: relative; touch-action: none; cursor: grab }
+.dial::after { content: ''; position: absolute; left: 41px; top: 6px; width: 8px; height: 30px; border-radius: 4px; background: #050505 }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+drag('.piece', { snap: { points: [{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 240, y: 0 }], radius: 50 } })
+drag('.dial', { axis: 'rotate', snap: { rotate: 30 } })
+```
+
 ## Fling
 
 `fling: true` adds inertia on release. Pass an object to tune it:
@@ -108,6 +148,35 @@ drag('.slide', {
   on: {
     release() { console.log('will land at', this.landing.x) },
     rest() { console.log('stopped at', this.x) }
+  }
+})
+```
+
+```html demo
+<div class="win"><div class="slide"><b>1</b><b>2</b><b>3</b><b>4</b></div></div>
+<p class="mono" id="log">drag the strip sideways</p>
+```
+
+```css demo
+.win { width: 300px; overflow: hidden; border-radius: 14px }
+.slide { display: flex; width: 1200px; touch-action: pan-y; cursor: grab }
+.slide b { width: 300px; height: 140px; display: grid; place-items: center; font-size: 48px; background: #fff447; color: #050505 }
+.slide b:nth-child(even) { background: #e02bd1 }
+#log { color: #b3ae9f }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+const log = document.getElementById('log')
+drag('.slide', {
+  axis: 'x',
+  within: { x: { min: -900, max: 0 } },
+  snap: { x: 300 },
+  fling: { decay: 800, duration: { min: 0.3, max: 1.5 } },
+  on: {
+    release() { log.textContent = 'will land at ' + Math.round(this.landing.x) },
+    rest() { log.textContent = 'stopped at ' + Math.round(this.x) }
   }
 })
 ```
@@ -142,6 +211,31 @@ drag('.knob', {
     // stop at 300 px, whatever the pointer does
     move() { return this.x > 300 ? false : undefined },
     end() { console.log('dropped at', this.x) }
+  }
+})
+```
+
+```html demo
+<div class="track"><div class="box knob"></div></div>
+<p class="mono" id="log">drag the box right</p>
+```
+
+```css demo
+.track { width: 380px; border-right: 2px dashed #e02bd1 }
+.knob { cursor: grab; touch-action: pan-y }
+#log { color: #b3ae9f }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+const log = document.getElementById('log')
+drag('.knob', {
+  axis: 'x',
+  on: {
+    // stop at 300 px, whatever the pointer does
+    move() { return this.x > 300 ? false : undefined },
+    end() { log.textContent = 'dropped at ' + Math.round(this.x) }
   }
 })
 ```
@@ -205,6 +299,30 @@ drag('.item', {
 })
 ```
 
+Drop the boxes on the bin:
+
+```html demo
+<div class="row"><div class="box item"></div><div class="box item"></div><div class="box item"></div><div class="bin">bin</div></div>
+```
+
+```css demo
+.row { gap: 24px; align-items: center }
+.item { cursor: grab; touch-action: none }
+.bin { width: 110px; height: 110px; margin-left: 60px; border: 2px dashed #e02bd1; border-radius: 16px; display: grid; place-items: center; color: #e02bd1 }
+```
+
+```js demo
+import { drag, overlaps } from 'mugitu/drag'
+
+drag('.item', {
+  on: {
+    end() {
+      if (overlaps(this.el, '.bin', '50%')) this.el.remove()
+    }
+  }
+})
+```
+
 ## Fling without drag
 
 Inertia also lives in its own module, `mugitu/fling`, for things you throw without dragging: a carousel moved by the wheel, or a value moved by a [gesture](/docs/gesture). It adds 0.97 kB over the core.
@@ -216,6 +334,30 @@ fling('.track', {
   x: { velocity: -1500, min: -2400, max: 0, land: (n: number) => Math.round(n / 400) * 400 },
   decay: 200,
   onComplete: () => console.log('landed')
+})
+```
+
+Without the type annotation, in plain JS:
+
+```html demo
+<div class="win"><div class="track"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b></div></div>
+<p class="mono" id="log"></p>
+```
+
+```css demo
+.win { width: 400px; overflow: hidden; border-radius: 14px }
+.track { display: flex; width: 2800px }
+.track b { width: 400px; height: 120px; display: grid; place-items: center; font-size: 48px; background: #fff447; color: #050505 }
+.track b:nth-child(even) { background: #e02bd1 }
+```
+
+```js demo
+import { fling } from 'mugitu/fling'
+
+fling('.track', {
+  x: { velocity: -1500, min: -2400, max: 0, land: n => Math.round(n / 400) * 400 },
+  decay: 200,
+  onComplete: () => { document.getElementById('log').textContent = 'landed' }
 })
 ```
 
@@ -265,12 +407,55 @@ drag('.carousel-track', {
 })
 ```
 
+```html demo
+<div class="carousel"><div class="carousel-track"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b></div></div>
+```
+
+```css demo
+.carousel { width: 320px; overflow: hidden; border-radius: 14px }
+.carousel-track { display: flex; width: 1600px; touch-action: pan-y; cursor: grab }
+.carousel-track b { width: 320px; height: 140px; display: grid; place-items: center; font-size: 48px; background: #fff447; color: #050505 }
+.carousel-track b:nth-child(even) { background: #e02bd1 }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+drag('.carousel-track', {
+  axis: 'x',
+  within: '.carousel',
+  snap: { x: 320 },
+  fling: true
+})
+```
+
 ### Range slider
 
 ```js
 import { drag } from 'mugitu/drag'
 
 const output = document.querySelector('output')!
+drag('.thumb', {
+  axis: 'x',
+  within: '.rail',
+  on: { drag() { output.value = String(Math.round(this.x)) } }
+})
+```
+
+```html demo
+<div class="rail"><div class="thumb"></div></div>
+<output class="big">0</output>
+```
+
+```css demo
+.rail { width: 320px; height: 36px; border-radius: 18px; background: #2b2a24; padding: 4px }
+.thumb { width: 28px; height: 28px; border-radius: 50%; background: #fff447; touch-action: none; cursor: grab }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+const output = document.querySelector('output')
 drag('.thumb', {
   axis: 'x',
   within: '.rail',
@@ -288,6 +473,26 @@ import { drag, type Drag } from 'mugitu/drag'
 const ball = drag('.ball') as Drag
 document.querySelector('.stage')!.addEventListener('pointerdown', e => {
   ball.grab(e as PointerEvent, { center: true })
+})
+```
+
+Press anywhere in the demo: the ball jumps under the pointer and follows it.
+
+```html demo
+<div class="stage"><div class="dot ball"></div></div>
+```
+
+```css demo
+.stage { position: absolute; inset: 0; display: grid; place-items: center; touch-action: none }
+.ball { width: 44px; height: 44px }
+```
+
+```js demo
+import { drag } from 'mugitu/drag'
+
+const ball = drag('.ball')
+document.querySelector('.stage').addEventListener('pointerdown', e => {
+  ball.grab(e, { center: true })
 })
 ```
 
@@ -328,6 +533,38 @@ import { set } from 'mugitu'
 import { drag, type Drag } from 'mugitu/drag'
 
 const thumb = document.querySelector<HTMLElement>('.thumb')!
+const d = drag(thumb, { axis: 'x', within: { x: { min: 0, max: 200 } } }) // an element: one Drag
+
+thumb.tabIndex = 0
+thumb.setAttribute('role', 'slider')
+thumb.addEventListener('keydown', e => {
+  const step = e.key === 'ArrowRight' ? 10 : e.key === 'ArrowLeft' ? -10 : 0
+  if (!step) return
+  e.preventDefault()
+  const x = Math.min(200, Math.max(0, d.x + step))
+  set(thumb, { x })
+  d.refresh()
+  thumb.setAttribute('aria-valuenow', String(x))
+})
+```
+
+Tab to the thumb and use the arrow keys, or drag it:
+
+```html demo
+<div class="rail"><div class="thumb" aria-label="Value" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0"></div></div>
+```
+
+```css demo
+.rail { width: 236px; height: 36px; border-radius: 18px; background: #2b2a24; padding: 4px }
+.thumb { width: 28px; height: 28px; border-radius: 50%; background: #fff447; touch-action: none; cursor: grab }
+.thumb:focus-visible { outline: 3px solid #e02bd1; outline-offset: 3px }
+```
+
+```js demo
+import { set } from 'mugitu'
+import { drag } from 'mugitu/drag'
+
+const thumb = document.querySelector('.thumb')
 const d = drag(thumb, { axis: 'x', within: { x: { min: 0, max: 200 } } }) // an element: one Drag
 
 thumb.tabIndex = 0
