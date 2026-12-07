@@ -5,7 +5,7 @@ export const slugify = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a
 const COLORS = { yellow: '#fff447', magenta: '#ea5cd9', cream: '#f4f1e6' }
 
 // the ids the docs build gives its h2 and h3
-export const headingIds = md => new Set([...marked.parse(md).matchAll(/<h([23])>([\s\S]*?)<\/h\1>/g)].map(m => slugify(m[2])))
+export const headingIds = md => new Set([...marked.parse(md.replace(/^---\n[\s\S]*?\n---\n/, '')).matchAll(/<h([23])>([\s\S]*?)<\/h\1>/g)].map(m => slugify(m[2])))
 
 export function parseCheatsheet(md) {
   const groups = []

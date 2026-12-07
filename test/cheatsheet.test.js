@@ -40,3 +40,8 @@ test('cheatsheet: heading ids match the docs build', () => {
   const ids = headingIds('# Title\n## Start and end\n### `scrollTo`\n')
   assert.ok(ids.has('start-and-end') && ids.has('scrollto'))
 })
+
+test('cheatsheet: front matter is not a heading', () => {
+  const ids = headingIds('---\ntitle: Tween\ndescription: Moves things\n---\n## Options\n')
+  assert.deepEqual([...ids], ['options'])
+})

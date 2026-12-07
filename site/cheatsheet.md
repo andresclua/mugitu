@@ -41,9 +41,10 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `s.playTo('end')` | play up to a label or time | playing-to-a-point
 - `s.playTo('end', { from: 'start' })` | from one point to another | playing-to-a-point
 - `s.remove(child)  s.clear()  s.children` | edit it | editing
+- `s.removeLabel('end')  s.removePause('end')` | take a label or pause out | labels-and-pauses
 - `s.play()  s.progress = 0.5` | same controls as a tween | control
 
-## Scroll | scroll | yellow | import 'mugitu/scroll'
+## Scroll | scroll | yellow | import { scrollZone, scrollTo } from 'mugitu/scroll'
 - `tweenTo('.box', { x: 200, scroll: { el: '.box' } })` | plays when it scrolls in | scroll
 - `scroll: { from: { element: 'top', screen: '80%' } }` | where it starts | start-and-end
 - `scroll: { to: '+=100%' }` | ends a screen later | start-and-end
@@ -64,7 +65,7 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `scroll: { pin: true, to: '+=200%' }` | hold a section still | pin
 - `{ pinSpacing: false }` | no space added after | options
 - `{ anticipatePin: 1 }` | no jump on a fast scroll | options
-- `{ inPin: '.pinned' }` | a zone inside a pinned section | zones-after-or-inside-a-pinned-section
+- `{ inPin: '.pinned' }` | a zone inside or after a pinned section | zones-after-or-inside-a-pinned-section
 
 ## Snap | scroll | yellow | import 'mugitu/snap'
 - `scroll: { snap: { to: [0, 0.5, 1] } }` | rest on these points | snap
@@ -87,7 +88,7 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `tweenTo(el, { scramble: { value: 'Ready' } })` | scrambles into the text | scramble
 - `{ scramble: { value, chars: 'upper', hold: 0.6 } }` | which characters, how long | scramble
 
-## SVG | svg | cream | import 'mugitu/svg'
+## SVG | svg | cream | import { svg } from 'mugitu/svg'
 - `tweenFrom('#line', { trace: 0 })` | draw a stroke | trace
 - `{ trace: '20% 80%' }` | a piece of it | values
 - `tweenTo('#blob', { morph: '#star' })` | one shape into another | morph
@@ -105,6 +106,7 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `const s = alter.capture('.card')` | read the layout now | the-state
 - `alter.from(s, { duration: 0.6 })` | animate from it | functions
 - `{ absolute: true, scale: true, fade: true }` | how it moves | options
+- `alter.to(s)  alter.fromTo(a, b)` | to a state, between two | functions
 - `alter.fit(el, dest)` | one box onto another | fit
 
 ## Drag | drag | cream | import { drag } from 'mugitu/drag'
@@ -114,7 +116,9 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `{ fling: true }` | keep going on release | fling
 - `{ on: { press, start, drag, release, rest } }` | events | events
 - `d.x  d.dragging  d.disable()  d.kill()` | read and control it | returned-object
-- `fling('.track', { x: { velocity: 800 } })` | a throw without drag | fling-without-drag
+
+## Fling | drag | cream | import { fling } from 'mugitu/fling'
+- `fling('.track', { x: { velocity: 800 } })` | a throw that slows down, no drag needed | fling-without-drag
 
 ## Gesture | gesture | cream | import { gesture } from 'mugitu/gesture'
 - `gesture({ on: { up, down } })` | wheel, touch and pointer as one | gesture
@@ -123,8 +127,11 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `{ on: { press, drag, release, rest } }` | the pointer's life | events
 - `g.disable()  g.kill()` | stop listening | returned-object
 
-## Physics | physics | magenta | import { physics } from 'mugitu/physics'
+## Launch | physics | magenta | import 'mugitu/physics/launch'
 - `tweenTo('.ball', { launch: { speed: 800, angle: -60 } })` | a throw you can scrub | launch
+- `{ launch: { speed, angle, gravity: 980, air: 0.1 } }` | gravity and air | launch
+
+## Physics | physics | magenta | import { physics } from 'mugitu/physics'
 - `const world = physics({ stage: '.box' })` | a world from the layout | the-world
 - `world.drop('.card')  world.home('.card')` | let it fall, bring it back | drop-and-home
 - `world.push('.card', { y: -900, spin: 180 })` | a kick | verbs
@@ -132,11 +139,12 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `world.sensor('.cup', { on: { change } })` | know when a body is in | sensors
 - `world.pause()  world.play()  world.kill()` | control it | verbs
 
-## Auto | auto | magenta | import 'mugitu/auto'
+## Auto | auto | magenta | import { auto } from 'mugitu/auto'
 - `<div data-world>` | a world, no JavaScript | attributes
-- `<b data-body>  <h2 data-bodies>` | bodies, letters too | attributes
-- `<button data-drop="click">` | falls on click | data-drop-values
+- `<b data-body>  <h2 data-bodies="chars">` | bodies, letters too | attributes
+- `<div data-body data-drop="click">` | falls when you click it | data-drop-values
 - `<p data-reveal>` | fades in on scroll | data-reveal-options
+- `auto.scan(root)  auto.revert()` | set up new markup, undo | javascript
 
 ## Easing | easing | cream | import { spring } from 'mugitu'
 - `'in2'  'out3'  'inOut4'  'linear'` | named curves | named-curves
@@ -146,6 +154,7 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 
 ## Utils | utils | cream | import { clamp, mapRange } from 'mugitu/utils'
 - `clamp(0, 100, v)` | keep inside | clamp-maprange-normalize
+- `normalize(100, 200, v)` | where v sits, 0 to 1 | clamp-maprange-normalize
 - `mapRange(0, 1, 0, 360, v)` | one range to another | clamp-maprange-normalize
 - `interpolate('red', 'blue', 0.5)` | between two values | interpolate
 - `random(0, 100, 5)` | a random step | random
@@ -156,6 +165,10 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `engine.timeScale = 0.25` | slow everything down | timescale
 - `engine.fps = 30` | cap the frame rate | fps
 - `engine.add(fn, 'read')` | your job on the loop | engine-add
+
+## Scope | getting-started | cream | import { scope } from 'mugitu'
+- `const s = scope(() => { tweenTo(…); scrollZone(…) })` | collect what you create | clean-up-with-scope
+- `s.revert()` | undo all of it, for components | clean-up-with-scope
 
 ## Guides | accessibility | cream | import { responsive } from 'mugitu'
 - `responsive({ '(prefers-reduced-motion: no-preference)': () => {…} })` | animate only when motion is fine | only-animate-when-motion-is-fine

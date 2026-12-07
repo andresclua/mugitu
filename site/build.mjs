@@ -99,7 +99,7 @@ await mkdir(join(out, 'docs'), { recursive: true })
 await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
   path: '/docs', cur: null,
-  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has every function in one line.</p></header>
+  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p></header>
 ${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
 urls.unshift('/docs')
@@ -220,8 +220,8 @@ if (off.length) throw new Error(`docs/landing-tinta/examples/build.py SCROLL doe
   const body = `<section class="sec cs"><div class="wrap">
   <span class="num">/cheatsheet</span>
   <h1 class="big">Everything,<br>on one page.</h1>
-  <p class="lead">Every function and option of mugitu in one line of code. Click a line to open its section in the docs.</p>
-  <div class="cs-bar"><label class="cs-filter"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="vh">Filter the cheatsheet</span><input type="search" placeholder="Filter: pin, lag, stagger, snap…" autocomplete="off"></label><p class="cs-count" aria-live="polite">${n} lines · ${groups.length} modules</p></div>
+  <p class="lead">The functions and options you reach for most, one line of code each. Click a line to open its section in the docs.</p>
+  <div class="cs-bar"><label class="cs-filter"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="vh">Filter the cheatsheet</span><input type="search" placeholder="Filter: pin, lag, split, snap…" autocomplete="off"></label><p class="cs-count" aria-live="polite">${n} lines · ${groups.length} modules</p></div>
   <p class="cs-empty" hidden>Nothing matches. Try a module name, like <b>scroll</b>.</p>
   <div class="cs-grid">
 ${groups.map(g => `<section class="cs-card" data-name="${esc(g.name)}"><div class="cs-h"><h2 style="color:${g.color}">${esc(g.name)}</h2><a href="/docs/${g.page}">docs →</a></div><p class="cs-imp">${esc(g.imp)}</p>
@@ -239,7 +239,7 @@ ${g.lines.map(l => `<a class="cs-line" href="/docs/${g.page}#${l.anchor}"><code>
 </script>`
   await cp(join(here, 'cheatsheet.css'), join(out, 'cheatsheet.css'))
   await mkdir(join(out, 'cheatsheet'), { recursive: true })
-  await writeFile(join(out, 'cheatsheet/index.html'), exShell({ title: 'mugitu cheatsheet: every function in one line', description: 'Every function and option of mugitu in one line of code, each linked to its docs section.', path: '/cheatsheet', body, head: '<link rel="stylesheet" href="/cheatsheet.css">' }))
+  await writeFile(join(out, 'cheatsheet/index.html'), exShell({ title: 'mugitu cheatsheet: the common functions, one line each', description: 'The functions and options of mugitu you reach for most, one line of code each, linked to the docs.', path: '/cheatsheet', body, head: '<link rel="stylesheet" href="/cheatsheet.css">' }))
   urls.push('/cheatsheet')
 }
 
