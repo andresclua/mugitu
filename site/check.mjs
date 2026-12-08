@@ -34,6 +34,11 @@ if ((await (await fetch(base + '/sitemap.xml')).text()).includes('/brand')) bad.
 const brand = await fetch(base + '/brand/')
 if (!brand.ok || !(await brand.text()).includes('<meta name="robots" content="noindex, nofollow">')) bad.push('/brand: missing or not noindex')
 for await (const f of (await import('node:fs/promises')).glob('**/*.html', { cwd: out })) if (!f.startsWith('brand') && /href="\/brand/.test(await readFile(join(out, f), 'utf8'))) bad.push(`${f} links to /brand`)
+// the page transition between zones: opted into before any script, or a cold cache paints without it (build.mjs VT)
+for await (const f of (await import('node:fs/promises')).glob('**/*.html', { cwd: out })) {
+  const html = await readFile(join(out, f), 'utf8'), vt = html.indexOf('@view-transition{navigation:auto}'), js = html.search(/<script(?![^>]*\b(async|defer|type="module")\b)[^>]*\bsrc=/)
+  if (html.includes('id="nav"') && (vt < 0 || (js >= 0 && js < vt))) bad.push(`${f}: page transition not opted into before the first blocking script`)
+}
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 for (const path of paths) {

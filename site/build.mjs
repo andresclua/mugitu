@@ -64,11 +64,16 @@ const side = cur => `<nav class="side" aria-label="Docs">
 ${grouped.map(([g, ps]) => `<p class="side-h">${esc(g)}</p><ul>${ps.map(p => `<li><a href="/docs/${p.slug}"${p === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n')}
 <p class="side-h">Tools</p><ul><li><a href="/tools/easing"${cur === 'easing' ? ' aria-current="page"' : ''}>Easing editor</a></li></ul></nav>`
 
+// the cross-document transition between zones (chrome.css draws it) is opted into inline, first thing in the head: a
+// render-blocking script above the stylesheets (reveal.js) lets Chrome paint before it reads chrome.css on a cold
+// cache, and a page that has painted without the rule never takes the transition
+const VT = '<style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>'
 const zone = `\n<script src="/vendor/pagefold.js" defer></script>\n<script src="/vendor/overlap.js" defer></script>\n<script src="/mugitu.js" defer></script>\n<script src="/docs-nav.js" defer></script>`
 const shell = ({ title, description, path, body, cur, head = '', bare = false, docs = false }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${VT}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -136,6 +141,7 @@ const featShell = ({ title, description, path, name, body }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${VT}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -172,6 +178,7 @@ const exShell = ({ title, description, path, body, head = '<link rel="stylesheet
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${VT}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
