@@ -13,14 +13,26 @@
 #nav.site-nav .copy .ok:empty{display:none}
 @media(max-width:600px){#nav.site-nav{gap:12px;padding:0 14px}#nav.site-nav .logo{font-size:19px}#nav.site-nav .links{gap:12px;justify-content:flex-end}#nav.site-nav .links a{font-size:13px}#nav.site-nav .copy{display:none}}
 
-footer.site-foot{position:relative;z-index:1;border-top:1px solid #2b2a24;padding:40px max(5vw,16px) 28px;color:#b3ae9f;font:14px/1.5 "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
-footer.site-foot .map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-bottom:32px;max-width:900px}
+footer.site-foot{position:relative;z-index:1;border-top:1px solid #2b2a24;padding:56px max(5vw,16px) 28px;color:#b3ae9f;font:14px/1.5 "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
+footer.site-foot a{color:#b3ae9f;text-decoration:none}
+footer.site-foot a:hover,footer.site-foot a:focus-visible{color:#fff447}
+footer.site-foot .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(32px,6vw,96px);margin-bottom:48px}
+footer.site-foot .about{display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:34ch}
+footer.site-foot .about p{margin:0}
+footer.site-foot .logo{font-weight:900;font-size:28px;letter-spacing:-.04em;display:flex;gap:.12em;align-items:center;color:#f4f1e6}
+footer.site-foot .logo svg{width:1.1em;height:1.1em;flex:none;overflow:visible}
+footer.site-foot .say{font-weight:900;font-size:20px;letter-spacing:-.02em;line-height:1.15;color:#f4f1e6}
+footer.site-foot .copy{margin-top:6px;font:600 14px "JetBrains Mono",monospace;color:#f4f1e6;background:none;border:1px solid #2b2a24;border-radius:999px;padding:10px 16px;cursor:pointer;white-space:nowrap}
+footer.site-foot .copy:hover{border-color:#f4f1e6}
+footer.site-foot .copy .ok{color:#fff447;margin-left:6px}footer.site-foot .copy .ok:empty{display:none}
+footer.site-foot .map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
 footer.site-foot .map div{display:flex;flex-direction:column;gap:6px}
 footer.site-foot .map b{color:#f4f1e6;font-size:15px;margin-bottom:4px}
-footer.site-foot .map a{color:#b3ae9f;text-decoration:none;width:fit-content}
-footer.site-foot .map a:hover,footer.site-foot .map a:focus-visible{color:#fff447}
-footer.site-foot .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0;font-family:"JetBrains Mono",monospace;font-size:12px}
-@media(max-width:600px){footer.site-foot .map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+footer.site-foot .map a{width:fit-content;padding:2px 0}
+footer.site-foot .fine{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding-top:20px;border-top:1px solid #2b2a24;font-family:"JetBrains Mono",monospace;font-size:12px}
+footer.site-foot .fine a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:800px){footer.site-foot .top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){footer.site-foot{padding-top:44px}footer.site-foot .map{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}footer.site-foot .map a{padding:5px 0}footer.site-foot .fine{flex-direction:column}}
 /* entre zonas (de la home a docs, de docs a examples…) la página entera cambia: la misma pila que la home, hecha por el
    navegador (view transitions entre documentos). La vieja se encoge a tarjeta sobre negro y la nueva sube encima. Dentro
    de una zona manda Pagefold. Sin soporte, o con movimiento reducido, es una carga normal. */

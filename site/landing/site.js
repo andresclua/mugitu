@@ -40,7 +40,7 @@ home(root, { signal, revealed }) {
   });
 
   // ---------- estado del fondo: objetos planos que mugitu anima ----------
-  const U = { intro: still ? 1 : 0, fall: 0, core: 0, red: 0, s1: 0, s2: 0, s3: 0, s4: 0, burst: 0, kb: 0 };
+  const U = { intro: still ? 1 : 0, fall: 0, core: 0, red: 0, s1: 0, s2: 0, s3: 0, s4: 0, burst: 0, kb: 0, hov: 0 };
   const M = { x: 9, y: 9 };
   const stage = () => U.s1 + U.s2 + U.s3 + U.s4;
 
@@ -76,6 +76,15 @@ home(root, { signal, revealed }) {
     tweenFromTo('.s0 p', { y: [24, 0], autoAlpha: [0, 1], lag: 0.1, delay: 0.7 });
   };
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(go);
+
+  // ---------- 'ink' and 'magenta' in the copy: hover (or tap) swells that colour in the ink ----------
+  for (const w of $$('.iw')) {
+    const to = v => tweenTo(U, { hov: v, duration: v ? 0.5 : 0.8, easing: 'out3' });
+    w.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') to(+w.dataset.hov); });
+    w.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') to(0); });
+    // a tap has no hover: swell, hold, let go
+    w.addEventListener('click', () => { if (!matchMedia('(hover: hover)').matches) sequence().tweenTo(U, { hov: +w.dataset.hov, duration: 0.4, easing: 'out3' }).tweenTo(U, { hov: 0, duration: 0.9 }, '+=0.9'); });
+  }
 
   // ---------- la historia: fijada y pegada al scroll, sin snap (el scroll queda donde lo deja quien lee) ----------
   const diet = sequence({ scroll: { el: '.act1', from: { element: 'top', screen: 'top' }, to: '+=3600', pin: true, attached: true, friction: still ? 0 : 0.35 } })

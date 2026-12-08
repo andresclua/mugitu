@@ -33,6 +33,9 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
 .step .big{font-size:clamp(46px,7vw,104px)}
 .step p{font-size:clamp(17px,1.5vw,20px);color:var(--soft)}
 .step em{font-style:normal;color:var(--pk)}
+/* the two words that name the ink's colours: hover (tap on a phone) swells that colour in the background */
+.step .iw{font-weight:700;cursor:pointer;text-decoration:underline wavy;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-skip-ink:none}
+.step .iw.y{color:var(--em2)}.step .iw.m{color:var(--pk)}
 .step code{white-space:nowrap}
 .g{color:var(--em2)}
 .s1,.s2,.s3{visibility:hidden;opacity:0}
@@ -85,7 +88,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
 .crow code{color:var(--soft);font-size:13px}
 .crow .kb{font-family:"JetBrains Mono",monospace;font-weight:600;text-align:right}
 .crow i{display:block;height:14px;background:var(--ink);transform-origin:left;transform:scaleX(0)}.crow.me i{background:var(--em2)}
-.swap{margin-top:24px}
 .open{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:44px}
 .card{border:1px solid var(--line);border-radius:14px;padding:22px;background:var(--panel);display:flex;flex-direction:column;gap:8px;text-decoration:none}
 .card:hover{border-color:var(--em2)}
@@ -124,6 +126,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
 .fp .go{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft)}
 .fp .go span:last-child{font-family:"JetBrains Mono",monospace;color:var(--em2)}
 .fp .soon{color:var(--soft)!important}
+.fp .go{gap:12px}.fp .go>:last-child{white-space:nowrap;flex:none}
 .fp .go a.more{font-family:"JetBrains Mono",monospace;color:var(--em2);text-decoration:none;padding:8px 0}
 .vis .rows{position:absolute;inset:10% 24px;display:grid;gap:8px}.vis .rows i{display:block;background:var(--em2);border-radius:6px;transform-origin:left}
 .vis .bigw{position:absolute;left:24px;bottom:8%;font-weight:900;font-size:clamp(44px,6vw,88px);letter-spacing:-.05em;line-height:.9;white-space:nowrap}
@@ -138,7 +141,9 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
 .vis .glog{position:absolute;left:24px;bottom:8px;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}
 @media(max-width:600px){.fp{width:84vw;height:62vh}.feat .head{flex-direction:column;align-items:start}}
 @media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.open{grid-template-columns:repeat(2,minmax(0,1fr))}.crow{grid-template-columns:6em minmax(0,1fr) 4em;gap:12px}.crow code,.crow.head span:nth-child(2){display:none}.frow{grid-template-columns:minmax(0,1fr);gap:6px}.ticks{padding-left:0}}
-@media(max-width:600px){.open{grid-template-columns:minmax(0,1fr)}.meter{right:16px;bottom:64px}.step{top:88px;transform:none;text-shadow:0 0 18px #050505,0 0 4px #050505}.kicker{display:none}.seg{font-size:11px}.step .big{font-size:clamp(42px,12.5vw,58px)}}
+@media(max-width:600px){.open{grid-template-columns:minmax(0,1fr)}.meter{right:16px;bottom:64px}.step{top:88px;transform:none;text-shadow:0 0 18px #050505,0 0 4px #050505}.kicker{display:none}.seg{font-size:11px}.step .big{font-size:clamp(42px,12.5vw,58px)}
+  /* the ink wanders under the copy on a phone: a dark halo keeps it readable */
+  .chap p,.chap .lead,.products p,.cmp{text-shadow:0 0 14px #050505,0 0 4px #050505}}
 
 }
 </style>
@@ -148,11 +153,11 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
   <section class="act1" aria-label="Weight">
     <div class="step s0">
       <h1 class="big split">We all ship more than we use.</h1>
-      <p>This ink is an animation library with every feature switched on. Move your mouse through it and feel how heavy it is.</p>
+      <p>This <span class="iw y" data-hov="1">ink</span> is an animation library with every feature switched on. Move your mouse through it and feel how heavy it is.</p>
     </div>
     <div class="step s1">
       <h2 class="big split">Most of it <em>never</em> runs.</h2>
-      <p>The magenta is code your visitors download and never use. So we split mugitu up: every feature is its own import, and it only comes along when you call it.</p>
+      <p>The <span class="iw m" data-hov="-1">magenta</span> is code your visitors download and never use. So we split mugitu up: every feature is its own import, and it only comes along when you call it.</p>
     </div>
     <div class="step s2">
       <h2 class="big split">So keep only what you call.</h2>
@@ -249,7 +254,7 @@ tweenTo(uniforms, {
       <div class="crow head" role="row"><span role="columnheader">Library</span><span role="columnheader">Imported</span><span role="columnheader" class="cbar">Size</span><span role="columnheader">kB gz</span></div>
     </div>
     <div class="ctas"><button type="button" class="btn fill swap" id="sort">Sort by size</button><a class="btn" href="/compare" data-no-pagefold>See the full comparison</a></div>
-    <p class="small">esbuild --minify, gzip -9, 1 kB = 1000 bytes, measured on December 7, 2026. Feature sets are not identical: <a href="/compare" data-no-pagefold>/compare</a> shows thirteen jobs side by side, with speed.</p>
+    <p class="small">esbuild --minify, gzip -9, 1 kB = 1000 bytes. Feature sets are not identical: <a href="/compare" data-no-pagefold>/compare</a> shows thirteen jobs side by side, with speed.</p>
   </div></section>
 
   <section class="chap" id="open" aria-label="In the open"><div class="wrap">

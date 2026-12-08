@@ -6,7 +6,7 @@ window.startInk = (cv, U, M, stage, cfg = {}) => {
   const { utils } = mugitu;
   const VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
   const FS = `precision highp float;
-uniform vec2 uRes, uShift, uMouse; uniform float uLit, uT, uIntro, uFall, uCore, uRed, uStage, uDim, uBurst, uK, uWordS, uPx;
+uniform vec2 uRes, uShift, uMouse; uniform float uLit, uT, uIntro, uFall, uCore, uRed, uStage, uDim, uBurst, uK, uWordS, uPx, uHov;
 uniform sampler2D uWord, uFlow;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n)); }
@@ -38,11 +38,13 @@ void main(){
   vec2 vv = voro(w*sc, t*.35);
   float cells = smoothstep(.02, .32, vv.y);          // Voronoi Processed: celdas claras, bordes oscuros
   // formas por capítulo
-  float R = mix(.72, .2, uCore) - .08*uFall;
+  // uHov: hovering 'ink' (+1) swells the yellow mass, hovering 'magenta' (-1) lets the magenta eat inward
+  float hY = max(uHov, 0.), hM = max(-uHov, 0.);
+  float R = mix(.72, .2, uCore) - .08*uFall + .1*hY;
   float mass = disk(w, R + .06*sin(t*.7), .28);
   // al caer, lo pesado gotea hacia abajo
   float drip = disk(vec2(w.x*1.6, (w.y + uFall*(.35 + .6*fbm(vec2(w.x*5., 1.))))*.9), R, .3)*(1. - uCore);
-  float heavy = smoothstep(.2 + .02, .34, length(w))*(1. - uCore);
+  float heavy = smoothstep(.22 - .2*hM, .34 - .1*hM, length(w))*(1. - uCore);
   float s0 = max(mass*(1. - uFall*.7), drip*uFall*.9);
   s0 = max(s0, disk(w, .2, .12)*uCore*1.2);
   float tt = t*.8, ts = floor(t*5.)/5.*.8;
@@ -85,7 +87,7 @@ void main(){
   float mag = smoothstep(.16 - edge*.5, .5, d);
   vec3 Y = vec3(1., .96, .28), Mg = vec3(.86, .16, .82), B = vec3(.02);
   // en el capítulo 1 lo que sobra (27,7 kB) se tiñe de magenta
-  float rd = uRed*heavy*clamp(1. - st, 0., 1.);
+  float rd = clamp(uRed + hM, 0., 1.)*(1. - hY)*heavy*clamp(1. - st, 0., 1.);
   Y = mix(Y, Mg, rd*.85);
   B = mix(B, vec3(.95, .94, .9), uLit); Y = mix(Y, vec3(.07), uLit);   // luz encendida: papel claro, la tinta amarilla pasa a negra
   vec3 col = B + vec3(.035)*(1. - 2.*uLit)*step(r, .5);
@@ -103,7 +105,8 @@ void main(){
   const wc = document.createElement('canvas'); wc.width = 1024; wc.height = 328;
   const wordT = gl.createTexture();
   const wx = wc.getContext('2d');
-  const paintWord = w => { wx.clearRect(0, 0, wc.width, wc.height); wx.fillStyle = '#fff'; wx.font = '900 300px "Schibsted Grotesk", sans-serif'; wx.font = `900 ${Math.min(300, 300 * 940 / wx.measureText(w).width)}px "Schibsted Grotesk", sans-serif`;  // palabras largas: se encoge hasta caber en 1024 px wx.textAlign = 'center'; wx.textBaseline = 'middle'; wx.filter = 'blur(6px)'; wx.fillText(w, 512, 172);
+  const paintWord = w => { wx.clearRect(0, 0, wc.width, wc.height); wx.fillStyle = '#fff'; wx.font = '900 300px "Schibsted Grotesk", sans-serif'; wx.font = `900 ${Math.min(300, 300 * 940 / wx.measureText(w).width)}px "Schibsted Grotesk", sans-serif`;  // palabras largas: se encoge hasta caber en 1024 px
+    wx.textAlign = 'center'; wx.textBaseline = 'middle'; wx.filter = 'blur(6px)'; wx.fillText(w, 512, 172);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wordT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wc); };
   paintWord(cfg.word || 'mugitu');
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -133,7 +136,7 @@ void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*.965; fl
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(pr);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fa.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wordT);
   };
-  const u = {}; for (const k of ['uLit', 'uRes', 'uShift', 'uMouse', 'uT', 'uIntro', 'uFall', 'uCore', 'uRed', 'uStage', 'uDim', 'uBurst', 'uK', 'uWordS', 'uPx']) u[k] = gl.getUniformLocation(pr, k);
+  const u = {}; for (const k of ['uLit', 'uRes', 'uShift', 'uMouse', 'uT', 'uIntro', 'uFall', 'uCore', 'uRed', 'uStage', 'uDim', 'uBurst', 'uK', 'uWordS', 'uPx', 'uHov']) u[k] = gl.getUniformLocation(pr, k);
   gl.useProgram(pr); gl.uniform1i(gl.getUniformLocation(pr, 'uWord'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'uFlow'), 1);
   let W = 0, H = 0, dpr = 1;
   // ponytail: se pinta a media resolución CSS y el navegador lo escala en píxeles: el grano queda de 2 px y el coste baja ~9x frente a 1.5x dpr
@@ -150,7 +153,7 @@ void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*.965; fl
     const wide = W > 900, asp = W / H, st = stage();
     flow();
     gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform1f(u.uT, time); gl.uniform1f(u.uIntro, U.intro); gl.uniform1f(u.uFall, U.fall); gl.uniform1f(u.uCore, U.core); gl.uniform1f(u.uRed, U.red); gl.uniform1f(u.uLit, U.lit || 0);
-    gl.uniform1f(u.uStage, st); gl.uniform1f(u.uDim, at(C('DIM'), st)); gl.uniform1f(u.uBurst, U.burst);
+    gl.uniform1f(u.uStage, st); gl.uniform1f(u.uDim, at(C('DIM'), st)); gl.uniform1f(u.uBurst, U.burst); gl.uniform1f(u.uHov, U.hov || 0);
     gl.uniform1f(u.uK, wide ? .62 : Math.min(.62, asp * .95)); gl.uniform1f(u.uWordS, wide ? .93 : Math.min(1.35, asp * 1.5)); gl.uniform1f(u.uPx, 1);
     gl.uniform2f(u.uShift, wide ? at(C('SX'), st) : 0, at(C(wide ? 'SYd' : 'SYm'), st));
     gl.uniform2f(u.uMouse, M.x, M.y);
