@@ -9,7 +9,7 @@ const out = process.env.SITE_OUT || new URL('../_site/', import.meta.url).pathna
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.ico': 'image/x-icon' }
 const server = createServer(async (req, res) => {
   let p = join(out, decodeURIComponent(req.url.split('?')[0]))
-  try { if ((await stat(p)).isDirectory()) p = join(p, 'index.html'); res.writeHead(200, { 'content-type': type[extname(p)] || 'application/octet-stream' }); res.end(await readFile(p)) }
+  try { if ((await stat(p)).isDirectory()) p = join(p, 'index.html'); const body = await readFile(p); res.writeHead(200, { 'content-type': type[extname(p)] || 'application/octet-stream' }); res.end(body) }
   catch { res.writeHead(404); res.end() }
 }).listen(0)
 const base = `http://localhost:${server.address().port}`
@@ -281,6 +281,38 @@ const FLOWS = {
     const st = await page.evaluate(() => [...document.querySelectorAll('#pagefold')].map(c => [c.dataset.page, c.style.transform, c.style.clipPath, c.className]))
     must(st.length === 1 && st[0][0] === 'drag' && !st[0][1] && !st[0][2] && !/pf-in/.test(st[0][3]), `after the stack: ${JSON.stringify(st)}`)
     must(!(await page.$('.pf-dim')), 'the dark layer of the stack stayed')
+  },
+  // el logo de la cabecera: quieto; se mueve con el ratón encima y en las transiciones; con movimiento reducido, nunca
+  'logo-hover': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(500)
+    const d = () => page.$eval('#nav .logo svg path', p => p.getAttribute('d'))
+    const a = await d(); await wait(600); must(a === await d(), 'the header logo moves on its own')
+    await page.hover('#nav .logo'); await wait(600); must(a !== await d(), 'the header logo does not move on hover')
+  },
+  'logo-still': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(300)
+    const d = () => page.$eval('#nav .logo svg path', p => p.getAttribute('d')), a = await d()
+    await page.hover('#nav .logo'); await wait(600); must(a === await d(), 'the header logo moves with reduced motion')
+  },
+  'logo-transition': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(500)
+    const a = await page.$eval('#nav .logo svg path', p => p.getAttribute('d'))
+    await page.evaluate(() => document.querySelector('.side a[href="/docs/scroll"]').click()); await wait(500)
+    must(a !== await page.$eval('#nav .logo svg path', p => p.getAttribute('d')), 'the header logo does not move during the transition')
+  },
+  // /brand: oculta a buscadores, sin errores, cada descarga existe y "Copy" copia el color
+  'brand-page': async page => {
+    const errs = []; page.on('pageerror', e => errs.push(e.message))
+    await page.browserContext().overridePermissions(base, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write'])
+    await page.goto(base + '/brand/', { waitUntil: 'networkidle0' }); await wait(400)
+    must(await page.$eval('meta[name=robots]', m => m.content) === 'noindex, nofollow', '/brand is not noindex')
+    const files = await page.$$eval('a[download]', as => [...new Set(as.map(a => a.getAttribute('href')))])
+    must(files.length >= 20, `only ${files.length} downloads`)
+    for (const f of files) must((await fetch(base + f)).ok, `download ${f} is missing`)
+    await page.click('[data-copy="#fff447"]'); await wait(200)
+    must(await page.evaluate(() => navigator.clipboard.readText()) === '#fff447', 'Copy does not copy the hex')
+    must(!errs.length, errs.join(' | '))
   },
   'product-slider-every-pack': async page => {
     await page.goto(base + '/demos/example-product-slider/1.html', { waitUntil: 'networkidle0' }); await wait(500)

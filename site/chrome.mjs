@@ -1,3 +1,4 @@
+import { markPaths, T0 } from './brand/mark.mjs'
 // The nav and the footer of every page, from one place. site/build.mjs puts them in the generated pages and in the
 // landing's HTML (where it finds <!--#nav--> and <!--#footer-->). Links are absolute; data-no-pagefold on every page
 // Pagefold does not own (only / and /features/*.html are its pages).
@@ -8,7 +9,7 @@ const nf = ' data-no-pagefold'
 // the copy button works with or without site.js
 const copy = `<button type="button" class="btn copy" onclick="navigator.clipboard&&navigator.clipboard.writeText('npm i mugitu').then(()=>{this.lastChild.textContent='copied'})">npm i mugitu <span class="ok" aria-live="polite"></span></button>`
 
-export const nav = () => `<nav aria-label="Main" id="nav" class="site-nav"><a class="logo" href="/"><i aria-hidden="true"></i>mugitu</a>
+export const nav = () => `<nav aria-label="Main" id="nav" class="site-nav"><a class="logo" href="/"><svg data-mark viewBox="0 0 100 100" aria-hidden="true">${markPaths(T0)}</svg>mugitu</a>
 <div class="links"><a href="/#features">Features</a><a href="/examples/"${nf}>Examples</a><a href="/docs/"${nf}>Docs</a><a href="${DISCORD}" rel="noopener">Join Discord</a></div>
 ${copy}</nav>`
 

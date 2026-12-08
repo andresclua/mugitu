@@ -48,6 +48,7 @@ pf.hooks.on('page:view', (v, { url, title }) => {
   from = location.href
 })
 pf.hooks.on('content:insert', (v, { containers }) => {
+  window.mugituMark?.run(900)  // el logo de la cabecera se mueve con la transición
   const { next, previous } = containers[0]
   // el viejo, fijo donde estaba (su margin-left lo deja junto a la barra lateral); el nuevo, arriba e invisible
   Object.assign(previous.style, { position: 'fixed', top: previous.getBoundingClientRect().top + 'px', left: 0, right: 0, pointerEvents: 'none' })

@@ -647,6 +647,7 @@ if (window.Pagefold && window.PagefoldOverlap && location.protocol !== 'file:') 
     from = location.href;
   });
   pf.hooks.on('content:insert', (v, { containers }) => {
+  window.mugituMark?.run(900)  // el logo de la cabecera se mueve con la transición
     const { next, previous } = containers[0];
     // la vieja: quieta y fija donde estaba (sin transform, para que sus pins fixed no salten)
     page.freeze();

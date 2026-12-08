@@ -155,6 +155,7 @@
   },
   "devDependencies": {
     "@formkit/auto-animate": "^0.11.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@use-gesture/vanilla": "^10.3.1",
     "animejs": "^5.0.0",
     "esbuild": "^0.28.2",
@@ -165,6 +166,7 @@
     "marked": "^18.4.0",
     "matter-js": "^0.20.0",
     "motion": "^15.0.1",
+    "opentype.js": "^2.0.0",
     "puppeteer-core": "^26.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
