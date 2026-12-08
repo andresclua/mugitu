@@ -9,7 +9,8 @@ import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
 import { exampleMeta, filterNames, filterKey, matches, redirects } from './examples.mjs'
 import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
-import { writeAssets } from './brand/assets.mjs'
+import { writeAssets, ogSvg, png } from './brand/assets.mjs'
+import { ogTitle, ogName, headTags } from './brand/og.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -284,6 +285,21 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
 // ---- sitemap
 urls.unshift('/', '/examples/')
 await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`)
+
+// ---- marca en cada página (menos /demos): iconos, theme-color e imagen OG propia (og/<ruta>.png) con su título.
+// Se quitan los favicons que traía la página. Y robots.txt: /brand fuera de los buscadores
+await mkdir(join(out, 'og'), { recursive: true })
+await writeFile(join(out, 'og/default.png'), png(ogSvg({ title: 'Animate more, download less.' }), 1200))
+for await (const f of walk(out)) if (f.endsWith('.html') && !relative(out, f).startsWith('demos')) {
+  let s = await readFile(f, 'utf8'); if (s.includes('property="og:image"')) continue
+  const rel = '/' + relative(out, f).replace(/index\.html$/, ''), title = s.match(/<title>([^<]*)<\/title>/)?.[1] || 'mugitu'
+  const desc = s.match(/<meta name="description" content="([^"]*)"/)?.[1], url = s.match(/<link rel="canonical" href="([^"]+)"/)?.[1] || SITE + rel
+  const img = ogName(rel), clean = t => t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  await writeFile(join(out, img), png(ogSvg({ title: ogTitle(clean(title)) }), 1200))
+  s = s.replace(/<link rel="icon"[^>]*>\n?/g, '').replace(/<head>/i, '<head>\n' + headTags({ title: clean(title), description: desc && clean(desc), url, image: `${SITE}/${img}` }))
+  await writeFile(f, s)
+}
+await writeFile(join(out, 'robots.txt'), `User-agent: *\nDisallow: /brand\n\nSitemap: ${SITE}/sitemap.xml\n`)
 
 // ---- Google Analytics (gtag.js) en el <head> de cada página de la web (no en las demos, que van en iframes). La primera
 // carga cuenta su page_view; los cambios de página de Pagefold los manda la propia web (site.js, docs-nav.js).

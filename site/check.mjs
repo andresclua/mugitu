@@ -21,8 +21,18 @@ const paths = ['/docs/', ...(await readdir(join(out, 'docs'), { withFileTypes: t
   // every live demo of the docs, on its own (site/demo.mjs)
   ...(await readdir(join(out, 'demos'), { recursive: true })).filter(f => f.endsWith('.html')).map(f => `/demos/${f}`)]
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+// marca: cada página lleva su imagen OG y existe; robots.txt bloquea /brand; el sitemap no lo lista
 const bad = []
+for (const path of paths.filter(p => !p.startsWith('/demos/'))) {
+  const html = await (await fetch(base + path)).text(), img = html.match(/<meta property="og:image" content="https:\/\/[^/]+(\/[^"]+)"/)
+  if (!img) bad.push(`${path}: no og:image`)
+  else if ((await fetch(base + img[1])).status !== 200) bad.push(`${path}: og:image ${img[1]} missing`)
+}
+const robots = await (await fetch(base + '/robots.txt')).text()
+if (!/Disallow: \/brand/.test(robots) || !/Sitemap: /.test(robots)) bad.push('robots.txt: no Disallow /brand or Sitemap')
+if ((await (await fetch(base + '/sitemap.xml')).text()).includes('/brand')) bad.push('sitemap.xml lists /brand')
+
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 for (const path of paths) {
   // the text is in the HTML: the first paragraph of the body must be there with JS off
   const html = await (await fetch(base + path)).text()

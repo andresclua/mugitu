@@ -64,3 +64,30 @@ import { wordPath } from '../site/brand/assets.mjs'
 test('brand: outlined text has no NaN at any position', () => {
   for (let x = 0; x < 1600; x += 7.3) assert.ok(!wordPath('mugitu', 120, { x, y: 200 }).d.includes('NaN'), `x=${x}`)
 })
+
+import { ogTitle, ogName, headTags, DEFAULT_DESCRIPTION } from '../site/brand/og.mjs'
+import { ogSvg } from '../site/brand/assets.mjs'
+test('brand: og title drops the site suffixes', () => {
+  assert.equal(ogTitle('Scroll · mugitu docs'), 'Scroll')
+  assert.equal(ogTitle('Slider with progress: mugitu example'), 'Slider with progress')
+  assert.equal(ogTitle('mugitu: animate more, download less'), 'Animate more, download less')
+  assert.equal(ogTitle('mugitu cheatsheet: the common functions'), 'Cheatsheet: the common functions')
+  assert.equal(ogTitle('mugitu vs GSAP: size and speed'), 'mugitu vs GSAP: size and speed')
+})
+test('brand: og image name comes from the path', () => {
+  assert.equal(ogName('/'), 'og/home.png')
+  assert.equal(ogName('/docs/scroll/'), 'og/docs-scroll.png')
+  assert.equal(ogName('/features/drag.html'), 'og/features-drag.png')
+})
+test('brand: a long og title wraps to two lines and ends with an ellipsis', () => {
+  const svg = ogSvg({ title: 'word '.repeat(60) })
+  const lines = [...svg.matchAll(/data-line="(\d)"/g)]
+  assert.equal(lines.length, 2)
+  assert.match(svg, /data-ellipsis/)
+})
+test('brand: head tags escape and fall back to the default description', () => {
+  const h = headTags({ title: 'A "b" <c>', description: '', url: 'https://mugitu.js.org/x', image: 'https://mugitu.js.org/og/x.png' })
+  assert.ok(h.includes('A &quot;b&quot; &lt;c&gt;'))
+  assert.ok(h.includes(DEFAULT_DESCRIPTION.slice(0, 20)))
+  for (const k of ['og:image', 'og:image:width', 'twitter:card', 'theme-color', 'apple-touch-icon', 'manifest', 'favicon.svg']) assert.ok(h.includes(k), k)
+})

@@ -54,6 +54,24 @@ export const banner = (W, H, { tx = 0.07, ty = 0.5 } = {}) => {
     + `<path d="${wordPath(TAGLINE, size * 0.3, { x: W * tx + size * 0.04, y: base + size * 0.5, tracking: -0.01 }).d}" fill="${S}"/>`)
 }
 
+// imagen OG de una página (1200×630): "mugitu" pequeño arriba, el título grande (2 líneas como mucho, con … si no cabe),
+// la dirección abajo y el logo grande cortado por la derecha
+export const ogSvg = ({ title, url = 'mugitu.js.org' }) => {
+  const W = 1200, H = 630, s = H * 1.1, x0 = 72, maxW = W - s * 0.55 + s * 0.12 - x0 - 40
+  // el tamaño más grande (84, 72 o 62) en que el título cabe en 2 líneas; si ni así, 62 con … al final
+  const wrap = size => { const fit = t => wordPath(t, size, { tracking: -0.02 }).width <= maxW, lines = []
+    for (const w of title.split(/\s+/).filter(Boolean)) { const cur = lines.at(-1); if (cur !== undefined && fit(cur + ' ' + w)) lines[lines.length - 1] = cur + ' ' + w; else lines.push(w) }
+    return { size, fit, lines, ok: lines.length <= 2 && lines.every(fit) } }
+  const r = [84, 72, 62].map(wrap).find(r => r.ok) || wrap(62), { size, fit } = r, lh = size * 1.05
+  let shown = r.lines.slice(0, 2), cut = !r.ok
+  if (cut) { let l = shown.at(-1); while (l.length > 1 && !fit(l + '…')) l = l.slice(0, -1).trimEnd(); shown[shown.length - 1] = l + '…' }
+  const top = H / 2 - (shown.length * lh) / 2 + size * 0.78
+  return svgDoc(W, H, `<rect width="${W}" height="${H}" fill="${K}"/>${placeMark(W - s * 0.55, (H - s) / 2, s)}`
+    + `<path d="${wordPath('mugitu', 44, { x: x0, y: 96 }).d}" fill="${S}"/>`
+    + shown.map((l, i) => `<path data-line="${i}"${cut && i === shown.length - 1 ? ' data-ellipsis=""' : ''} d="${wordPath(l, size, { x: x0, y: top + i * lh, tracking: -0.02 }).d}" fill="${C}"/>`).join('')
+    + `<path d="${wordPath(url, 26, { font: 'mono', x: x0, y: H - 64 }).d}" fill="${S}"/>`)
+}
+
 // contenedor ICO con PNG dentro (cabecera 6 B + 16 B por imagen)
 const ico = imgs => { const head = Buffer.alloc(6 + 16 * imgs.length); head.writeUInt16LE(1, 2); head.writeUInt16LE(imgs.length, 4); let off = head.length
   imgs.forEach(([px, b], i) => { const e = 6 + 16 * i; head[e] = px % 256; head[e + 1] = px % 256; head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6); head.writeUInt32LE(b.length, e + 8); head.writeUInt32LE(off, e + 12); off += b.length })
