@@ -67,7 +67,9 @@ ${grouped.map(([g, ps]) => `<p class="side-h">${esc(g)}</p><ul>${ps.map(p => `<l
 // the cross-document transition between zones (chrome.css draws it) is opted into inline, first thing in the head: a
 // render-blocking script above the stylesheets (reveal.js) lets Chrome paint before it reads chrome.css on a cold
 // cache, and a page that has painted without the rule never takes the transition
-const VT = '<style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>'
+// and a link is prerendered while the pointer rests on it (Chrome's speculation rules, 'moderate'): by the click the
+// page is ready, so the transition starts at once instead of after the network
+const VT = '<style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>' + '\n' + '<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[download], [href$=\\".zip\\"], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>'
 const zone = `\n<script src="/vendor/pagefold.js" defer></script>\n<script src="/vendor/overlap.js" defer></script>\n<script src="/mugitu.js" defer></script>\n<script src="/docs-nav.js" defer></script>`
 const shell = ({ title, description, path, body, cur, head = '', bare = false, docs = false }) => `<!DOCTYPE html>
 <html lang="en">
