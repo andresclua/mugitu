@@ -81,6 +81,8 @@ export const MARKS = { primary: Y, 'on-light': K, 'mono-white': C, 'mono-black':
 export const SOCIAL = [
   ['avatar-1024.png', 1024, 1024], ['discord-icon-512.png', 512, 512], ['github-preview.png', 1280, 640, {}],
   ['x-header.png', 1500, 500, { tx: 0.3, ty: 0.42 }], ['discord-banner.png', 960, 540, {}], ['linkedin-cover.png', 1584, 396, { tx: 0.3, ty: 0.42 }],
+  ['discord-invite-splash.png', 1920, 1080, {}], ['discord-profile-banner.png', 680, 240, {}],
+  ['linkedin-logo-400.png', 400, 400], ['linkedin-company-cover.png', 1128, 191, { tx: 0.3 }], ['linkedin-post.png', 1200, 627, {}],
 ]
 
 export const writeAssets = async out => {

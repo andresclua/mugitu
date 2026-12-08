@@ -22,7 +22,10 @@ const SWATCHES = [
 const SOCIAL_INFO = {
   'avatar-1024.png': ['Profile picture', 'GitHub, npm, X, YouTube, Discord'], 'discord-icon-512.png': ['Discord server icon', 'Server Settings → Overview'],
   'github-preview.png': ['GitHub social preview', 'Repo Settings → Social preview'], 'x-header.png': ['X header', 'Profile → Edit profile'],
-  'discord-banner.png': ['Discord server banner', 'Server Settings → Overview'], 'linkedin-cover.png': ['LinkedIn cover', 'Page → Edit → Cover image'],
+  'discord-banner.png': ['Discord server banner', 'Server Settings → Overview'], 'linkedin-cover.png': ['LinkedIn profile background', 'Your profile → camera on the banner'],
+  'discord-invite-splash.png': ['Discord invite background', 'Server Settings → Overview (boosted servers)'], 'discord-profile-banner.png': ['Discord profile banner', 'User Settings → Profiles'],
+  'linkedin-logo-400.png': ['LinkedIn page logo', 'Company page → Edit → Logo'], 'linkedin-company-cover.png': ['LinkedIn page cover', 'Company page → Edit → Cover image'],
+  'linkedin-post.png': ['LinkedIn post image', 'Attach to a post or article'],
 }
 
 // construcción: el logo con su área de respeto (2 juntas = 10 unidades alrededor del dibujo)
