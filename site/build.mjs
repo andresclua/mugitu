@@ -20,6 +20,8 @@ const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html
 
 await rm(out, { recursive: true, force: true })
 await cp(join(here, 'landing'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
+// el logo vivo de la cabecera (site/brand/live.mjs)
+await build({ entryPoints: [join(here, 'brand/live.mjs')], bundle: true, minify: true, format: 'iife', outfile: join(out, 'mark.js'), logLevel: 'warning' })
 // marca: favicons, iconos, logos y recursos para redes, generados desde la geometría del logo (site/brand)
 await writeAssets(out)
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
@@ -296,7 +298,7 @@ for await (const f of walk(out)) if (f.endsWith('.html') && !relative(out, f).st
   const desc = s.match(/<meta name="description" content="([^"]*)"/)?.[1], url = s.match(/<link rel="canonical" href="([^"]+)"/)?.[1] || SITE + rel
   const img = ogName(rel), clean = t => t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   await writeFile(join(out, img), png(ogSvg({ title: ogTitle(clean(title)) }), 1200))
-  s = s.replace(/<link rel="icon"[^>]*>\n?/g, '').replace(/<head>/i, '<head>\n' + headTags({ title: clean(title), description: desc && clean(desc), url, image: `${SITE}/${img}` }))
+  s = s.replace(/<link rel="icon"[^>]*>\n?/g, '').replace(/<head>/i, '<head>\n' + headTags({ title: clean(title), description: desc && clean(desc), url, image: `${SITE}/${img}` }) + '\n<script src="/mark.js" defer></script>')
   await writeFile(f, s)
 }
 await writeFile(join(out, 'robots.txt'), `User-agent: *\nDisallow: /brand\n\nSitemap: ${SITE}/sitemap.xml\n`)

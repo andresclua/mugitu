@@ -282,6 +282,25 @@ const FLOWS = {
     must(st.length === 1 && st[0][0] === 'drag' && !st[0][1] && !st[0][2] && !/pf-in/.test(st[0][3]), `after the stack: ${JSON.stringify(st)}`)
     must(!(await page.$('.pf-dim')), 'the dark layer of the stack stayed')
   },
+  // el logo de la cabecera: quieto; se mueve con el ratón encima y en las transiciones; con movimiento reducido, nunca
+  'logo-hover': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(500)
+    const d = () => page.$eval('#nav .logo svg path', p => p.getAttribute('d'))
+    const a = await d(); await wait(600); must(a === await d(), 'the header logo moves on its own')
+    await page.hover('#nav .logo'); await wait(600); must(a !== await d(), 'the header logo does not move on hover')
+  },
+  'logo-still': async page => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(300)
+    const d = () => page.$eval('#nav .logo svg path', p => p.getAttribute('d')), a = await d()
+    await page.hover('#nav .logo'); await wait(600); must(a === await d(), 'the header logo moves with reduced motion')
+  },
+  'logo-transition': async page => {
+    await page.goto(base + '/docs/tween', { waitUntil: 'networkidle0' }); await wait(500)
+    const a = await page.$eval('#nav .logo svg path', p => p.getAttribute('d'))
+    await page.evaluate(() => document.querySelector('.side a[href="/docs/scroll"]').click()); await wait(500)
+    must(a !== await page.$eval('#nav .logo svg path', p => p.getAttribute('d')), 'the header logo does not move during the transition')
+  },
   'product-slider-every-pack': async page => {
     await page.goto(base + '/demos/example-product-slider/1.html', { waitUntil: 'networkidle0' }); await wait(500)
     await page.mouse.move(700, 450)
