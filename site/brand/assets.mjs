@@ -58,11 +58,11 @@ export const banner = (W, H, { tx = 0.07, ty = 0.5 } = {}) => {
 // la dirección abajo y el logo grande cortado por la derecha
 export const ogSvg = ({ title, url = 'mugitu.js.org' }) => {
   const W = 1200, H = 630, s = H * 1.1, x0 = 72, maxW = W - s * 0.55 + s * 0.12 - x0 - 40
-  // el tamaño más grande (84, 72 o 62) en que el título cabe en 2 líneas; si ni así, 62 con … al final
+  // el tamaño más grande (84, 72, 62 o 56) en que el título cabe en 2 líneas; si ni así, 56 con … al final
   const wrap = size => { const fit = t => wordPath(t, size, { tracking: -0.02 }).width <= maxW, lines = []
     for (const w of title.split(/\s+/).filter(Boolean)) { const cur = lines.at(-1); if (cur !== undefined && fit(cur + ' ' + w)) lines[lines.length - 1] = cur + ' ' + w; else lines.push(w) }
     return { size, fit, lines, ok: lines.length <= 2 && lines.every(fit) } }
-  const r = [84, 72, 62].map(wrap).find(r => r.ok) || wrap(62), { size, fit } = r, lh = size * 1.05
+  const r = [84, 72, 62, 56].map(wrap).find(r => r.ok) || wrap(56), { size, fit } = r, lh = size * 1.05
   let shown = r.lines.slice(0, 2), cut = !r.ok
   if (cut) { let l = shown.at(-1); while (l.length > 1 && !fit(l + '…')) l = l.slice(0, -1).trimEnd(); shown[shown.length - 1] = l + '…' }
   const top = H / 2 - (shown.length * lh) / 2 + size * 0.78
@@ -102,8 +102,9 @@ export const writeAssets = async out => {
   }
   // perfiles y redes
   for (const [f, W, H, opt] of SOCIAL) await put(`brand/social/${f}`, png(opt ? banner(W, H, opt) : markSvg({ bg: K }), W))
-  // todo /brand en un zip (si el sistema tiene zip; Netlify lo tiene)
-  try { const tmp = join(out, '.brand.zip'); await rm(tmp, { force: true }); execFileSync('zip', ['-qr', tmp, '.', '-x', '*.zip'], { cwd: join(out, 'brand') })
+  // /brand y los iconos de la raíz en un zip (si el sistema tiene zip; Netlify lo tiene)
+  try { const tmp = join(out, '.brand.zip'); await rm(tmp, { force: true })
+    execFileSync('zip', ['-qr', tmp, 'brand', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'site.webmanifest', '-x', '*.zip'], { cwd: out })
     await rename(tmp, join(out, 'brand/mugitu-brand.zip')); done.push('brand/mugitu-brand.zip') }
   catch (e) { console.warn('brand: zip not available, skipping mugitu-brand.zip') }
   return done

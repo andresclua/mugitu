@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cells, markSvg, T0 } from '../site/brand/mark.mjs'
+import { execFileSync } from 'node:child_process'
 
 const area = p => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
 const centroid = p => p.reduce((c, q) => [c[0] + q[0] / p.length, c[1] + q[1] / p.length], [0, 0])
@@ -57,6 +58,8 @@ test('brand: writeAssets writes every icon, logo, lockup and social image at its
     await png('brand/social/github-preview.png', 1280, 640); await png('brand/social/x-header.png', 1500, 500)
     await png('brand/social/discord-banner.png', 960, 540); await png('brand/social/linkedin-cover.png', 1584, 396)
     assert.equal((await readFile(join(dir, 'brand/mugitu-brand.zip'))).subarray(0, 2).toString(), 'PK')
+    const list = execFileSync('unzip', ['-l', join(dir, 'brand/mugitu-brand.zip')], { encoding: 'utf8' })
+    for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-512.png', 'icon-maskable-512.png', 'mugitu-mark-primary.svg', 'social/avatar-1024.png']) assert.ok(list.includes(f), `zip has ${f}`)
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
@@ -84,6 +87,9 @@ test('brand: a long og title wraps to two lines and ends with an ellipsis', () =
   const lines = [...svg.matchAll(/data-line="(\d)"/g)]
   assert.equal(lines.length, 2)
   assert.match(svg, /data-ellipsis/)
+})
+test('brand: a real two-line og title is not cut', () => {
+  assert.doesNotMatch(ogSvg({ title: 'mugitu/svg: draw strokes and morph shapes' }), /data-ellipsis/)
 })
 test('brand: head tags escape and fall back to the default description', () => {
   const h = headTags({ title: 'A "b" <c>', description: '', url: 'https://mugitu.js.org/x', image: 'https://mugitu.js.org/og/x.png' })
