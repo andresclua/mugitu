@@ -29,7 +29,7 @@ ${col('Community', [['Join Discord', DISCORD, 1], ['Instagram', INSTAGRAM, 1], [
 </div>
 </div>
 <div class="toys" role="group" aria-label="A toy: the letters of mugitu, made with mugitu/physics"><div class="pit">${[...'mugitu'].map(c => `<span class="l" aria-hidden="true">${c}</span>`).join('')}</div>
-<p class="hint">Grab a letter and throw it. <code>mugitu/physics</code> <button type="button" class="shake">Shake</button></p></div>
-<div class="fine"><span>© ${new Date().getFullYear()} mugitu · <a href="${GITHUB}/blob/main/LICENSE" rel="noopener">MIT License</a> · v${version}</span><span>Made with mugitu: every animation on this site runs on it.</span></div>
+<p class="hint"><button type="button" class="shake">Shake</button></p></div>
+<div class="fine"><span>© ${new Date().getFullYear()} mugitu · <a href="${GITHUB}/blob/main/LICENSE" rel="noopener">MIT License</a> · v${version}</span></div>
 <script type="module" src="/foot.js"></script>
 </footer>`
