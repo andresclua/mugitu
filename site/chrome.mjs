@@ -2,7 +2,7 @@ import { markPaths, T0 } from './brand/mark.mjs'
 // The nav and the footer of every page, from one place. site/build.mjs puts them in the generated pages and in the
 // landing's HTML (where it finds <!--#nav--> and <!--#footer-->). Links are absolute; data-no-pagefold on every page
 // Pagefold does not own (only / and /features/*.html are its pages).
-export const DISCORD = 'https://discord.gg/Ffa4dqaUk'
+export const DISCORD = 'https://discord.gg/Zjr6KRKGGF'
 const NPM = 'https://www.npmjs.com/package/mugitu'
 const nf = ' data-no-pagefold'
 
