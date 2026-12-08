@@ -4,7 +4,7 @@ import { markPaths, T0 } from './brand/mark.mjs'
 // landing's HTML (where it finds <!--#nav--> and <!--#footer-->). Links are absolute; data-no-pagefold on every page
 // Pagefold does not own (only / and /features/*.html are its pages).
 export const DISCORD = 'https://discord.gg/Zjr6KRKGGF'
-const NPM = 'https://www.npmjs.com/package/mugitu', GITHUB = 'https://github.com/andresclua/mugitu'
+const NPM = 'https://www.npmjs.com/package/mugitu', INSTAGRAM = 'https://www.instagram.com/mugitujs/', GITHUB = 'https://github.com/andresclua/mugitu'
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const nf = ' data-no-pagefold'
 
@@ -25,8 +25,11 @@ ${copy}</div>
 <div class="map" role="navigation" aria-label="Site map">
 ${col('Docs', [['Getting started', '/docs/getting-started'], ['Cheatsheet', '/cheatsheet/'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
 ${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/'], ['Easing editor', '/tools/easing'], ['Compare', '/compare']])}
-${col('Community', [['Join Discord', DISCORD, 1], ['GitHub', GITHUB, 1], ['Report a bug', GITHUB + '/issues', 1], ['npm', NPM, 1]])}
+${col('Community', [['Join Discord', DISCORD, 1], ['Instagram', INSTAGRAM, 1], ['GitHub', GITHUB, 1], ['Report a bug', GITHUB + '/issues', 1], ['npm', NPM, 1]])}
 </div>
 </div>
-<div class="fine"><span>© ${new Date().getFullYear()} Andrés Clúa · <a href="${GITHUB}/blob/main/LICENSE" rel="noopener">MIT License</a> · v${version}</span><span>Every size on this site is measured: esbuild --minify, gzip -9.</span></div>
+<div class="toys" role="group" aria-label="A toy: the letters of mugitu, made with mugitu/physics">${[...'mugitu'].map(c => `<span class="l${/[gjpqy]/.test(c) ? ' dsc' : ''}" aria-hidden="true">${c}</span>`).join('')}
+<p class="hint">Grab a letter and throw it. <code>mugitu/physics</code> <button type="button" class="shake">Shake</button></p></div>
+<div class="fine"><span>© ${new Date().getFullYear()} mugitu · <a href="${GITHUB}/blob/main/LICENSE" rel="noopener">MIT License</a> · v${version}</span><span>Made with mugitu: every animation on this site runs on it.</span></div>
+<script type="module" src="/foot.js"></script>
 </footer>`

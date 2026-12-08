@@ -26,7 +26,9 @@ await build({ entryPoints: [join(here, 'brand/live.mjs')], bundle: true, minify:
 await writeAssets(out)
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
-for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js']) await cp(join(here, f), join(out, f))
+for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js', 'foot.js']) await cp(join(here, f), join(out, f))
+// the footer's toy box: its own core + physics, loaded by foot.js only when a footer comes near
+await build({ entryPoints: [join(here, 'foot-play.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, 'foot-play.js'), logLevel: 'warning' })
 // la librería de verdad para docs-nav.js, núcleo + split (la landing sigue con su prototipo)
 await build({ stdin: { contents: "export * from './src/index.js'; export { split } from './src/split.js'", resolveDir: root }, bundle: true, minify: true, format: 'iife', globalName: 'mugitu', outfile: join(out, 'mugitu.js'), logLevel: 'warning' })
 // the landing's pages get the shared nav and footer where they mark them

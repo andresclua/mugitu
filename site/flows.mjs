@@ -18,7 +18,7 @@ const must = (ok, msg) => { if (!ok) throw new Error(msg) }
 
 const CHROME_PAGES = ['/', '/features/split', '/features/scroll.html', '/examples/', '/examples/expand/', '/docs/', '/docs/tween', '/tools/easing', '/compare']
 const NAV = ['mugitu', 'Features', 'Examples', 'Docs', 'Join Discord']
-const EXTERNAL = ['https://discord.gg/Zjr6KRKGGF', 'https://www.npmjs.com/package/mugitu', 'https://github.com/andresclua/mugitu', 'https://github.com/andresclua/mugitu/issues', 'https://github.com/andresclua/mugitu/blob/main/LICENSE']
+const EXTERNAL = ['https://discord.gg/Zjr6KRKGGF', 'https://www.npmjs.com/package/mugitu', 'https://github.com/andresclua/mugitu', 'https://github.com/andresclua/mugitu/issues', 'https://github.com/andresclua/mugitu/blob/main/LICENSE', 'https://www.instagram.com/mugitujs/']
 
 const FLOWS = {
   'chrome-same-everywhere': async page => {

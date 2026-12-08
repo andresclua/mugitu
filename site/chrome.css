@@ -29,6 +29,18 @@ footer.site-foot .map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))
 footer.site-foot .map div{display:flex;flex-direction:column;gap:6px}
 footer.site-foot .map b{color:#f4f1e6;font-size:15px;margin-bottom:4px}
 footer.site-foot .map a{width:fit-content;padding:2px 0}
+/* the toy box: the letters of "mugitu" fall in and can be thrown (site/foot.js → foot-play.js) */
+footer.site-foot .toys{position:relative;height:clamp(200px,24vw,300px);margin:0 calc(-1 * max(5vw,16px)) 28px;border-top:1px solid #2b2a24;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;gap:.04em;padding-top:56px;font:900 clamp(80px,13vw,190px)/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:-.05em}
+footer.site-foot .toys .l{display:block;color:#fff447;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1;padding:.14em .02em .04em;text-box:trim-both cap alphabetic}
+footer.site-foot .toys .l:nth-child(3n+2){color:#f4f1e6}footer.site-foot .toys .l:nth-child(3n){color:#e02bd1}
+footer.site-foot .toys .l:active{cursor:grabbing}
+footer.site-foot .toys .l.dsc{padding-bottom:.3em} /* g, j, p, q, y: the body includes the descender, so it rests on its tail instead of the floor cutting it */
+footer.site-foot .toys.still{align-items:flex-end}
+footer.site-foot .hint{position:absolute;left:max(5vw,16px);right:max(5vw,16px);top:14px;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:13px "JetBrains Mono",monospace;letter-spacing:0;color:#b3ae9f;pointer-events:none}
+footer.site-foot .hint code{color:#fff447}
+footer.site-foot .shake{pointer-events:auto;font:600 13px "JetBrains Mono",monospace;color:#f4f1e6;background:none;border:1px solid #2b2a24;border-radius:999px;padding:6px 12px;cursor:pointer}
+footer.site-foot .shake:hover,footer.site-foot .shake:focus-visible{border-color:#fff447}
+footer.site-foot .toys.still .shake{display:none}
 footer.site-foot .fine{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding-top:20px;border-top:1px solid #2b2a24;font-family:"JetBrains Mono",monospace;font-size:12px}
 footer.site-foot .fine a{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:800px){footer.site-foot .top{grid-template-columns:minmax(0,1fr)}}
