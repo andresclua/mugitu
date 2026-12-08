@@ -1,0 +1,56 @@
+/* /brand: la hoja de marca. Mismo mundo que la web: negro, crema, amarillo; Schibsted para todo, JetBrains para el código */
+.brand{--y:#fff447;--k:#050505;--c:#f4f1e6;--soft:#b3ae9f;--line:#2b2a24;--panel:#0e0e0c;color:var(--c);padding:0 max(4vw,16px) 64px}
+.brand *{box-sizing:border-box;min-width:0}
+.brand h1{font-weight:900;font-size:clamp(40px,6vw,72px);line-height:1;letter-spacing:-.04em;margin:0 0 14px}
+.brand h2{font-weight:900;font-size:clamp(28px,3.2vw,38px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px}
+.brand h3{font-weight:900;font-size:22px;margin:28px 0 12px}
+.brand section{padding-top:clamp(40px,6vw,72px)}
+.brand .lead{color:var(--soft);max-width:62ch;margin:0 0 20px;font-size:17px}
+.brand p{line-height:1.55}
+.brand .soft{color:var(--soft)}
+.brand code{font:14px "JetBrains Mono",monospace;color:var(--c)}
+.b-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:16px}
+.b-live{position:relative;background:var(--k);border:1px solid var(--line);border-radius:20px;aspect-ratio:1;display:grid;place-items:center}
+.b-live svg{width:70%;height:auto}
+.b-live .btn{position:absolute;right:14px;bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+.btn{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--y);color:var(--k);font:600 14px "Schibsted Grotesk",sans-serif;text-decoration:none;border:0;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--c);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}.btn.ghost:hover{border-color:var(--soft)}
+.btn:focus-visible,.brand input:focus-visible{outline:2px solid #e02bd1;outline-offset:3px}
+.grid4{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid3{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card p{margin:10px 2px 0;font-size:15px}
+.tile{margin:0;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;position:relative;border:1px solid var(--line);overflow:hidden}
+.tile svg{width:62%;height:auto;overflow:visible}
+.tile figcaption{position:absolute;left:12px;bottom:10px;font:600 13px "Schibsted Grotesk",sans-serif;color:var(--soft);mix-blend-mode:difference}
+.tile.wide{aspect-ratio:2/1}.tile.wide img{width:70%;max-height:70%;object-fit:contain}
+.tile.big{aspect-ratio:1}.tile.big svg{width:86%}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.sizes span{display:inline-flex;gap:8px;align-items:center;color:var(--soft);margin-right:14px}
+.scrub{display:flex;gap:12px;align-items:center;color:var(--soft);margin-top:14px}
+.scrub input{flex:1;accent-color:var(--y);height:44px}
+.swatches{display:grid;gap:14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.sw{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.sw i{display:block;height:88px;border-radius:10px;border:1px solid var(--line);margin-bottom:6px}
+.sw p{margin:2px 0 8px;font-size:14px;color:var(--soft);flex:1}.sw .btn{align-self:flex-start}
+.type .t-display{font-weight:900;font-size:clamp(28px,3vw,40px);letter-spacing:-.03em;line-height:1.05;margin:6px 2px 14px}
+.type .t-mono{font:400 clamp(18px,2vw,24px) "JetBrains Mono",monospace;color:var(--y);margin:10px 2px 18px}
+.brand a:not(.btn){color:var(--c)}
+.donts .tile{aspect-ratio:4/3}.donts .tile svg{width:46%}
+.donts .tile::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 1.5px),#e02bd1 calc(50% - 1.5px),#e02bd1 calc(50% + 1.5px),transparent calc(50% + 1.5px))}
+.dos{grid-template-columns:repeat(4,minmax(0,1fr))}
+.social{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.shot{margin:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--k)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.previews{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tab{display:flex;gap:10px;align-items:center;background:#1b1a17;border-radius:10px 10px 0 0;padding:12px 16px;max-width:320px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone{display:flex;flex-direction:column;align-items:center;gap:8px;width:120px;padding:18px 0;border-radius:18px;background:linear-gradient(160deg,#2a2a2a,#121212);font-size:13px}
+.phone img{border-radius:22%}
+.shot.link img{aspect-ratio:1200/630;height:auto}
+.shot.link figcaption{display:flex;flex-direction:column;padding:10px 12px;background:#161613;font-size:14px}.shot.link figcaption span{color:var(--soft)}
+.b-foot{border-top:1px solid var(--line);margin-top:64px;padding-top:20px;color:var(--soft)}
+@media(max-width:900px){.grid4,.dos{grid-template-columns:repeat(2,minmax(0,1fr))}.social{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.b-hero,.split,.grid2,.previews,.social{grid-template-columns:minmax(0,1fr)}.swatches{grid-template-columns:repeat(2,minmax(0,1fr))}.b-live{max-width:420px}}

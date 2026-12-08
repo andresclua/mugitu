@@ -284,6 +284,12 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   urls.push(pg.path)
 }
 
+// ---- /brand: la marca y sus recursos; fuera del sitemap y de los buscadores (noindex en la página, Disallow en robots.txt)
+{ const pg = await (await import(join(here, 'brand/page.mjs'))).default()
+  await writeFile(join(out, 'brand/index.html'), shell({ ...pg, cur: pg.path, bare: true }))
+  await build({ entryPoints: [join(here, 'brand/brand.js')], bundle: true, minify: true, format: 'iife', outfile: join(out, 'brand/brand.js'), logLevel: 'warning' })
+  await cp(join(here, 'brand/brand.css'), join(out, 'brand/brand.css')) }
+
 // ---- sitemap
 urls.unshift('/', '/examples/')
 await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`)

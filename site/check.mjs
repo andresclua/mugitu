@@ -9,7 +9,7 @@ const out = process.env.SITE_OUT || new URL('../_site/', import.meta.url).pathna
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.xml': 'application/xml' }
 const server = createServer(async (req, res) => {
   let p = join(out, decodeURIComponent(req.url.split('?')[0]))
-  try { if ((await stat(p)).isDirectory()) p = join(p, 'index.html'); res.writeHead(200, { 'content-type': type[extname(p)] || 'application/octet-stream' }); res.end(await readFile(p)) }
+  try { if ((await stat(p)).isDirectory()) p = join(p, 'index.html'); const body = await readFile(p); res.writeHead(200, { 'content-type': type[extname(p)] || 'application/octet-stream' }); res.end(body) }
   catch { res.writeHead(404); res.end() }
 }).listen(0)
 const base = `http://localhost:${server.address().port}`
@@ -31,6 +31,9 @@ for (const path of paths.filter(p => !p.startsWith('/demos/'))) {
 const robots = await (await fetch(base + '/robots.txt')).text()
 if (!/Disallow: \/brand/.test(robots) || !/Sitemap: /.test(robots)) bad.push('robots.txt: no Disallow /brand or Sitemap')
 if ((await (await fetch(base + '/sitemap.xml')).text()).includes('/brand')) bad.push('sitemap.xml lists /brand')
+const brand = await fetch(base + '/brand/')
+if (!brand.ok || !(await brand.text()).includes('<meta name="robots" content="noindex, nofollow">')) bad.push('/brand: missing or not noindex')
+for await (const f of (await import('node:fs/promises')).glob('**/*.html', { cwd: out })) if (!f.startsWith('brand') && /href="\/brand/.test(await readFile(join(out, f), 'utf8'))) bad.push(`${f} links to /brand`)
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 for (const path of paths) {
