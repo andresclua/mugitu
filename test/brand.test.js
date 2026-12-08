@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cells, markSvg, T0 } from '../site/brand/mark.mjs'
+import { cells, markSvg, markPaths, T0 } from '../site/brand/mark.mjs'
 import { execFileSync } from 'node:child_process'
 
 const area = p => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
@@ -99,4 +99,13 @@ test('brand: head tags escape and fall back to the default description', () => {
   assert.ok(h.includes('A &quot;b&quot; &lt;c&gt;'))
   assert.ok(h.includes(DEFAULT_DESCRIPTION.slice(0, 20)))
   for (const k of ['og:image', 'og:image:width', 'twitter:card', 'theme-color', 'apple-touch-icon', 'manifest', 'favicon.svg']) assert.ok(h.includes(k), k)
+})
+test('brand: a cell shrinking to nothing thins its stroke, so it does not pop', () => {
+  let t = 19; while (!cells(t).some(p => area(p) < 5)) t += 0.002
+  const tiny = cells(t).findIndex(p => area(p) < 5)
+  const w = [...markPaths(t).matchAll(/stroke-width="([\d.]+)"/g)].map(m => +m[1])
+  assert.ok(w[tiny] < 1, `stroke ${w[tiny]} at t=${t.toFixed(3)}`)
+})
+test('brand: an og title word wider than the image is cut with an ellipsis', () => {
+  assert.match(ogSvg({ title: 'Supercalifragilisticexpialidociousandmuchmuchlonger uses here' }), /data-line="0" data-ellipsis/)
 })

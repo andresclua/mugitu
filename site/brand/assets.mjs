@@ -63,12 +63,13 @@ export const ogSvg = ({ title, url = 'mugitu.js.org' }) => {
     for (const w of title.split(/\s+/).filter(Boolean)) { const cur = lines.at(-1); if (cur !== undefined && fit(cur + ' ' + w)) lines[lines.length - 1] = cur + ' ' + w; else lines.push(w) }
     return { size, fit, lines, ok: lines.length <= 2 && lines.every(fit) } }
   const r = [84, 72, 62, 56].map(wrap).find(r => r.ok) || wrap(56), { size, fit } = r, lh = size * 1.05
-  let shown = r.lines.slice(0, 2), cut = !r.ok
-  if (cut) { let l = shown.at(-1); while (l.length > 1 && !fit(l + '…')) l = l.slice(0, -1).trimEnd(); shown[shown.length - 1] = l + '…' }
+  // se corta con … la última línea si sobra texto, y cualquier línea que no quepa (una palabra sola más ancha que la imagen)
+  const shown = r.lines.slice(0, 2), cut = shown.map((l, i) => !fit(l) || (!r.ok && i === shown.length - 1))
+  shown.forEach((l, i) => { if (!cut[i]) return; while (l.length > 1 && !fit(l + '…')) l = l.slice(0, -1).trimEnd(); shown[i] = l + '…' })
   const top = H / 2 - (shown.length * lh) / 2 + size * 0.78
   return svgDoc(W, H, `<rect width="${W}" height="${H}" fill="${K}"/>${placeMark(W - s * 0.55, (H - s) / 2, s)}`
     + `<path d="${wordPath('mugitu', 44, { x: x0, y: 96 }).d}" fill="${S}"/>`
-    + shown.map((l, i) => `<path data-line="${i}"${cut && i === shown.length - 1 ? ' data-ellipsis=""' : ''} d="${wordPath(l, size, { x: x0, y: top + i * lh, tracking: -0.02 }).d}" fill="${C}"/>`).join('')
+    + shown.map((l, i) => `<path data-line="${i}"${cut[i] ? ' data-ellipsis=""' : ''} d="${wordPath(l, size, { x: x0, y: top + i * lh, tracking: -0.02 }).d}" fill="${C}"/>`).join('')
     + `<path d="${wordPath(url, 26, { font: 'mono', x: x0, y: H - 64 }).d}" fill="${S}"/>`)
 }
 

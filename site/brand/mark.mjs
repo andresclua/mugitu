@@ -31,7 +31,8 @@ export const cells = (t, { gap = 5, w = 7 } = {}) => { const o = outline(t), S =
 const f = v => +v.toFixed(2)
 // los <path> de las celdas (lo que anima el logo vivo); small: junta ancha para 32 px o menos
 export const markPaths = (t = T0, { color = COLORS.yellow, small = false } = {}) => { const w = small ? 6 : 7
-  return cells(t, small ? { gap: 9, w } : { gap: 5, w }).map(p => `<path d="M${p.map(q => f(q[0]) + ',' + f(q[1])).join('L')}Z" fill="${color}" stroke="${color}" stroke-width="${w}" stroke-linejoin="round"/>`).join('') }
+  // una celda que se achica (área < 120) afina el trazo con ella: si no, el trazo redondo la pinta de 7 de ancho hasta el último instante y desaparece de golpe
+  return cells(t, small ? { gap: 9, w } : { gap: 5, w }).map(p => `<path d="M${p.map(q => f(q[0]) + ',' + f(q[1])).join('L')}Z" fill="${color}" stroke="${color}" stroke-width="${f(w * Math.min(1, area(p) / 120))}" stroke-linejoin="round"/>`).join('') }
 
 // el SVG completo; bg pinta una baldosa con esquinas de radius (% del lado), y el logo se encoge para dejarle margen
 export const markSvg = ({ t = T0, color = COLORS.yellow, bg = null, radius = 0, small = false, size } = {}) => {
