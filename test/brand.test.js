@@ -30,3 +30,37 @@ test('brand: markSvg is deterministic, with tile and small variants', () => {
   assert.notEqual(markSvg({ small: true }), markSvg({}))
   assert.match(markSvg({}), /^<svg[^>]*viewBox="0 0 100 100"/)
 })
+
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { writeAssets } from '../site/brand/assets.mjs'
+
+const size = b => [b.readUInt32BE(16), b.readUInt32BE(20)]
+test('brand: writeAssets writes every icon, logo, lockup and social image at its size', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brand-'))
+  try {
+    await writeAssets(dir)
+    const png = async (f, w, h = w) => assert.deepEqual(size(await readFile(join(dir, f))), [w, h], f)
+    assert.match(await readFile(join(dir, 'favicon.svg'), 'utf8'), /<svg[\s\S]*<rect/)
+    const ico = await readFile(join(dir, 'favicon.ico'))
+    assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4)], [1, 3])
+    await png('apple-touch-icon.png', 180); await png('icon-192.png', 192); await png('icon-512.png', 512); await png('icon-maskable-512.png', 512)
+    const man = JSON.parse(await readFile(join(dir, 'site.webmanifest'), 'utf8'))
+    assert.equal(man.name, 'mugitu'); assert.equal(man.theme_color, '#050505'); assert.equal(man.icons.length, 3)
+    for (const v of ['primary', 'on-light', 'mono-white', 'mono-black']) { await readFile(join(dir, `brand/mugitu-mark-${v}.svg`)); await png(`brand/mugitu-mark-${v}.png`, 1024) }
+    for (const l of ['horizontal', 'stacked']) for (const m of ['dark', 'light']) {
+      const svg = await readFile(join(dir, `brand/mugitu-lockup-${l}-${m}.svg`), 'utf8')
+      assert.ok(!svg.includes('<text'), 'lockup word is outlined'); await readFile(join(dir, `brand/mugitu-lockup-${l}-${m}.png`))
+    }
+    await png('brand/social/avatar-1024.png', 1024); await png('brand/social/discord-icon-512.png', 512)
+    await png('brand/social/github-preview.png', 1280, 640); await png('brand/social/x-header.png', 1500, 500)
+    await png('brand/social/discord-banner.png', 960, 540); await png('brand/social/linkedin-cover.png', 1584, 396)
+    assert.equal((await readFile(join(dir, 'brand/mugitu-brand.zip'))).subarray(0, 2).toString(), 'PK')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+import { wordPath } from '../site/brand/assets.mjs'
+test('brand: outlined text has no NaN at any position', () => {
+  for (let x = 0; x < 1600; x += 7.3) assert.ok(!wordPath('mugitu', 120, { x, y: 200 }).d.includes('NaN'), `x=${x}`)
+})

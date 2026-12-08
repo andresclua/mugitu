@@ -9,6 +9,7 @@ import { nav, footer } from './chrome.mjs'
 import { demos } from './demo.mjs'
 import { exampleMeta, filterNames, filterKey, matches, redirects } from './examples.mjs'
 import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
+import { writeAssets } from './brand/assets.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -18,6 +19,8 @@ const exists = p => stat(p).then(s => s.isDirectory() ? stat(join(p, 'index.html
 
 await rm(out, { recursive: true, force: true })
 await cp(join(here, 'landing'), out, { recursive: true, filter: p => !p.endsWith('build.py') && !p.endsWith('.DS_Store') })
+// marca: favicons, iconos, logos y recursos para redes, generados desde la geometría del logo (site/brand)
+await writeAssets(out)
 await cp(join(here, 'docs.css'), join(out, 'docs.css'))
 await cp(join(here, 'chrome.css'), join(out, 'chrome.css'))
 for (const f of ['demo.css', 'demo-frame.css', 'demo.js', 'reveal.js', 'docs-nav.js']) await cp(join(here, f), join(out, f))
