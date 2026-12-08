@@ -7,11 +7,13 @@ mugitu.defaults({ easing: 'out3', duration: 0.8 });
 
 // ---------- ratón: mueve la tinta (M) y el cursor ----------
 const M = { x: 9, y: 9 };
-const fx = follow(M, 'x', { duration: 0.6 }), fy = follow(M, 'y', { duration: 0.6 });
-const cx = follow('#cursor', 'x', { duration: 0.15 }), cy = follow('#cursor', 'y', { duration: 0.15 });
+// two speeds: light, and heavy while the home's library still carries every feature (U.heavy, chapters 1-3)
+const pair = (t, p, d, dh) => [follow(t, p, { duration: d }), follow(t, p, { duration: dh, easing: 'inOut2' })];
+const FX = pair(M, 'x', 0.6, 2.2), FY = pair(M, 'y', 0.6, 2.2), CX = pair('#cursor', 'x', 0.15, 0.5), CY = pair('#cursor', 'y', 0.15, 0.5);
 addEventListener('pointermove', e => {
-  fx(utils.mapRange(0, innerWidth, -1, 1, e.clientX)); fy(utils.mapRange(0, innerHeight, 1, -1, e.clientY));
-  cx(e.clientX); cy(e.clientY);
+  const h = +((INK?.U?.heavy ?? 0) > 0.5);
+  FX[h](utils.mapRange(0, innerWidth, -1, 1, e.clientX)); FY[h](utils.mapRange(0, innerHeight, 1, -1, e.clientY));
+  CX[h](e.clientX); CY[h](e.clientY);
 });
 
 const PAGES = {
@@ -40,7 +42,7 @@ home(root, { signal, revealed }) {
   });
 
   // ---------- estado del fondo: objetos planos que mugitu anima ----------
-  const U = { intro: still ? 1 : 0, fall: 0, core: 0, red: 0, s1: 0, s2: 0, s3: 0, s4: 0, burst: 0, kb: 0, hov: 0 };
+  const U = { intro: still ? 1 : 0, fall: 0, core: 0, red: 0, s1: 0, s2: 0, s3: 0, s4: 0, burst: 0, kb: 0, hov: 0, heavy: still ? 0 : 1 };
   const M = { x: 9, y: 9 };
   const stage = () => U.s1 + U.s2 + U.s3 + U.s4;
 
@@ -103,6 +105,7 @@ home(root, { signal, revealed }) {
     .tweenFromTo('.s3', { autoAlpha: [0, 1], duration: 0.2 }, '<')
     .tweenFromTo(charsOf('.s3 .big'), { yPercent: [115, 0], lag: 0.02, duration: 0.5, easing: 'out3' }, '<')
     .tweenTo(U, { core: 1, duration: 1.1, easing: 'out3' }, '<')
+    .tweenTo(U, { heavy: 0, duration: 0.6 }, '<')   // only what you call: the ink answers the mouse light again
     .tweenFromTo('.meter', { autoAlpha: [0, 1], duration: 0.3 }, '<')
     .tweenFromTo(U, { kb: [0, 14.5], duration: 1, easing: 'out3' }, '<')
     .label('nucleo')

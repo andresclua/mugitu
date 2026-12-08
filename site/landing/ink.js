@@ -111,9 +111,9 @@ void main(){
   paintWord(cfg.word || 'mugitu');
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   // flowmap (como OGL Flowmap): textura de 128 px que guarda la velocidad del ratón y se disipa
-  const FW = 128, FFS = `precision highp float; uniform sampler2D tMap; uniform vec2 uM, uV; uniform float uAsp; varying vec2 v;
-void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*.965; float k = c.b*.965;
-  vec2 d = v - uM; d.x *= uAsp; float f = smoothstep(.16, 0., length(d))*min(1., length(uV)*14.);
+  const FW = 128, FFS = `precision highp float; uniform sampler2D tMap; uniform vec2 uM, uV; uniform float uAsp, uDk, uR; varying vec2 v;
+void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*uDk; float k = c.b*uDk;
+  vec2 d = v - uM; d.x *= uAsp; float f = smoothstep(uR, 0., length(d))*min(1., length(uV)*14.);
   vel = mix(vel, clamp(uV*10., -1., 1.), f); k = mix(k, 1., f);
   gl_FragColor = vec4(vel*.5 + .5, k, 1.); }`;
   const fp = gl.createProgram();
@@ -123,14 +123,17 @@ void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*.965; fl
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, b }; };
   let fa = fbo(), fb = fbo(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  const fu = { tMap: gl.getUniformLocation(fp, 'tMap'), uM: gl.getUniformLocation(fp, 'uM'), uV: gl.getUniformLocation(fp, 'uV'), uAsp: gl.getUniformLocation(fp, 'uAsp') };
-  const P = { x: .5, y: .5, px: .5, py: .5, vx: 0, vy: 0 };
-  addEventListener('pointermove', e => { P.x = e.clientX / innerWidth; P.y = 1 - e.clientY / innerHeight; });
+  const fu = { tMap: gl.getUniformLocation(fp, 'tMap'), uM: gl.getUniformLocation(fp, 'uM'), uV: gl.getUniformLocation(fp, 'uV'), uAsp: gl.getUniformLocation(fp, 'uAsp'), uDk: gl.getUniformLocation(fp, 'uDk'), uR: gl.getUniformLocation(fp, 'uR') };
+  const P = { x: .5, y: .5, tx: .5, ty: .5, px: .5, py: .5, vx: 0, vy: 0 };
+  addEventListener('pointermove', e => { P.tx = e.clientX / innerWidth; P.ty = 1 - e.clientY / innerHeight; });
   const flow = () => {
-    P.vx += (P.x - P.px - P.vx) * .3; P.vy += (P.y - P.py - P.vy) * .3; P.px = P.x; P.py = P.y;
+    // heavy: the brush drags behind the pointer (inertia) and its speed builds up slowly
+    const hv = U.heavy || 0, pull = 1 - .93 * hv, sm = .3 - .2 * hv;
+    P.x += (P.tx - P.x) * pull; P.y += (P.ty - P.y) * pull;
+    P.vx += (P.x - P.px - P.vx) * sm; P.vy += (P.y - P.py - P.vy) * sm; P.px = P.x; P.py = P.y;
     gl.useProgram(fp); gl.bindFramebuffer(gl.FRAMEBUFFER, fb.b); gl.viewport(0, 0, FW, FW);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fa.t); gl.uniform1i(fu.tMap, 1);
-    gl.uniform2f(fu.uM, P.x, P.y); gl.uniform2f(fu.uV, P.vx, P.vy); gl.uniform1f(fu.uAsp, innerWidth / innerHeight);
+    gl.uniform2f(fu.uM, P.x, P.y); gl.uniform2f(fu.uV, P.vx, P.vy); gl.uniform1f(fu.uAsp, innerWidth / innerHeight); gl.uniform1f(fu.uDk, .965 + .022 * hv); gl.uniform1f(fu.uR, .16 + .1 * hv);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     [fa, fb] = [fb, fa];
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(pr);
