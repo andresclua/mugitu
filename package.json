@@ -183,5 +183,17 @@
     "react": {
       "optional": true
     }
-  }
+  },
+  "keywords": [
+    "animation",
+    "tween",
+    "timeline",
+    "scroll",
+    "svg",
+    "easing",
+    "drag",
+    "physics",
+    "motion",
+    "tree-shakeable"
+  ]
 }
