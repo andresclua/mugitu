@@ -151,7 +151,8 @@
     "test:types": "tsc -p test/types/tsconfig.json",
     "prepublishOnly": "npm run build && npm test && npm run size",
     "test:compare": "node --test 'test/compare/*.test.js'",
-    "bench": "npm run build && node bench/node.mjs"
+    "bench": "npm run build && node bench/node.mjs",
+    "brand": "node -e \"import('./site/brand/assets.mjs').then(m => m.writeAssets('public'))\""
   },
   "devDependencies": {
     "@formkit/auto-animate": "^0.11.0",

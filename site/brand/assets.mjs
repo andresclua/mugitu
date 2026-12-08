@@ -5,7 +5,7 @@ import { Resvg } from '@resvg/resvg-js'
 import opentype from 'opentype.js'
 import { readFileSync } from 'node:fs'
 import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { markPaths, markSvg, COLORS, T0 } from './mark.mjs'
@@ -85,7 +85,7 @@ export const SOCIAL = [
   ['linkedin-logo-400.png', 400, 400], ['linkedin-company-cover.png', 1128, 191, { tx: 0.3 }], ['linkedin-post.png', 1200, 627, {}],
 ]
 
-export const writeAssets = async out => {
+export const writeAssets = async dir => { const out = resolve(dir) // zip corre con cwd dentro de out: la ruta tiene que ser absoluta
   const done = [], put = async (f, data) => { await mkdir(dirname(join(out, f)), { recursive: true }); await writeFile(join(out, f), data); done.push(f) }
   // iconos del sitio: celdas amarillas, junta ancha, sobre baldosa negra
   const fav = markSvg({ bg: K, radius: 22, small: true })
