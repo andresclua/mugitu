@@ -95,7 +95,7 @@ home(root, { signal, revealed }) {
     .tweenFromTo(charsOf('.s3 .big'), { yPercent: [115, 0], lag: 0.02, duration: 0.5, easing: 'out3' }, '<')
     .tweenTo(U, { core: 1, duration: 1.1, easing: 'out3' }, '<')
     .tweenFromTo('.meter', { autoAlpha: [0, 1], duration: 0.3 }, '<')
-    .tweenFromTo(U, { kb: [0, 14.6], duration: 1, easing: 'out3' }, '<')
+    .tweenFromTo(U, { kb: [0, 14.5], duration: 1, easing: 'out3' }, '<')
     .label('nucleo')
     .tweenTo('.meter', { autoAlpha: 0.0001, duration: 0.4 }, '+=0.9');
 

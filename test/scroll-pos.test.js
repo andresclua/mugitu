@@ -25,3 +25,8 @@ test('pin without its import throws a clear error', async () => {
   const { scrollZone } = await import('../src/scroll.js')
   assert.throws(() => scrollZone({ el: null, pin: true }), /Use of 'pin' needs: import 'mugitu\/pin'/)
 })
+
+test('markers without its import throws a clear error', async () => {
+  const { scrollZone } = await import('../src/scroll.js')
+  assert.throws(() => scrollZone({ el: null, markers: true }), /Use of 'markers' needs: import 'mugitu\/markers'/)
+})

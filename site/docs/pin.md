@@ -47,6 +47,7 @@ h2 { font-size: 40px; margin: 0 }
 import { tweenTo } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/pin'
+import 'mugitu/markers'
 
 tweenTo('.intro h2', {
   scale: 1.5,
@@ -115,6 +116,7 @@ scrollZone({
 ```js demo
 import { scrollZone } from 'mugitu/scroll'
 import 'mugitu/pin'
+import 'mugitu/markers'
 
 // pinned 20 px below the top of the demo, for the height of .steps
 scrollZone({
@@ -193,6 +195,7 @@ tweenTo('.gallery .track', {
 import { tweenTo } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/pin'
+import 'mugitu/markers'
 
 tweenTo('.gallery .track', {
   xPercent: -75,
@@ -235,6 +238,7 @@ h2 { font-size: 40px; margin: 0 }
 import { sequence } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/pin'
+import 'mugitu/markers'
 
 sequence({ scroll: { markers: true, el: '.chapter', pin: true, to: '+=900', attached: true, anticipatePin: 1 } })
   .tweenFrom('.chapter .title', { y: 60, autoAlpha: 0 })
@@ -289,6 +293,7 @@ document.querySelectorAll('.stack .card').forEach(card => {
 ```js demo
 import { scrollZone } from 'mugitu/scroll'
 import 'mugitu/pin'
+import 'mugitu/markers'
 
 document.querySelectorAll('.stack .card').forEach(card => {
   scrollZone({ markers: true, el: card, pin: true, pinSpacing: false, to: '+=100%' })
@@ -298,7 +303,7 @@ document.querySelectorAll('.stack .card').forEach(card => {
 ## Tips
 
 - Pin a wrapper, not the element you animate with `x`, `y` or `scale`. The pin writes `position`, `top`, `left`, size and `translate`; your tween writes `transform`. They don't clash, but a wrapper keeps the layout easier to reason about.
-- Turn on `markers: true` while you build. It shows where each zone starts and ends.
+- Turn on `markers: true` (with `import 'mugitu/markers'`) while you build. It shows where each zone starts and ends.
 - Create pins from top to bottom, in page order. Each pin changes the height of the page below it.
 
 See it in a real layout → [steps that stay](/examples/pin/).

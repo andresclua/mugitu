@@ -4,7 +4,7 @@ description: The single frame loop behind every mugitu animation: its phases, en
 group: Core
 order: 5
 import: import { engine } from 'mugitu'
-size: 9.99 kB gz (core)
+size: 10.00 kB gz (core)
 ---
 
 ## Overview

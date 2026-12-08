@@ -1,7 +1,7 @@
 {
- "measured": "2026-12-07",
+ "measured": "2026-12-08",
  "versions": {
-  "mugitu": "0.1.0-dev",
+  "mugitu": "0.0.3",
   "gsap": "3.15.1",
   "anime": "5.0.0",
   "motion": "15.0.1"
@@ -13,7 +13,7 @@
    "libs": {
     "mugitu": {
      "imports": "tweenTo",
-     "kB": 8.761
+     "kB": 8.775
     },
     "gsap": {
      "imports": "gsap.to",
@@ -35,7 +35,7 @@
    "libs": {
     "mugitu": {
      "imports": "sequence",
-     "kB": 9.93
+     "kB": 9.944
     },
     "gsap": {
      "imports": "gsap.timeline",
@@ -57,7 +57,7 @@
    "libs": {
     "mugitu": {
      "imports": "tweenTo + scroll",
-     "kB": 12.166
+     "kB": 11.947
     },
     "gsap": {
      "imports": "gsap.to + ScrollTrigger",
@@ -79,7 +79,7 @@
    "libs": {
     "mugitu": {
      "imports": "tweenTo + scroll + pin",
-     "kB": 13.103
+     "kB": 12.972
     },
     "gsap": {
      "imports": "gsap.to + ScrollTrigger",
@@ -95,7 +95,7 @@
    "libs": {
     "mugitu": {
      "imports": "split + tweenFrom",
-     "kB": 10.744
+     "kB": 10.766
     },
     "gsap": {
      "imports": "SplitText + gsap.from",
@@ -114,7 +114,7 @@
    "libs": {
     "mugitu": {
      "imports": "alter",
-     "kB": 14.087
+     "kB": 14.165
     },
     "gsap": {
      "imports": "Flip",
@@ -136,7 +136,7 @@
    "libs": {
     "mugitu": {
      "imports": "svg (trace)",
-     "kB": 14.957
+     "kB": 14.972
     },
     "gsap": {
      "imports": "DrawSVG",
@@ -158,7 +158,7 @@
    "libs": {
     "mugitu": {
      "imports": "svg (morph)",
-     "kB": 14.96
+     "kB": 14.976
     },
     "gsap": {
      "imports": "MorphSVG",
@@ -177,7 +177,7 @@
    "libs": {
     "mugitu": {
      "imports": "path (along)",
-     "kB": 12.637
+     "kB": 12.72
     },
     "gsap": {
      "imports": "MotionPath",
@@ -196,7 +196,7 @@
    "libs": {
     "mugitu": {
      "imports": "text (scramble)",
-     "kB": 10.72
+     "kB": 10.734
     },
     "gsap": {
      "imports": "ScrambleText",
@@ -215,7 +215,7 @@
    "libs": {
     "mugitu": {
      "imports": "drag + fling",
-     "kB": 13.676
+     "kB": 13.689
     },
     "gsap": {
      "imports": "Draggable + Inertia",
@@ -237,7 +237,7 @@
    "libs": {
     "mugitu": {
      "imports": "gesture",
-     "kB": 3.077
+     "kB": 3.075
     },
     "gsap": {
      "imports": "Observer",
@@ -253,7 +253,7 @@
    "libs": {
     "mugitu": {
      "imports": "launch",
-     "kB": 9.3
+     "kB": 9.304
     },
     "gsap": {
      "imports": "Physics2D",

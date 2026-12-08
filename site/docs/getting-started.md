@@ -4,7 +4,7 @@ description: Install mugitu, write your first animation, learn the few rules eve
 group: Start
 order: 1
 import: import { tweenTo, sequence } from 'mugitu'
-size: 9.99 kB gz (core)
+size: 10.00 kB gz (core)
 ---
 
 ## What mugitu is
@@ -287,9 +287,9 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 
 | module | import | size |
 |---|---|---|
-| [tween](/docs/tween) | `mugitu` | 9.99 kB (core) |
+| [tween](/docs/tween) | `mugitu` | 10.00 kB (core) |
 | [sequence](/docs/sequence) | `mugitu` | in the core |
-| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.94 kB (snap, `mugitu/snap`, adds 0.50 kB more) |
+| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.43 kB (snap, `mugitu/snap`, adds 0.50 kB more; markers, `mugitu/markers`, 0.53 kB) |
 | [pin](/docs/pin) | `mugitu/pin` | adds 0.94 kB to core + scroll (14.59 kB together) |
 | [split](/docs/split) | `mugitu/split` | adds 1.97 kB |
 | [alter](/docs/alter) | `mugitu/alter` | adds 4.15 kB |

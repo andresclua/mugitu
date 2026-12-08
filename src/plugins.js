@@ -1,7 +1,7 @@
 // Modules register their option keys (scroll…) and properties (trace…) here when imported.
 const options = new Map(), props = new Map()
 const KNOWN = {
-  scroll: 'mugitu/scroll', pin: 'mugitu/pin', snap: 'mugitu/snap',
+  scroll: 'mugitu/scroll', pin: 'mugitu/pin', snap: 'mugitu/snap', markers: 'mugitu/markers',
   trace: 'mugitu/svg', morph: 'mugitu/svg', along: 'mugitu/path',
   write: 'mugitu/text', scramble: 'mugitu/text', flingTo: 'mugitu/fling', launch: 'mugitu/physics'
 }

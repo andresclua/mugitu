@@ -124,6 +124,7 @@ export class Zone {
   constructor(vars, anim) {
     if (vars.pin && !optionHandler('pin')) requireModule('pin')
     if (vars.snap != null && !optionHandler('snap')) requireModule('snap')
+    if (vars.markers && !optionHandler('markers')) requireModule('markers')
     this.vars = vars
     this.animation = anim || null
     this.el = toArray(vars.el)[0] || null
@@ -197,7 +198,7 @@ export class Zone {
     pin && pin.size()
     ip && (ip.size(), ip.update(ip.z._cur()))
     if (keep) { jump(sc, keep[0], keep[1]); readPos(this._s) }
-    if (this.vars.markers) this._markers(view)
+    if (this.vars.markers) optionHandler('markers')(this, view)
     if (this._ready) {
       const a = this.animation
       // remeasure: read the start values again from the start state, then draw where the animation was
@@ -205,32 +206,6 @@ export class Zone {
       call(this._on.refresh, this)
       this._update(this._cur(), true)
     }
-  }
-
-  // four marks: where the zone starts and ends in the content, and the two screen lines they meet
-  _markers(view) {
-    const s = this._s, x = this._x, from = this._from, to = this._to, o = this.vars.markers, ind = o.indent || 0
-    // like the reference: a start label sits over its line and an end label under it; startColor paints both starts,
-    // endColor both ends; the screen labels keep `indent` from the edge and the element labels sit beside them
-    const m = this._m ||= ['start', 'end', 'screen-start', 'screen-end'].map((k, i) => {
-      const e = document.createElement('div'), c = (i % 2 ? o.endColor : o.startColor) || (i % 2 ? 'red' : 'green')
-      e.dataset.mugituMarker = k
-      e.textContent = k
-      e.style.cssText = `position:${i > 1 && s.win ? 'fixed' : 'absolute'};z-index:9999;font:11px/1.4 ui-monospace,monospace;padding:2px 6px;white-space:nowrap;pointer-events:none;color:${c};background:color-mix(in srgb,${c} 15%,transparent);border:0 solid;border-${x ? (i == 2 ? 'right' : 'left') : i % 2 ? 'top' : 'bottom'}-width:1px`
-      ;(s.win ? document.body : s.sc).append(e)
-      return e
-    })
-    // in a scroller the marks are placed against it, so a static one becomes relative until revert
-    if (!s.win && this._mp == null && getComputedStyle(s.sc).position == 'static') { this._mp = s.sc.style.position; s.sc.style.position = 'relative' }
-    const scr = sp => typeof sp === 'object' && sp.screen != null ? edge(sp.screen, view) : 0
-    const far = ind + (x ? m[2].offsetHeight : m[2].offsetWidth)
-    this._ms = [scr(from), scr(to)]
-    ;[this.start + scr(from), this.end + scr(to), ...this._ms].forEach((v, i) => {
-      const st = m[i].style
-      st[x ? 'left' : 'top'] = v + 'px'
-      st[x ? 'bottom' : 'right'] = (i > 1 ? ind : far) + 'px'
-      st.transform = x ? (i == 2 ? 'translateX(-100%)' : '') : i % 2 ? '' : 'translateY(-100%)'
-    })
   }
 
   _update(pos, force) {

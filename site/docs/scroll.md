@@ -4,7 +4,7 @@ description: Tie tweens and sequences to the scroll position. Start, end, action
 group: Scroll
 order: 1
 import: import 'mugitu/scroll'
-size: +3.94 kB gz over the core
+size: +3.43 kB gz over the core
 ---
 
 ## Scroll
@@ -35,6 +35,7 @@ Scroll inside the demo:
 ```js demo
 import { tweenFrom } from 'mugitu'
 import 'mugitu/scroll'
+import 'mugitu/markers'
 
 tweenFrom('.card', {
   y: 40,
@@ -103,6 +104,7 @@ Here `.hero` starts at the top, so the zone runs from the first pixel of scroll:
 ```js demo
 import { tweenTo } from 'mugitu'
 import 'mugitu/scroll'
+import 'mugitu/markers'
 
 tweenTo('.hero .img', {
   scale: 2.5,
@@ -132,7 +134,7 @@ tweenTo('.hero .img', {
 | `friction` | number (s) | `0` | with `attached`: seconds the animation takes to catch up with the scroll |
 | `toggleClass` | string \| `{ targets, className }` | none | a class added while the zone is active (on `el` when a string) |
 | `once` | boolean | `false` | the zone kills itself after its first `leave` |
-| `markers` | boolean or `{ startColor, endColor, indent }` | `false` | draws four labelled lines: `start`, `end`, `screen-start`, `screen-end`. `startColor` paints both starts, `endColor` both ends, and `indent` moves the labels in from the edge, in px |
+| `markers` | boolean or `{ startColor, endColor, indent }` | `false` | draws four labelled lines: `start`, `end`, `screen-start`, `screen-end`. `startColor` paints both starts, `endColor` both ends, and `indent` moves the labels in from the edge, in px. Needs `import 'mugitu/markers'` (a debugging aid, 0.4 kB, leave it out of production) |
 | `remeasure` | boolean | `false` | reads the animation's start values again on every refresh |
 | `fastEnd` | boolean | `false` | when you scroll out faster than 2500 px/s, the animation jumps to its end |
 | `inPin` | element or selector | none | the pinned element this zone sits inside, so its positions are measured correctly |
@@ -205,6 +207,7 @@ Scroll down and back up: the log shows each event, the box plays, pauses, resume
 ```js demo
 import { tweenTo } from 'mugitu'
 import 'mugitu/scroll'
+import 'mugitu/markers'
 
 const log = document.querySelector('.log')
 tweenTo('.badge', {
@@ -270,6 +273,7 @@ Scroll fast, then stop: with `friction` the boxes catch up a moment later.
 ```js demo
 import { sequence } from 'mugitu'
 import 'mugitu/scroll'
+import 'mugitu/markers'
 
 sequence({ scroll: { markers: true, el: '.story', attached: true, friction: 0.4 } })
   .tweenTo('.story .a', { x: 150 })
@@ -310,6 +314,7 @@ The bar turns pink while `.pricing` is in its zone:
 
 ```js demo
 import { scrollZone } from 'mugitu/scroll'
+import 'mugitu/markers'
 
 scrollZone({
   markers: true,
@@ -493,6 +498,7 @@ Scroll a little and let go: the scroll settles on the nearest label.
 import { sequence } from 'mugitu'
 import 'mugitu/scroll'
 import 'mugitu/snap'
+import 'mugitu/markers'
 
 sequence({
   scroll: {
@@ -543,6 +549,7 @@ tweenFromTo('.progress', {
 ```js demo
 import { tweenFromTo } from 'mugitu'
 import 'mugitu/scroll'
+import 'mugitu/markers'
 
 tweenFromTo('.progress', {
   scaleX: [0, 1],
@@ -581,6 +588,7 @@ main { display: grid; gap: 16px; width: min(100%, 520px) }
 ```js demo
 import { tweenTo } from 'mugitu'
 import { scrollZone } from 'mugitu/scroll'
+import 'mugitu/markers'
 
 scrollZone({
   markers: true,

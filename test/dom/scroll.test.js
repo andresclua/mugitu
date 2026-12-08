@@ -2,6 +2,7 @@ import { test, ok, eq, near, html } from './assert.js'
 import { loadRef } from './ref.js'
 import { tweenTo, tweenFrom, read } from '/src/index.js'
 import { scrollZone } from '/src/scroll.js'
+import '/src/markers.js'
 
 const TALL = '<div style="height:1500px"></div><div class="a" style="height:300px;margin:0 20px"></div><div style="height:500px"></div><div class="b" style="height:200px"></div><div style="height:2000px"></div>'
 

@@ -5,7 +5,7 @@ import { readFile, writeFile, readdir, rm } from 'node:fs/promises'
 const cacheFile = new URL('./mangle-cache.json', import.meta.url)
 const mangleCache = JSON.parse(await readFile(cacheFile, 'utf8').catch(() => '{}'))
 const common = { bundle: true, external: ['react'], minify: true, target: 'es2020', logLevel: 'warning', mangleProps: /^_[a-z]/i, mangleCache }
-const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling', 'drag', 'gesture', 'launch', 'physics', 'bridge', 'auto', 'react']
+const entries = ['index', 'utils', 'scroll', 'pin', 'snap', 'markers', 'split', 'alter', 'svg', 'svg-even', 'path', 'text', 'fling', 'drag', 'gesture', 'launch', 'physics', 'bridge', 'auto', 'react']
 
 await rm('dist', { recursive: true, force: true }) // old chunk hashes would pile up
 
@@ -23,7 +23,7 @@ for (const f of [...entries.map(n => `${n}.mjs`), ...chunks]) {
 // IIFE (a <script> without a bundler): global `mugitu`; the scroll file carries the core, scroll, pin and snap
 const iife = await build({ ...common, entryPoints: ['src/index.js'], format: 'iife', globalName: 'mugitu', outfile: 'dist/mugitu.iife.js' })
 const iifeScroll = await build({ ...common, format: 'iife', globalName: 'mugitu', outfile: 'dist/mugitu-scroll.iife.js',
-  stdin: { contents: "export * from './index.js'; export { scrollZone, scrollTo } from './scroll.js'; import './pin.js'; import './snap.js'", resolveDir: 'src' } })
+  stdin: { contents: "export * from './index.js'; export { scrollZone, scrollTo } from './scroll.js'; import './pin.js'; import './snap.js'; import './markers.js'", resolveDir: 'src' } })
 // auto without a bundler: everything auto uses, and auto itself, in one <script>
 const iifeAuto = await build({ ...common, format: 'iife', globalName: 'mugitu', outfile: 'dist/mugitu-auto.iife.js',
   stdin: { contents: "export * from './index.js'; export { scrollZone, scrollTo } from './scroll.js'; export { split } from './split.js'; export { physics, bridge } from './physics.js'; import './launch.js'; export { auto } from './auto.js'", resolveDir: 'src' } })

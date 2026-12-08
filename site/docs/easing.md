@@ -4,7 +4,7 @@ description: Every easing curve in mugitu: named curves, cubic-bezier arrays, yo
 group: Core
 order: 3
 import: import { spring, back, elastic, steps } from 'mugitu'
-size: 9.99 kB gz (core)
+size: 10.00 kB gz (core)
 ---
 
 ## Overview

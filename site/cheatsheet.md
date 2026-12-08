@@ -54,7 +54,7 @@ One line per item: `` - `code` | short note | anchor on the docs page ``. The bu
 - `scroll: { attached: true, friction: 0.4 }` | scrubs with a delay | attached-to-the-scroll
 - `scroll: { toggleClass: 'on', once: true }` | a class, one time | options
 - `scroll: { axis: 'x', scroller: '.box' }` | sideways, inside a box | options
-- `scroll: { markers: true }` | see start and end | options
+- `scroll: { markers: true }` | see start and end, with `import 'mugitu/markers'` | options
 - `scrollZone({ el: '.pricing', on: { enter, leave } })` | a zone with no tween | scrollzone
 - `zone.progress  zone.direction  zone.velocity` | read it | the-zone-object
 - `zone.refresh()  zone.disable()  zone.revert()` | measure again, pause, undo | the-zone-object

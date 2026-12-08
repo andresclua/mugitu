@@ -4,7 +4,7 @@ description: Animate CSS, transforms, colors, SVG attributes and plain objects w
 group: Core
 order: 1
 import: import { tweenTo, tweenFrom, tweenFromTo, set } from 'mugitu'
-size: 9.99 kB gz (core)
+size: 10.00 kB gz (core)
 ---
 
 ## Overview

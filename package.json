@@ -1,6 +1,6 @@
 {
   "name": "mugitu",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Small, tree-shakeable animation library: tweens, sequences, scroll and more.",
   "type": "module",
   "license": "MIT",
@@ -9,8 +9,10 @@
     "./dist/scroll.*",
     "./dist/pin.*",
     "./dist/snap.*",
+    "./dist/markers.*",
     "./src/scroll.js",
     "./src/pin.js",
+    "./src/markers.js",
     "./src/snap.js",
     "./dist/svg.*",
     "./dist/svg-even.*",
@@ -124,6 +126,11 @@
       "types": "./types/pin.d.ts",
       "import": "./dist/pin.mjs",
       "require": "./dist/pin.cjs"
+    },
+    "./markers": {
+      "types": "./types/markers.d.ts",
+      "import": "./dist/markers.mjs",
+      "require": "./dist/markers.cjs"
     },
     "./snap": {
       "types": "./types/snap.d.ts",
