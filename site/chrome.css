@@ -12,6 +12,7 @@
 #nav.site-nav .copy .ok{color:#fff447;margin-left:6px}
 #nav.site-nav .copy .ok:empty{display:none}
 @media(max-width:600px){#nav.site-nav{gap:12px;padding:0 14px}#nav.site-nav .logo{font-size:19px}#nav.site-nav .links{gap:12px;justify-content:flex-end}#nav.site-nav .links a{font-size:13px}#nav.site-nav .copy{display:none}}
+@media(max-width:440px){#nav.site-nav .links a[href="/#features"]{display:none}}
 
 footer.site-foot{position:relative;z-index:1;border-top:1px solid #2b2a24;padding:56px max(5vw,16px) 28px;color:#b3ae9f;font:14px/1.5 "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
 footer.site-foot a{color:#b3ae9f;text-decoration:none}

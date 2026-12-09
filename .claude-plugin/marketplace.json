@@ -1,0 +1,12 @@
+{
+  "name": "mugitu",
+  "description": "The mugitu skill: build and review web animations with mugitu.",
+  "owner": { "name": "Andrés Clúa", "url": "https://mugitu.js.org" },
+  "plugins": [
+    {
+      "name": "mugitu",
+      "source": "./",
+      "description": "Ask how to animate something and get mugitu code, or a page that runs. Also reviews motion code."
+    }
+  ]
+}

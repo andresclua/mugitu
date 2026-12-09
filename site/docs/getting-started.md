@@ -313,4 +313,5 @@ Everything exported by `mugitu` together is 11.14 kB. `tweenTo` alone is 8.77 kB
 - [Sequence](/docs/sequence): chain animations on one timeline
 - [Easing](/docs/easing) and the [easing editor](/tools/easing)
 - [Engine](/docs/engine): the frame loop
+- [The Claude skill](/skill): ask Claude how to animate something and get mugitu code
 - Blog: [Introducing mugitu](/blog/introducing-mugitu) and [You might not need an animation library](/blog/you-might-not-need-an-animation-library)

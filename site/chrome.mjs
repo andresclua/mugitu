@@ -12,7 +12,7 @@ const nf = ' data-no-pagefold'
 const copy = `<button type="button" class="btn copy" onclick="navigator.clipboard&&navigator.clipboard.writeText('npm i mugitu').then(()=>{this.lastChild.textContent='copied'})">npm i mugitu <span class="ok" aria-live="polite"></span></button>`
 
 export const nav = () => `<nav aria-label="Main" id="nav" class="site-nav"><a class="logo" href="/"><svg data-mark viewBox="0 0 100 100" aria-hidden="true">${markPaths(T0)}</svg>mugitu</a>
-<div class="links"><a href="/#features">Features</a><a href="/examples/"${nf}>Examples</a><a href="/docs/"${nf}>Docs</a><a href="${DISCORD}" rel="noopener">Join Discord</a></div>
+<div class="links"><a href="/#features">Features</a><a href="/examples/"${nf}>Examples</a><a href="/docs/"${nf}>Docs</a><a href="/skill"${nf}>Skill</a><a href="${DISCORD}" rel="noopener">Join Discord</a></div>
 ${copy}</nav>`
 
 const col = (h, links) => `<div><b>${h}</b>${links.map(([t, href, own]) => `<a href="${href}"${own ? '' : nf}>${t}</a>`).join('')}</div>`
@@ -24,7 +24,7 @@ export const footer = () => `<footer class="site-foot">
 ${copy}</div>
 <div class="map" role="navigation" aria-label="Site map">
 ${col('Docs', [['Getting started', '/docs/getting-started'], ['Cheatsheet', '/cheatsheet/'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
-${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/'], ['Easing editor', '/tools/easing'], ['Compare', '/compare'], ['Blog', '/blog'], ['Changelog', '/changelog']])}
+${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/'], ['Easing editor', '/tools/easing'], ['Claude skill', '/skill'], ['Compare', '/compare'], ['Blog', '/blog'], ['Changelog', '/changelog']])}
 ${col('Community', [['Join Discord', DISCORD, 1], ['Instagram', INSTAGRAM, 1], ['GitHub', GITHUB, 1], ['Report a bug', GITHUB + '/issues', 1], ['npm', NPM, 1]])}
 </div>
 </div>

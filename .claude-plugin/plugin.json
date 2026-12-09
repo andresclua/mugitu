@@ -1,0 +1,10 @@
+{
+  "name": "mugitu",
+  "description": "Ask how to animate something and get mugitu code, or a page that runs. Also reviews motion code.",
+  "version": "1.0.0",
+  "author": { "name": "Andrés Clúa", "url": "https://mugitu.js.org" },
+  "homepage": "https://mugitu.js.org/skill",
+  "repository": "https://github.com/andresclua/mugitu",
+  "license": "MIT",
+  "keywords": ["animation", "motion", "mugitu", "design"]
+}

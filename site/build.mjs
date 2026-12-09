@@ -11,6 +11,7 @@ import { exampleMeta, filterNames, filterKey, matches, redirects } from './examp
 import { slugify, parseCheatsheet, checkLinks, headingIds } from './cheatsheet.mjs'
 import { writeAssets, ogSvg, png } from './brand/assets.mjs'
 import { ogTitle, ogName, headTags } from './brand/og.mjs'
+import { zip } from './zip.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.env.SITE_OUT || join(root, '_site'), here = join(root, 'site')
 const SITE = 'https://mugitu.js.org'
@@ -118,7 +119,7 @@ await mkdir(join(out, 'docs'), { recursive: true })
 await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
   path: '/docs', cur: null, docs: true,
-  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p></header>
+  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p><p class="dl"><a class="btn fill" href="/skill">Get the Claude skill</a> <span>Ask Claude how to animate something and get mugitu code, or a page that runs.</span></p></header>
 ${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
 urls.unshift('/docs')
@@ -208,7 +209,7 @@ const examples = (await Promise.all(exFiles.map(async f => {
   return { slug, ...meta, order: +meta.order, tags: (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean), html }
 }))).sort((a, b) => a.order - b.order)
 await cp(join(here, 'examples.css'), join(out, 'examples.css'))
-if (await exists(join(here, 'examples/img'))) await cp(join(here, 'examples/img'), join(out, 'examples/img'), { recursive: true })
+if (await stat(join(here, 'examples/img')).catch(() => null)) await cp(join(here, 'examples/img'), join(out, 'examples/img'), { recursive: true })
 const tagsOf = e => [e.category, ...e.tags.filter(t => t !== e.category)]
 for (const [i, e] of examples.entries()) {
   const next = examples[(i + 1) % examples.length], path = `/examples/${e.slug}`
@@ -295,6 +296,20 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   urls.push(pg.path)
 }
 
+// ---- the Claude skill: skills/mugitu gets the docs and examples as its reference (so it never lags the API);
+// /mugitu-skill.zip is the same folder, for people who upload skills in the Claude app
+{
+  const sk = join(here, '../skills/mugitu'), ref = join(sk, 'reference')
+  await rm(ref, { recursive: true, force: true })
+  for (const d of ['docs', 'examples']) {
+    await mkdir(join(ref, d), { recursive: true })
+    for (const f of (await readdir(join(here, d))).filter(f => f.endsWith('.md') && f !== 'README.md')) await cp(join(here, d, f), join(ref, d, f))
+  }
+  const files = [], walk = async dir => { for (const e of await readdir(dir, { withFileTypes: true })) if (!e.name.startsWith('.')) e.isDirectory() ? await walk(join(dir, e.name)) : files.push({ name: 'mugitu/' + relative(sk, join(dir, e.name)), data: await readFile(join(dir, e.name)) }) }
+  await walk(sk)
+  await writeFile(join(out, 'mugitu-skill.zip'), zip(files.sort((a, b) => a.name < b.name ? -1 : 1)))
+}
+
 // ---- /changelog (site/changelog.md) and /blog (site/blog/<slug>.md with title, description, date), in the docs look
 {
   const page = (path, title, description, body) => mkdir(join(out, path), { recursive: true }).then(() => writeFile(join(out, path, 'index.html'), shell({ title, description, path, cur: path, bare: true, body })))
@@ -302,6 +317,9 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   await page('/changelog', 'mugitu changelog: what changed in each version', 'Every release of mugitu on npm and what it changed.',
     `<article>${head('<a href="/docs/">docs</a> / changelog', 'Changelog', 'Every version on npm and what it changed. Sizes are minified and gzipped.')}<div class="prose">${marked.parse(await readFile(join(here, 'changelog.md'), 'utf8'))}</div></article>`)
   urls.push('/changelog')
+  await page('/skill', 'The mugitu skill for Claude: ask how to animate it', 'A Claude skill that knows mugitu: designers describe an effect and get a page that runs, developers get the code for their project. Free download.',
+    `<article>${head('<a href="/docs/">docs</a> / skill', 'Ask Claude how to animate it', 'A skill that teaches Claude mugitu and when motion helps. Describe the effect, get it running.')}<p class="dl"><a class="btn fill big" href="/mugitu-skill.zip" download>Download the skill (.zip)</a> <span>Free, MIT. For the Claude app and Claude Code.</span></p><div class="prose">${marked.parse(await readFile(join(here, 'skill.md'), 'utf8'))}</div></article>`)
+  urls.push('/skill')
   const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
   const posts = await Promise.all((await readdir(join(here, 'blog'))).filter(f => f.endsWith('.md')).map(async f => {
     const src = await readFile(join(here, 'blog', f), 'utf8'), m = src.match(/^---\n([\s\S]*?)\n---\n/)
