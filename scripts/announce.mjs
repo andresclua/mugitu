@@ -5,6 +5,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const SITE = 'https://mugitu.js.org', hook = process.env.DISCORD_WEBHOOK
+// --check: says whether the secret looks like a webhook and whether Discord knows it, without printing it
+if (process.argv[2] === '--check') {
+  const h = (hook || '').trim()
+  console.log(`set: ${!!hook}, length: ${(hook || '').length}, trimmed differs: ${h !== hook}, webhook shape: ${/^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(h)}`)
+  const r = await fetch(h).then(r => r.json().then(j => `GET ${r.status}, name: ${j.name}`), e => `GET failed: ${e.cause?.code || e.name}`)
+  console.log(r); process.exit(0)
+}
 let [from, to = 'HEAD'] = process.argv.slice(2)
 if (!from || /^0+$/.test(from)) from = `${to}~1`
 const added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', from, to, '--', 'site/blog/'], { encoding: 'utf8' })
