@@ -250,12 +250,18 @@ const FLOWS = {
         const drag = await f.$('[data-drag-demo]')
         if (drag && !still) {
           // press in the middle of the part of it that is on screen (a track can be wider than the screen)
-          const b = await drag.boundingBox(), t0 = await drag.evaluate(e => getComputedStyle(e).transform), vp = page.viewport()
+          // data-drag-demo="<selector>": the drag changes that element's text (a slide counter) instead of moving the element
+          const look = e => { const s = e.getAttribute('data-drag-demo'); return s ? e.querySelector(s)?.textContent : getComputedStyle(e).transform }
+          const b = await drag.boundingBox(), t0 = await drag.evaluate(look), vp = page.viewport()
           const cx = (Math.max(b.x, 0) + Math.min(b.x + b.width, vp.width)) / 2, cy = (Math.max(b.y, 0) + Math.min(b.y + b.height, vp.height)) / 2
           await page.mouse.move(cx, cy); await page.mouse.down()
-          for (let i = 1; i <= 8; i++) { await page.mouse.move(cx - i * 15, cy); await wait(16) }
+          // a slider has to be dragged past a quarter of its width to change slide
+          const step = await drag.evaluate(e => e.getAttribute('data-drag-demo') ? 40 : 15)
+          for (let i = 1; i <= 8; i++) { await page.mouse.move(cx - i * step, cy); await wait(16) }
           await page.mouse.up(); await wait(400)
-          must(t0 !== await drag.evaluate(e => getComputedStyle(e).transform), `${h}: dragging [data-drag-demo] did not move it`)
+          // a slide counter changes when the transition lands: give it up to 2 s
+          for (let t = 0; t < 2000 && t0 === await drag.evaluate(look); t += 100) await wait(100)
+          must(t0 !== await drag.evaluate(look), `${h}: dragging [data-drag-demo] did not move it`)
         }
       }
     }

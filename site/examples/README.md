@@ -11,4 +11,4 @@ Each `<slug>.md` becomes `/examples/<slug>/` (site/build.mjs). Front matter, one
 The body is one group of ```` ```html demo ````, ```` ```css demo ```` and ```` ```js demo ```` blocks (site/demo.mjs),
 then any paragraphs. The demo runs large, with its code below. Images go in `img/` and are served from `/examples/img/`.
 
-Every example ends in one product CTA marked `data-cta` (an `<a>` or `<button>`). A draggable demo puts `data-drag-demo` on what you drag.
+Every example ends in one product CTA marked `data-cta` (an `<a>` or `<button>`). A draggable demo puts `data-drag-demo` on what you drag. When the drag changes a slide instead of moving the element, give it the selector of what changes: `data-drag-demo=".num"`.

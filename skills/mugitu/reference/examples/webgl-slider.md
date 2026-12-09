@@ -8,7 +8,7 @@ order: 22
 ---
 
 ```html demo
-<main class="slider" data-drag-demo tabindex="0" aria-roledescription="carousel" aria-label="Field Notes: drag, swipe or use the arrow keys">
+<main class="slider" data-drag-demo=".num" tabindex="0" aria-roledescription="carousel" aria-label="Field Notes: drag, swipe or use the arrow keys">
   <canvas aria-hidden="true"></canvas>
   <div class="shade"></div>
   <section class="copy" aria-live="polite">
@@ -144,11 +144,17 @@ function write(i, dir) {
   tweenFromTo('.num', { yPercent: [100 * dir, 0], duration: 0.7 * time, easing: 'out4' })
 }
 // the active bar fills in AUTO seconds, then plays the next slide
+// with reduced motion nothing plays on its own; keyboard focus inside the slider pauses it
+let auto, held = false
 function autoplay(i) {
-  bars.forEach((b, k) => k !== i && tweenTo(b, { '--fill': k < i ? 1 : 0, duration: 0.4 }))
+  bars.forEach((b, k) => (still || k !== i) && tweenTo(b, { '--fill': k <= i && (still || k < i) ? 1 : 0, duration: still ? 0 : 0.4 }))
   dots.forEach((d, k) => d.setAttribute('aria-current', k === i))
-  tweenFromTo(bars[i], { '--fill': [0, 1], duration: AUTO, easing: 'linear', onComplete: () => go(cur + 1, 1) })
+  if (still) return
+  auto = tweenFromTo(bars[i], { '--fill': [0, 1], duration: AUTO, easing: 'linear', onComplete: () => go(cur + 1, 1) })
+  if (held) auto.pause()
 }
+slider.addEventListener('focusin', () => { held = true; auto?.pause() })
+slider.addEventListener('focusout', e => { if (!slider.contains(e.relatedTarget)) { held = false; auto?.resume() } })
 
 // ---- one change: fade the old text, wipe the picture (from where a drag left it), write the new text
 let busy = false
