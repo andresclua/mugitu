@@ -9,6 +9,7 @@ const SITE = 'https://mugitu.js.org', hook = process.env.DISCORD_WEBHOOK
 if (process.argv[2] === '--check') {
   const h = (hook || '').trim()
   console.log(`set: ${!!hook}, length: ${(hook || '').length}, trimmed differs: ${h !== hook}, webhook shape: ${/^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(h)}`)
+  console.log(`starts https://: ${h.startsWith('https://')}, has discord: ${h.includes('discord')}, has /api/webhooks/: ${h.includes('/api/webhooks/')}, slashes: ${(h.match(/\//g) || []).length}, spaces: ${/\s/.test(h)}, quotes or <>: ${/["'<>`]/.test(h)}, non-ascii: ${/[^\x20-\x7e]/.test(h)}`)
   const r = await fetch(h).then(r => r.json().then(j => `GET ${r.status}, name: ${j.name}`), e => `GET failed: ${e.cause?.code || e.name}`)
   console.log(r); process.exit(0)
 }
