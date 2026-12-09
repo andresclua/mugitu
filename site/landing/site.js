@@ -213,8 +213,12 @@ home(root, { signal, revealed }) {
       svg: (() => { const p = $('#tr'), L = p.getTotalLength();
         return sequence({ paused: true })
           .tweenFromTo(p, { strokeDasharray: [L + ' ' + L, L + ' ' + L], strokeDashoffset: [L, 0], duration: 1, easing: 'inOut2' })
-          .tweenTo('#mo', { d: 'M420 130 C 470 40, 560 70, 540 130 C 520 200, 430 210, 420 130', fill: '#fff447', duration: 1 }, 0); })(),
-      path: (() => { const v = $('#pvis'); return tweenFromTo('#tok', { x: [0.05, 0.25, 0.5, 0.7, 0.97].map(f => f * v.clientWidth), y: [0.81, 0.3, 0.62, 0.35, 0.77].map(f => f * v.clientHeight), scale: [0.6, 1.4, 1, 1.4, 0.6], duration: 1, easing: 'linear', paused: true }); })()
+          .tweenTo('#mo', { d: 'M380 70 C 395 15, 480 20, 470 70 C 462 120, 392 126, 380 70', fill: '#fff447', duration: 1 }, 0); })(),
+      // the token rides the dashed path itself: a point at each length, scaled like the svg (viewBox 600×260, preserveAspectRatio none)
+      path: (() => { const v = $('#pvis'), p = v.querySelector('path'), tok = $('#tok'), L = p.getTotalLength(), o = { t: 0 };
+        const put = () => { const q = p.getPointAtLength(o.t * L); tok.style.transform = `translate(${q.x * v.clientWidth / 600}px,${q.y * v.clientHeight / 260}px) scale(${0.6 + 0.6 * Math.sin(Math.PI * o.t)})`; };
+        put(); addEventListener('resize', put);
+        return tweenTo(o, { t: 1, duration: 1, easing: 'linear', paused: true, onUpdate: put }); })()
     };
     let alterState = false;
     const local = i => (p) => utils.clamp(0, 1, p * (n - 1) - i + 0.9);
