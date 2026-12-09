@@ -1,0 +1,19 @@
+name: Announce blog posts on Discord
+on:
+  push:
+    branches: [main]
+    paths: ['site/blog/*.md']
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/announce.mjs ${{ github.event.before }} ${{ github.sha }}
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}

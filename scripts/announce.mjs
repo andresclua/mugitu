@@ -1,0 +1,33 @@
+// announces new blog posts on Discord: node scripts/announce.mjs <from-sha> <to-sha>, with DISCORD_WEBHOOK set.
+// A post added between the two commits is announced once its page is live, only if its date is from the last
+// 3 days (a backdated post goes up quietly). Run by .github/workflows/blog-discord.yml on every push to main.
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
+const SITE = 'https://mugitu.js.org', hook = process.env.DISCORD_WEBHOOK
+let [from, to = 'HEAD'] = process.argv.slice(2)
+if (!from || /^0+$/.test(from)) from = `${to}~1`
+const added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', from, to, '--', 'site/blog/'], { encoding: 'utf8' })
+  .split('\n').filter(f => /^site\/blog\/[^/]+\.md$/.test(f))
+
+for (const f of added) {
+  const m = readFileSync(f, 'utf8').match(/^---\n([\s\S]*?)\n---\n/)
+  const meta = Object.fromEntries((m?.[1] || '').split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
+  const slug = f.slice(10, -3), url = `${SITE}/blog/${slug}`
+  if (!meta.title || !meta.date) { console.log(`${f}: no title or date, skipped`); continue }
+  if (Date.now() - new Date(meta.date + 'T23:59:59Z') > 3 * 864e5) { console.log(`${f}: dated ${meta.date}, not announced`); continue }
+  // wait for Netlify: up to 15 minutes for the page to answer with its title
+  let live = false
+  for (let i = 0; i < 90 && !live; i++) {
+    live = await fetch(url + '/').then(r => r.ok && r.text()).then(t => !!t && t.includes(meta.title.replace(/&/g, '&amp;')), () => false)
+    if (!live) await new Promise(r => setTimeout(r, 10000))
+  }
+  if (!live) { console.error(`${url}: not live after 15 minutes`); process.exitCode = 1; continue }
+  if (!hook) { console.log(`would announce ${url} (no DISCORD_WEBHOOK)`); continue }
+  const res = await fetch(hook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+    content: 'New on the blog',
+    embeds: [{ title: meta.title, description: meta.description, url, color: 0xfff447, image: { url: `${SITE}/og/blog-${slug}.png` } }]
+  }) })
+  console.log(`${url}: ${res.ok ? 'announced' : 'Discord answered ' + res.status}`)
+  if (!res.ok) process.exitCode = 1
+}
