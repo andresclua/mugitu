@@ -295,6 +295,31 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   urls.push(pg.path)
 }
 
+// ---- /changelog (site/changelog.md) and /blog (site/blog/<slug>.md with title, description, date), in the docs look
+{
+  const page = (path, title, description, body) => mkdir(join(out, path), { recursive: true }).then(() => writeFile(join(out, path, 'index.html'), shell({ title, description, path, cur: path, bare: true, body })))
+  const head = (crumb, h, lead) => `<header class="doc-h"><p class="crumb">${crumb}</p><h1>${esc(h)}</h1><p class="lead">${lead}</p></header>`
+  await page('/changelog', 'mugitu changelog: what changed in each version', 'Every release of mugitu on npm and what it changed.',
+    `<article>${head('<a href="/docs/">docs</a> / changelog', 'Changelog', 'Every version on npm and what it changed. Sizes are minified and gzipped.')}<div class="prose">${marked.parse(await readFile(join(here, 'changelog.md'), 'utf8'))}</div></article>`)
+  urls.push('/changelog')
+  const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+  const posts = await Promise.all((await readdir(join(here, 'blog'))).filter(f => f.endsWith('.md')).map(async f => {
+    const src = await readFile(join(here, 'blog', f), 'utf8'), m = src.match(/^---\n([\s\S]*?)\n---\n/)
+    const meta = Object.fromEntries((m?.[1] || '').split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
+    for (const k of ['title', 'description', 'date']) if (!meta[k]) throw new Error(`site/blog/${f}: no ${k}`)
+    return { slug: f.slice(0, -3), ...meta, html: marked.parse(src.slice(m[0].length)) }
+  }))
+  posts.sort((a, b) => b.date.localeCompare(a.date))
+  for (const p of posts) {
+    await page(`/blog/${p.slug}`, `${p.title} · mugitu blog`, p.description,
+      `<article>${head(`<a href="/blog/">blog</a> / <time datetime="${p.date}">${day(p.date)}</time>`, p.title, esc(p.description))}<div class="prose">${p.html}</div></article>`)
+    urls.push(`/blog/${p.slug}`)
+  }
+  await page('/blog', 'mugitu blog', 'News, releases and how-tos from mugitu.',
+    `${head('blog', 'Blog', 'News, releases and how-tos. For what changed in each version, see the <a href="/changelog">changelog</a>.')}<ul class="cards">${posts.map(p => `<li><a href="/blog/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>${day(p.date)}</small></a></li>`).join('')}</ul>`)
+  urls.push('/blog')
+}
+
 // ---- /brand: la marca y sus recursos; fuera del sitemap y de los buscadores (noindex en la página, Disallow en robots.txt)
 { const pg = await (await import(join(here, 'brand/page.mjs'))).default()
   await writeFile(join(out, 'brand/index.html'), shell({ ...pg, cur: pg.path, bare: true }))
@@ -322,11 +347,51 @@ await writeFile(join(out, 'robots.txt'), `User-agent: *\nDisallow: /brand\n\nSit
 
 // ---- Google Analytics (gtag.js) en el <head> de cada página de la web (no en las demos, que van en iframes). La primera
 // carga cuenta su page_view; los cambios de página de Pagefold los manda la propia web (site.js, docs-nav.js).
-const GA = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-P8MGHRKDN9"></script>\n<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag(\'js\',new Date());gtag(\'config\',\'G-P8MGHRKDN9\');</script>'
+// A page prerendered on hover (speculation rules) counts its page_view only when it is opened, not when it is prerendered.
+const GA = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-P8MGHRKDN9"></script>\n<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag(\'js\',new Date());{const c=()=>gtag(\'config\',\'G-P8MGHRKDN9\');document.prerendering?addEventListener(\'prerenderingchange\',c,{once:true}):c()}</script>'
 for await (const f of walk(out)) if (f.endsWith('.html') && !relative(out, f).startsWith('demos')) {
   const s = await readFile(f, 'utf8')
   if (!s.includes('G-P8MGHRKDN9')) await writeFile(f, s.replace(/<head>/i, '<head>\n' + GA))
 }
+
+// ---- fonts served by the site (site/fonts), not Google Fonts: no second origin before the first paint. The
+// @font-face rules go inline in each head and the latin Schibsted Grotesk is preloaded
+const { createHash } = await import('node:crypto')
+const hashOf = b => createHash('sha256').update(b).digest('hex').slice(0, 10)
+await mkdir(join(out, 'a'), { recursive: true })
+let faces = await readFile(join(here, 'fonts/fonts.css'), 'utf8')
+for (const [, name] of faces.matchAll(/url\(\/fonts\/([^)]+)\)/g)) {
+  const b = await readFile(join(here, 'fonts', name)), to = `/a/${name.replace(/\.woff2$/, '')}.${hashOf(b)}.woff2`
+  await writeFile(join(out, to), b); faces = faces.replace(`/fonts/${name}`, to)
+}
+const FONTS = `<link rel="preload" href="${faces.match(/url\((\/a\/SchibstedGrotesk-latin\.[^)]+)\)/)[1]}" as="font" type="font/woff2" crossorigin>\n<style>${faces.replace(/^\/\*.*\*\/\n/, '').replace(/\n/g, '')}</style>`
+const GF = /<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\n<link href="https:\/\/fonts\.googleapis\.com\/css2[^"]*" rel="stylesheet">/
+
+// ---- long cache: every stylesheet and script a page links is copied to /a/<name>.<hash>.<ext> and the page points
+// there; /a/* is cached for a year (_headers), so a new build means new names. Files a script loads itself
+// (foot-play.js from foot.js) keep their names and Netlify's revalidation. ponytail: a script with relative imports
+// would break when moved, so such a file is left in place (none today)
+const hashed = new Map()
+const longName = async abs => {
+  if (hashed.has(abs)) return hashed.get(abs)
+  const b = await readFile(join(out, abs)), ext = extname(abs)
+  let to = abs
+  if (!(ext === '.js' && /\b(?:from|import)\s*\(?\s*["']\.\.?\//.test(b.toString()))) {
+    to = `/a/${abs.slice(1).replace(/\//g, '_').slice(0, -ext.length)}.${hashOf(b)}${ext}`
+    await writeFile(join(out, to), b)
+  }
+  hashed.set(abs, to); return to
+}
+for await (const f of walk(out)) if (f.endsWith('.html')) {
+  let s = await readFile(f, 'utf8'), t = s.replace(GF, FONTS)
+  for (const [m, attr, url] of [...t.matchAll(/\s(src|href)="([^"#?:]+\.(?:css|js))"/g)]) {
+    const abs = url.startsWith('/') ? url : '/' + relative(out, join(dirname(f), url))
+    if (!await exists(join(out, abs))) continue
+    t = t.replace(m, ` ${attr}="${await longName(abs)}"`)
+  }
+  if (t !== s) await writeFile(f, t)
+}
+await writeFile(join(out, '_headers'), '/a/*\n  Cache-Control: public, max-age=31536000, immutable\n')
 
 // ---- internal links: every href/src to a local file must exist (dir → dir/index.html)
 async function* walk(d) { for (const e of await readdir(d, { withFileTypes: true })) e.isDirectory() ? yield* walk(join(d, e.name)) : yield join(d, e.name) }
