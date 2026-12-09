@@ -24,7 +24,7 @@ export const footer = () => `<footer class="site-foot">
 ${copy}</div>
 <div class="map" role="navigation" aria-label="Site map">
 ${col('Docs', [['Getting started', '/docs/getting-started'], ['Cheatsheet', '/cheatsheet/'], ['Core', '/docs/tween'], ['Scroll', '/docs/scroll'], ['Text', '/docs/split'], ['Shapes &amp; motion', '/docs/svg'], ['Interaction', '/docs/drag'], ['Physics', '/docs/physics'], ['Guides', '/docs/accessibility']])}
-${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/'], ['Easing editor', '/tools/easing'], ['Claude skill', '/skill'], ['Compare', '/compare'], ['Blog', '/blog'], ['Changelog', '/changelog']])}
+${col('Product', [['Features', '/#features', 1], ['Examples', '/examples/'], ['Easing editor', '/tools/easing'], ['Animation skill', '/skill'], ['Compare', '/compare'], ['Blog', '/blog'], ['Changelog', '/changelog']])}
 ${col('Community', [['Join Discord', DISCORD, 1], ['Instagram', INSTAGRAM, 1], ['GitHub', GITHUB, 1], ['Report a bug', GITHUB + '/issues', 1], ['npm', NPM, 1]])}
 </div>
 </div>

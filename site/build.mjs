@@ -119,7 +119,7 @@ await mkdir(join(out, 'docs'), { recursive: true })
 await writeFile(join(out, 'docs/index.html'), shell({
   title: 'mugitu docs', description: 'Documentation for mugitu: tweens, sequences, scroll, split text, drag, physics and more, one small module at a time.',
   path: '/docs', cur: null, docs: true,
-  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p><p class="dl"><a class="btn fill" href="/skill">Get the Claude skill</a> <span>Ask Claude how to animate something and get mugitu code, or a page that runs.</span></p></header>
+  body: `<header class="doc-h"><h1>Docs</h1><p class="lead">Every module, its options and a working example. Start with getting started, then open only the modules you import. Need a quick reminder? The <a href="/cheatsheet/">cheatsheet</a> has the common ones, one line each.</p><p class="dl"><a class="btn fill" href="/skill">Get the animation skill</a> <span>Animation advice and mugitu code from Claude, Cursor, Codex or your coding agent.</span></p></header>
 ${grouped.map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2>\n<ul class="cards">${ps.map(p => `<li><a href="/docs/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span>${p.size ? `<small>${esc(p.size)}</small>` : ''}</a></li>`).join('')}</ul>`).join('\n')}`
 }))
 urls.unshift('/docs')
@@ -296,7 +296,7 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   urls.push(pg.path)
 }
 
-// ---- the Claude skill: skills/mugitu gets the docs and examples as its reference (so it never lags the API);
+// ---- the agent skill: skills/mugitu gets the docs and examples as its reference (so it never lags the API);
 // /mugitu-skill.zip is the same folder, for people who upload skills in the Claude app
 {
   const sk = join(here, '../skills/mugitu'), ref = join(sk, 'reference')
@@ -317,8 +317,8 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   await page('/changelog', 'mugitu changelog: what changed in each version', 'Every release of mugitu on npm and what it changed.',
     `<article>${head('<a href="/docs/">docs</a> / changelog', 'Changelog', 'Every version on npm and what it changed. Sizes are minified and gzipped.')}<div class="prose">${marked.parse(await readFile(join(here, 'changelog.md'), 'utf8'))}</div></article>`)
   urls.push('/changelog')
-  await page('/skill', 'The mugitu skill for Claude: ask how to animate it', 'A Claude skill that knows mugitu: designers describe an effect and get a page that runs, developers get the code for their project. Free download.',
-    `<article>${head('<a href="/docs/">docs</a> / skill', 'Ask Claude how to animate it', 'A skill that teaches Claude mugitu and when motion helps. Describe the effect, get it running.')}<p class="dl"><a class="btn fill big" href="/mugitu-skill.zip" download>Download the skill (.zip)</a> <span>Free, MIT. For the Claude app and Claude Code.</span></p><div class="prose">${marked.parse(await readFile(join(here, 'skill.md'), 'utf8'))}</div></article>`)
+  await page('/skill', 'The mugitu skill: ask your AI how to animate it', 'A free skill for Claude, Cursor, Codex and other agents: animation advice that works with or without a library, and mugitu code. Designers get a page that runs, developers get code for their project.',
+    `<article>${head('<a href="/docs/">docs</a> / skill', 'Ask your AI how to animate it', 'A skill for Claude, Cursor, Codex and other agents. It knows when motion helps, how long it should take and which curve feels right, with or without a library. And it knows mugitu.')}<p class="dl"><a class="btn fill big" href="/mugitu-skill.zip" download>Download the skill (.zip)</a> <span>Free, MIT. For the Claude app, Claude Code, Cursor, Codex and more.</span></p><div class="prose">${marked.parse(await readFile(join(here, 'skill.md'), 'utf8'))}</div></article>`)
   urls.push('/skill')
   const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
   const posts = await Promise.all((await readdir(join(here, 'blog'))).filter(f => f.endsWith('.md')).map(async f => {

@@ -1,12 +1,14 @@
 ---
-title: Ask Claude how to animate it
-description: A free Claude skill that knows mugitu and when motion helps. Designers get a page that runs, developers get code for their project.
+title: Ask your AI how to animate it
+description: A free skill for Claude, Cursor, Codex and other agents: animation advice with or without a library, and mugitu code. Designers get a page that runs, developers get code for their project.
 date: 2026-12-09
 ---
 
 Most animation questions are not about an API. They are "should this move?", "why does it feel slow?", "how do I make the cards come in when I scroll?". The answer depends on taste as much as on code, and that taste is hard to look up.
 
-So we wrote it down, as a skill for Claude. [Download it](/skill), add it to the Claude app or Claude Code, and ask the way you would ask a colleague.
+So we wrote it down, as a skill: a folder of instructions that AI assistants load when the question matches. It works in Claude, Claude Code, Cursor, Codex and [many other agents](https://skills.sh). [Get it](/skill) and ask the way you would ask a colleague.
+
+Most of it is not about mugitu at all. It is about when motion helps and how it should feel, and that applies to a CSS transition as much as to a library.
 
 ## What it does
 
@@ -35,6 +37,6 @@ Every page of the [docs](/docs/) and every [example](/examples/) is copied into 
 ## Get it
 
 - **Claude app:** [download the .zip](/mugitu-skill.zip), then upload it under Settings, in the Skills section.
-- **Claude Code:** `npx skills add andresclua/mugitu`, or install it as a plugin. All the ways are on the [skill page](/skill).
+- **Claude Code, Cursor, Codex and other agents:** `npx skills add andresclua/mugitu`. Claude Code can also install it as a plugin. All the ways are on the [skill page](/skill).
 
 If it gives you a wrong answer, tell us on [Discord](https://discord.gg/Zjr6KRKGGF). Every wrong answer is a line missing from the skill.

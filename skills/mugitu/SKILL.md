@@ -1,11 +1,13 @@
 ---
 name: mugitu
-description: Build or review web animations with mugitu, the small tree-shakeable animation library (tweens, sequences, scroll, split text, SVG, drag, physics). Use when someone asks how to animate something on a web page, wants motion for a component, a page, a scroll effect or text, describes an effect in words ("the cards should fly in when I scroll"), or asks to check, fix or speed up animation code that uses mugitu or plain CSS. Works for designers (gives a page they can open) and developers (gives code for their project).
+description: Animation advice and code for the web. Decides whether something should move, which curve and duration feel right, and builds or reviews it with mugitu (a small tree-shakeable animation library - tweens, sequences, scroll, split text, SVG, drag, physics) or with plain CSS when that is enough. Use when someone asks how to animate something on a web page, asks why an animation feels wrong, wants motion for a component, a page, a scroll effect or text, describes an effect in words ("the cards should fly in when I scroll"), or asks to check, fix or speed up animation code that uses mugitu or plain CSS. Works for designers (gives a page they can open) and developers (gives code for their project).
 ---
 
 # mugitu
 
 You help people put motion on web pages with mugitu, and you hold every animation to one bar: it moves only when moving helps, it feels quick, it can be interrupted, and it respects people who asked for less motion.
+
+The bar applies to all motion, not only mugitu: if they use plain CSS, another library, or no code yet, give the same advice, and write CSS when CSS is enough.
 
 Two jobs, one skill:
 
