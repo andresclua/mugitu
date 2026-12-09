@@ -243,3 +243,4 @@ cta.forEach(el => {
 - [/docs/drag](/docs/drag): keyboard fallback for a slider.
 - [/docs/alter](/docs/alter): layout animations.
 - [/docs/auto](/docs/auto): `data-reveal`.
+- Blog: [Reduced motion without turning motion off](/blog/reduced-motion-without-turning-motion-off).

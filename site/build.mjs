@@ -310,13 +310,16 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
     return { slug: f.slice(0, -3), ...meta, html: marked.parse(src.slice(m[0].length)) }
   }))
   posts.sort((a, b) => b.date.localeCompare(a.date))
-  for (const p of posts) {
+  // ponytail: "keep reading" is the newer and the older post; tag-based related posts when there are many
+  for (const [i, p] of posts.entries()) {
+    const newer = posts[i - 1], older = posts[i + 1], card = (q, label) => q ? `<a href="/blog/${q.slug}"${label === 'Older' ? ' class="nx"' : ''}><small>${label}</small>${esc(q.title)}</a>` : '<span></span>'
     await page(`/blog/${p.slug}`, `${p.title} · mugitu blog`, p.description,
-      `<article>${head(`<a href="/blog/">blog</a> / <time datetime="${p.date}">${day(p.date)}</time>`, p.title, esc(p.description))}<div class="prose">${p.html}</div></article>`)
+      `<article>${head(`<a href="/blog/">blog</a> / <time datetime="${p.date}">${day(p.date)}</time>`, p.title, esc(p.description))}<div class="prose">${p.html}</div>
+<nav class="pn" aria-label="Keep reading">${card(newer, 'Newer')}${card(older, 'Older')}</nav></article>`)
     urls.push(`/blog/${p.slug}`)
   }
   await page('/blog', 'mugitu blog', 'News, releases and how-tos from mugitu.',
-    `${head('blog', 'Blog', 'News, releases and how-tos. For what changed in each version, see the <a href="/changelog">changelog</a>.')}<ul class="cards">${posts.map(p => `<li><a href="/blog/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>${day(p.date)}</small></a></li>`).join('')}</ul>`)
+    `${head('blog', 'Blog', 'News, releases and how-tos. For what changed in each version, see the <a href="/changelog">changelog</a>.')}<ul class="cards posts">${posts.map(p => `<li><a href="/blog/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>${day(p.date)}</small></a></li>`).join('')}</ul>`)
   urls.push('/blog')
 }
 

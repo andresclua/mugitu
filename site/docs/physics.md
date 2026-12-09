@@ -823,4 +823,5 @@ new IntersectionObserver(([e]) => { e.isIntersecting ? world.play() : world.paus
 - [/docs/tween](/docs/tween): `launch`, kinematic bodies and animating the world.
 - [/docs/sequence](/docs/sequence): `drop` and `home` as steps.
 - [/docs/split](/docs/split): letters as bodies.
+- Blog: [mugitu/physics or Matter.js?](/blog/mugitu-physics-or-matter-js) and [Physics with no JavaScript](/blog/physics-with-no-javascript).
 - [/docs/easing](/docs/easing) and [/tools/easing](/tools/easing): curves for `home`.
