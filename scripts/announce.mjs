@@ -24,10 +24,11 @@ for (const f of added) {
   }
   if (!live) { console.error(`${url}: not live after 15 minutes`); process.exitCode = 1; continue }
   if (!hook) { console.log(`would announce ${url} (no DISCORD_WEBHOOK)`); continue }
+  // the webhook URL is a secret: an error from this call is logged without it
   const res = await fetch(hook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
     content: 'New on the blog',
     embeds: [{ title: meta.title, description: meta.description, url, color: 0xfff447, image: { url: `${SITE}/og/blog-${slug}.png` } }]
-  }) })
+  }) }).catch(() => ({ ok: false, status: 'no answer' }))
   console.log(`${url}: ${res.ok ? 'announced' : 'Discord answered ' + res.status}`)
   if (!res.ok) process.exitCode = 1
 }
