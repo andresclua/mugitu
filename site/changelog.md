@@ -1,4 +1,4 @@
-## Unreleased
+## 0.0.4 · December 10, 2026
 
 - **Snap goes the way you scroll.** When the scroll stops, `snap` now glides to the next point in the direction you were scrolling, not the nearest one, so a short wheel or trackpad flick in a pinned, stepped section moves on instead of pulling you back. It is on for a number and an array, matching the reference; `directional: false` brings back the nearest point. `'labels'` still takes the nearest label, and the new `'labelsDirectional'` takes the next one. `mugitu/snap` goes from 0.50 to 0.65 kB.
 - **Devtools.** `import 'mugitu/devtools'` and a panel opens over your page (Alt+Shift+D closes and opens it). It lists every animation, scrubs it, slows it down and loops a part of it. It shows the values a tween writes, its curve and where it was made, lets you change its duration and copy it as code, draws the time of every frame by phase, lists scroll zones, and warns about common mistakes. It is for building: load it on your machine or behind a URL parameter you choose. See [Devtools](/docs/devtools).
