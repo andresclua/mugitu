@@ -630,3 +630,95 @@ test('inspector: live values follow the tween with no layout read, and a still i
     eq(rest.length, 0, rest.map(m => m.type + ' ' + (m.target.className || m.target.nodeName) + ' ' + (m.attributeName || '')).join(', '))
   } finally { watchLayout(false); devtools.close(); tw.kill() }
 })
+
+test('inspector: the Copied label resets safely after the view changed', async stage => {
+  clean()
+  const el = html(stage, '<div id="i6"></div><div id="i7"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  const panel = devtools.open()
+  const errors = []
+  const onErr = e => errors.push(e.message)
+  window.addEventListener('error', onErr)
+  try {
+    panel.pick(el)
+    panel.copy(tweensOf(el)[0])
+    eq(panel.root.querySelector('.copy').textContent, 'Copied')
+    panel.pick(stage.querySelector('#i7')) // no tweens: a view without a Copy button
+    await new Promise(r => setTimeout(r, 1300))
+    eq(errors.length, 0, errors.join(', '))
+  } finally { window.removeEventListener('error', onErr); devtools.close(); tw.kill() }
+})
+
+test('inspector: copied code holds only what the user wrote, plus tweaks', stage => {
+  clean()
+  const el = html(stage, '<div id="i8"></div>')
+  const tw = tweenTo(el, { x: 10, data: document.body })
+  const panel = devtools.open()
+  try {
+    const e = tweensOf(el)[0]
+    eq(panel.copy(e), "tweenTo('#i8', { x: 10 }) // selector guessed by devtools")
+    panel.tweak(e, { duration: 1.2 })
+    eq(panel.copy(e), "tweenTo('#i8', { x: 10, duration: 1.2 }) // selector guessed by devtools")
+  } finally { devtools.close(); tw.kill() }
+  const s = sequence({ defaults: { duration: 2, easing: 'in2' } })
+  s.tweenTo(el, { y: 5, easing: 'out3' })
+  const panel2 = devtools.open()
+  try { eq(panel2.copy(tweensOf(el)[0]), ".tweenTo('#i8', { y: 5, easing: 'out3' }, 0) // selector guessed by devtools") }
+  finally { devtools.close(); s.kill() }
+})
+
+test('inspector: a tween on several elements copies a selector for all of them', stage => {
+  clean()
+  stage.innerHTML = '<p class="card a"></p><p class="card b"></p><p class="card"></p><i class="x"></i><i class="x"></i><i class="x"></i>'
+  const cards = stage.querySelectorAll('.card'), xs = stage.querySelectorAll('.x')
+  const t1 = tweenTo(cards, { x: 10 }), t2 = tweenTo([xs[0], xs[2]], { x: 10 })
+  const panel = devtools.open()
+  try {
+    ok(panel.copy(tweensOf(cards[1])[0]).startsWith("tweenTo('.card', { x: 10 })"), panel.copy(tweensOf(cards[1])[0]))
+    panel.pick(xs[2])
+    const code = panel.copy(tweensOf(xs[2])[0])
+    eq(code, "tweenTo('i.x:nth-child(6)', { x: 10 }) // selector guessed by devtools: matches 1 of 2 targets")
+  } finally { devtools.close(); t1.kill(); t2.kill() }
+})
+
+test('inspector: the curve dot of a lag tween follows the picked target', stage => {
+  clean()
+  stage.innerHTML = '<div id="l1"></div><div id="l2"></div>'
+  const tw = tweenTo(['#l1', '#l2'], { x: 100, duration: 1, lag: 0.5, easing: 'linear' })
+  const panel = devtools.open()
+  try {
+    panel.pick(stage.querySelector('#l2'))
+    run(0.75)
+    near(+panel.root.querySelector('circle').getAttribute('cx'), 10 + 180 * 0.25, 1)
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('inspector: a killed tween leaves the view, a new one joins it', stage => {
+  clean()
+  const el = html(stage, '<div id="i9"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.pick(el)
+    eq(panel.root.querySelectorAll('.tws button').length, 1)
+    tw.kill()
+    run(0.3)
+    eq(panel.root.querySelectorAll('.tws button').length, 0)
+    ok(!panel.root.querySelector('.copy'), 'no code for a killed tween')
+    const tw2 = tweenTo(el, { y: 10, duration: 1 })
+    run(0.3)
+    eq(panel.root.querySelectorAll('.tws button').length, 1)
+    ok(panel.root.querySelector('.code').textContent.includes('y: 10'))
+    tw2.kill()
+  } finally { devtools.close(); tw.kill() }
+  const s = sequence()
+  s.tweenTo(el, { x: 10, duration: 1 })
+  const p2 = devtools.open()
+  try {
+    p2.root.querySelector('.bar').click() // from the timeline
+    ok(p2.root.querySelector('.copy'))
+    s.kill()
+    run(0.3)
+    ok(p2.root.textContent.includes('Nothing picked'), 'empty once its sequence is killed')
+  } finally { devtools.close(); s.kill() }
+})

@@ -128,30 +128,52 @@ const R = x => Math.round(x * 1e8) / 1e8
 const topOf = a => { while (a._parent) a = a._parent; return a }
 
 const esc = s => typeof window !== 'undefined' && window.CSS && window.CSS.escape ? window.CSS.escape(s) : s
-// a selector for the elements a tween moves: #id, else tag.classes, with :nth-child(n) when that
-// matches more than the element; several targets: the shared one if it matches exactly them, else a list
-function guess(ts) {
-  const one = t => {
-    if (t.id) return '#' + esc(t.id)
-    const s = t.tagName.toLowerCase() + [...t.classList].map(c => '.' + esc(c)).join('')
-    const p = t.parentElement
-    if (!p || document.querySelectorAll(s).length < 2) return s
-    return s + ':nth-child(' + ([...p.children].indexOf(t) + 1) + ')'
-  }
-  if (ts.length > 1) {
-    const s = ts[0].id ? null : ts[0].tagName.toLowerCase() + [...ts[0].classList].map(c => '.' + esc(c)).join('')
-    const all = s ? [...document.querySelectorAll(s)] : []
-    if (all.length === ts.length && ts.every(t => all.includes(t))) return s
-  }
-  return ts.map(one).join(', ')
+// a selector for one element: #id, else tag.classes, with :nth-child(n) when that matches more than it
+function guessOne(t) {
+  if (t.id) return '#' + esc(t.id)
+  const s = t.tagName.toLowerCase() + [...t.classList].map(c => '.' + esc(c)).join('')
+  const p = t.parentElement
+  if (!p || document.querySelectorAll(s).length < 2) return s
+  return s + ':nth-child(' + ([...p.children].indexOf(t) + 1) + ')'
+}
+// a selector for exactly the elements a tween moves. Several: a class they all share (or tag.classes) that
+// matches exactly them; none: the selector of one of them (el, the picked one) and how many it covers
+function guess(ts, el) {
+  if (ts.length < 2) return { sel: guessOne(ts[0]), note: '' }
+  const same = s => { const all = document.querySelectorAll(s); return all.length === ts.length && ts.every(t => [...all].includes(t)) }
+  const shared = [...ts[0].classList].filter(c => ts.every(t => t.classList.contains(c)))
+  const tag = ts[0].tagName.toLowerCase(), oneTag = ts.every(t => t.tagName === ts[0].tagName)
+  const tries = shared.map(c => '.' + esc(c))
+  if (oneTag) tries.push(...shared.map(c => tag + '.' + esc(c)), tag + shared.map(c => '.' + esc(c)).join(''))
+  for (const s of tries) if (same(s)) return { sel: s, note: '' }
+  return { sel: guessOne(el && ts.includes(el) ? el : ts[0]), note: ': matches 1 of ' + ts.length + ' targets' }
 }
 
-// a tween's code as it is now (tweaks included): its props, then its options in the order they were given
-export function codeOf(tw) {
-  const v = tw.vars, out = { ...tw._props }
-  for (const k in v) if (!(k in out) && v[k] !== undefined) out[k] = v[k]
-  out.duration = tw._each != null ? tw._each : tw._dur
-  if (tw._delay) out.delay = tw._delay; else delete out.delay
+// what goes in copied code: plain values only (an element or a class instance is not code); functions stay
+// (codeFor prints them as a comment)
+const isPlain = v => v == null || typeof v !== 'object' || Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null
+function plain(v) {
+  if (Array.isArray(v)) return v.filter(isPlain).map(plain)
+  if (v && typeof v === 'object') { const o = {}; for (const k in v) if (isPlain(v[k])) o[k] = plain(v[k]); return o }
+  return v
+}
+
+// keys the panel changed on a tween: always printed
+const tweaked = new WeakMap()
+
+// a tween as the code the user wrote, as it is now: its props, then the options the user gave (vars also holds
+// the global defaults and the sequence's defaults: a key equal to those is left out), plus what was tweaked;
+// el: the picked element, for the selector when no selector matches every target
+export function codeOf(tw, el) {
+  const v = tw.vars, out = {}, t = tweaked.get(tw)
+  const defs = (tw._parent && tw._parent._defaults) || {}
+  for (const k in tw._props) if (isPlain(tw._props[k])) out[k] = plain(tw._props[k])
+  for (const k in v) {
+    if (k in out || v[k] === undefined || !isPlain(v[k])) continue
+    const dflt = k in defs ? defs[k] : GLOBAL[k]
+    if (!(t && t.has(k)) && (k in defs || k in GLOBAL) && v[k] === dflt) continue
+    out[k] = plain(v[k])
+  }
   const ts = tw._targets || [], els = ts.length && ts.every(t => t && t.nodeType === 1)
   let pos = null
   const p = tw._parent
@@ -160,8 +182,9 @@ export function codeOf(tw) {
     pos = Object.keys(p.labels).find(k => p.labels[k] === at)
     if (pos == null) pos = at
   }
-  const code = codeFor({ mode: tw._mode, target: els ? guess(ts) : '@@target', vars: out, pos, inSequence: !!p })
-  return els ? code + ' // selector guessed by devtools' : code.replace("'@@target'", 'target /* not an element */')
+  const g = els ? guess(ts, el) : null
+  const code = codeFor({ mode: tw._mode, target: g ? g.sel : '@@target', vars: out, pos, inSequence: !!p })
+  return g ? code + ' // selector guessed by devtools' + g.note : code.replace("'@@target'", 'target /* not an element */')
 }
 
 // a keyframe track's value at its first (0) or last (1) point
@@ -407,26 +430,26 @@ function build() {
       h('span.where.mono', null, w.where || ''))), [h('b', null, 'No warnings'), 'Common mistakes in what is running show up here.'])
   }
   // same: a rebuild for the same subject (from a frame job) keeps the outline as it is, with no layout read
-  const show = same => { insp = null; body.replaceChildren(...[views[current]()].flat()); if (!same) outline(current === 'inspector' ? subject() : null) }
+  const show = same => { clearTimeout(copied); insp = null; body.replaceChildren(...[views[current]()].flat()); if (!same) outline(current === 'inspector' ? subject() : null) }
 
   // ---- inspector ----
   function inspector() {
     const pickb = h('button.pickb', { type: 'button', 'aria-pressed': String(!!picking), onclick: () => picking ? stopPicking() : startPicking() }, picking ? 'Click an element · Esc' : '⌖ Pick')
     const el = subject()
     if (!inspected && !el) {
-      insp = { pickb }
+      insp = { pickb, list: [] }
       return h('div.empty', null, h('b', null, 'Nothing picked'), 'Pick an element on the page, or click a bar in the timeline. ', pickb)
     }
     const a = inspected && inspected.anim
-    const list = el ? tweensOf(el) : [inspected]
+    const list = listFor(el)
     const sub = (picked ? 'Picked with the crosshair' : 'From the timeline') + ' · ' + list.length + (list.length === 1 ? ' tween moves it' : ' tweens move it')
     const first = h('div.card', null,
-      h('div.ihead', null, h('span.sel.mono', { title: el ? guess([el]) : '' }, el ? guess([el]) : inspected.name), pickb),
+      h('div.ihead', null, h('span.sel.mono', { title: el ? guessOne(el) : '' }, el ? guessOne(el) : inspected.name), pickb),
       h('div.sub', { style: 'margin-top:-6px' }, sub),
       h('div.tws.mono', null, list.map(e => h('button', { type: 'button', 'aria-pressed': String(e === inspected || (inspected && e.anim === inspected.anim)), onclick: () => { inspected = e; show() } },
         h('span', null, (e.parent ? e.parent.name + ' › ' : '') + (e.kind === 'tween' ? modeName(e.anim._mode) : 'sequence') + (e.where ? ' · ' + e.where : '')),
         h('span', null, fmt(e.anim.duration) + 's')))))
-    insp = { pickb, anim: a, rows: [], inited: !!(a && a._tracks) }
+    insp = { pickb, anim: a, rows: [], inited: !!(a && a._tracks), list: list.map(e => e.anim), at: el && a && a._targets ? Math.max(0, a._targets.indexOf(el)) : 0 }
     if (!a || inspected.kind !== 'tween') {
       if (a) first.append(h('div.mono.sub', null, rowProps(a)))
       return h('div.insp', null, first)
@@ -463,13 +486,21 @@ function build() {
       insp[name] = { input, out }
       return h('label.tw', null, name, input, out)
     }
-    insp.code = h('pre.code.mono', null, codeOf(a))
+    insp.code = h('pre.code.mono', null, codeOf(a, el))
     insp.copyb = h('button.copy', { type: 'button', onclick: () => panel.copy(inspected) }, 'Copy code')
     const third = h('div.card', null, h('b', null, 'Tweak'),
       slider('duration', D, Math.max(2, Math.ceil(D * 2))), slider('delay', a._delay, Math.max(1, Math.ceil(a._delay * 2))),
       insp.code, insp.copyb)
     live()
     return h('div.insp', null, first, second, third)
+  }
+
+  // the tweens shown for an element; the inspected one stays while it lives, even finished (a finished
+  // tween leaves the element's registry)
+  function listFor(el) {
+    const list = el ? tweensOf(el) : []
+    if (inspected && !list.some(e => e.anim === inspected.anim)) list.push(inspected)
+    return list
   }
 
   // the inspector's moving parts, from the tween's own state (no layout read); each write only on change
@@ -483,7 +514,7 @@ function build() {
       text(r.now, num(v))
     }
     let p = a.progress
-    if (a._each != null) p = a._each ? clamp((a.time - (a._offsets[0] || 0)) / a._each, 0, 1) : 1
+    if (a._each != null) p = a._each ? clamp((a.time - (a._offsets[insp.at] || 0)) / a._each, 0, 1) : 1
     p = clamp(p, 0, 1)
     attr(insp.dot, 'cx', (10 + 180 * p).toFixed(1))
     attr(insp.dot, 'cy', (120 - 110 * a._ease(p)).toFixed(1))
@@ -508,6 +539,20 @@ function build() {
     else if (!sel && entries.length) { sel = entries[0]; if (current === 'timeline') show() }
     if (s !== sig) { sig = s; options() }
     allList()
+    if (current === 'inspector') restale()
+  }
+
+  // the inspector follows kills and new tweens on its element: a killed tween leaves it, a new one joins
+  // (compared by identity, every 15 frames; a rebuild here reads no layout)
+  function restale() {
+    if (!insp) return
+    if (inspected && _dead(topOf(inspected.anim))) inspected = null
+    const el = subject()
+    if (el && !inspected) inspected = tweensOf(el)[0] || null
+    const now = listFor(el).map(e => e.anim), was = insp.list
+    if (now.length === was.length && now.every((a, i) => a === was[i]) && (!!inspected === !!insp.anim)) return
+    show(true)
+    if (!subject()) outline(null)
   }
 
   // ---- jobs: the loop after the animations advance, the drawing in render ----
@@ -595,12 +640,15 @@ function build() {
     tweak(e, { duration, delay } = {}) {
       const a = e && e.anim
       if (!a || e.kind !== 'tween') return
+      let t = tweaked.get(a); if (!t) tweaked.set(a, t = new Set())
       if (duration != null && duration >= 0) {
+        t.add('duration')
         if (a._each != null) { a._each = duration; a._dur = Math.max(0, ...a._offsets) + duration }
         else a._dur = duration
         a.vars.duration = duration
       }
       if (delay != null && delay >= 0) {
+        t.add('delay')
         if (a._parent) a._start = R(a._start + delay - a._delay)
         a._delay = delay
         a.vars.delay = delay
@@ -615,18 +663,18 @@ function build() {
         const D = a._each != null ? a._each : a._dur
         text(insp.duration.out, fmt(D) + 's'); prop(insp.duration.input, 'value', String(D))
         text(insp.delay.out, fmt(a._delay) + 's'); prop(insp.delay.input, 'value', String(a._delay))
-        text(insp.code, codeOf(a))
+        text(insp.code, codeOf(a, subject()))
       }
     },
     // the tween as code (tweaks included), to the clipboard too
     copy(e) {
       const a = e && e.anim
       if (!a || e.kind !== 'tween') return ''
-      const code = codeOf(a)
+      const code = codeOf(a, subject())
       try { const p = navigator.clipboard && navigator.clipboard.writeText(code); if (p) p.catch(() => {}) } catch {}
       if (insp && insp.anim === a) {
         text(insp.copyb, 'Copied')
-        clearTimeout(copied); copied = setTimeout(() => insp && text(insp.copyb, 'Copy code'), 1200)
+        clearTimeout(copied); copied = setTimeout(() => insp && insp.copyb && text(insp.copyb, 'Copy code'), 1200)
       }
       return code
     },
