@@ -304,7 +304,7 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 | [easing](/docs/easing) | `mugitu` | in the core |
 | [engine](/docs/engine) | `mugitu` | in the core |
 | [accessibility](/docs/accessibility) | `mugitu` | in the core (`responsive`) |
-| [devtools](/docs/devtools) | `mugitu/devtools` | adds 19.24 kB, for development only |
+| [devtools](/docs/devtools) | `mugitu/devtools` | adds 16.84 kB, for development only |
 
 Everything exported by `mugitu` together is 11.14 kB. `tweenTo` alone is 8.77 kB.
 
