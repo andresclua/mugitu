@@ -1,11 +1,10 @@
 // mugitu/devtools: the panel. Plain DOM in a shadow root on one fixed element; it talks to the page
 // only through devtools.js (list, frame, warnings) and the animations' own API. Made inside own(), so
 // its own motion never lists. destroy() puts back every speed and play state it changed.
-import { devtools, own, _dead, tweensOf, watchLayout, _watching, elName } from './devtools.js'
-import { scrollTo } from './scroll.js'
+import { devtools, own, _dead, tweensOf, watchLayout, _watching, elName, safe, _userClose } from './devtools.js'
 import { optionHandler } from './plugins.js'
 import { engine } from './engine.js'
-import { tweenFromTo, GLOBAL } from './tween.js'
+import { GLOBAL } from './tween.js'
 import { codeFor, modeName } from './devtools-code.js'
 import { mix } from './parse.js'
 
@@ -178,10 +177,20 @@ function guess(ts, el) {
 // what goes in copied code: plain values only (an element or a class instance is not code); functions stay
 // (codeFor prints them as a comment)
 const isPlain = v => v == null || typeof v !== 'object' || Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null
-function plain(v) {
-  if (Array.isArray(v)) return v.filter(isPlain).map(plain)
-  if (v && typeof v === 'object') { const o = {}; for (const k in v) if (isPlain(v[k])) o[k] = plain(v[k]); return o }
-  return v
+// copies: original -> its copy, so a value that holds itself gives a copy that holds itself (codeFor prints
+// that as a comment); past 10 levels the value is passed as it is (codeFor stops there too)
+function plain(v, copies = new Map(), d = 0) {
+  if (!v || typeof v !== 'object') return v
+  if (copies.has(v)) return copies.get(v)
+  if (d > 10) return v
+  if (Array.isArray(v)) {
+    const a = []; copies.set(v, a)
+    for (const x of v) if (isPlain(x)) a.push(plain(x, copies, d + 1))
+    return a
+  }
+  const o = {}; copies.set(v, o)
+  for (const k in v) if (isPlain(v[k])) o[k] = plain(v[k], copies, d + 1)
+  return o
 }
 
 // keys the panel changed on a tween: always printed
@@ -269,7 +278,7 @@ function build() {
   let allSpeed = 1, allPaused = false, frameN = 0, sig = '', allSig = '', fpsAt = 0
   let head = null, clock = null, zone = null, ruler = null, allRows = null
   let fview = null, zview = null, wview = null // the live parts of the frame, scroll and warnings views
-  let watching = false, scrolling = null // layout watched for the frame tab; the panel's scroll tween
+  let watching = false // layout watched for the frame tab
   const marked = new Map() // zone -> its vars.markers before the panel toggled them
 
   const touch = a => { if (!saved.has(a)) saved.set(a, { ts: a.timeScale, paused: a.paused }) }
@@ -298,7 +307,7 @@ function build() {
     h('label.pick', null, 'Animation', select),
     h('div.ctl', null, bStart, bPlay, bStep, bLoop),
     h('div.speeds', { role: 'group', 'aria-label': 'Speed' }, speedBtns),
-    h('div.stats', null, fps, lay, wcount, h('button.close', { type: 'button', 'aria-label': 'Close devtools', title: 'Close (Alt+Shift+D)', onclick: () => devtools.close() }, '×'))
+    h('div.stats', null, fps, lay, wcount, h('button.close', { type: 'button', 'aria-label': 'Close devtools', title: 'Close (Alt+Shift+D)', onclick: _userClose }, '×'))
   )
 
   // ---- tabs ----
@@ -706,13 +715,14 @@ function build() {
     if (!subject()) outline(null)
   }
 
-  // ---- jobs: the loop after the animations advance, the drawing in render ----
-  const offLoop = engine.add(() => {
+  // ---- jobs: the loop after the animations advance, the drawing in render. Both catch: a throw here would
+  // stop the engine's frame loop, and every animation of the page with it ----
+  const offLoop = engine.add(safe(() => {
     if (!range) return
     const a = range.anim
     if (!a.paused && (a.totalTime >= range.b - 1e-9 || !a.isActive())) a.seek(range.a)
-  }, 'update')
-  const offDraw = engine.add(() => {
+  }), 'update')
+  const offDraw = engine.add(safe(() => {
     paint(); controls()
     if (current === 'inspector') live()
     if (current === 'scroll') zonePaint()
@@ -720,7 +730,7 @@ function build() {
       sync(); stats()
       framePaint(); rezone()
     }
-  }, 'render')
+  }), 'render')
 
   const panel = {
     root,
@@ -790,11 +800,11 @@ function build() {
       panel.tab('inspector')
     },
     startPicking,
-    // scrolls the zone's scroller to where the zone starts (or ends), as the panel's own tween
+    // scrolls the zone's scroller to where the zone starts (or ends): the browser's own scroll, at once
+    // (devtools does not load mugitu/scroll, and a jump works with the page paused)
     scrollToZone(z, end) {
-      if (scrolling) scrolling.kill()
-      const sc = z._sc
-      scrolling = own(() => scrollTo(end ? z.end : z.start, { scroller: sc === window ? undefined : sc, axis: z._x ? 'x' : 'y', duration: 0.6, easing: 'inOut3' }))
+      const sc = z._sc, to = end ? z.end : z.start
+      if (sc && sc.scrollTo) sc.scrollTo({ [z._x ? 'left' : 'top']: to, behavior: 'instant' })
     },
     // the zone's markers on or off; close puts back what the page had
     markers(z, on) {
@@ -853,8 +863,7 @@ function build() {
       removeEventListener('resize', reoutline)
       sel = null; range = null // a drag still in progress does nothing now
       offLoop(); offDraw()
-      if (inTween) inTween.kill()
-      if (scrolling) scrolling.kill()
+      if (intro) intro.cancel()
       if (watching) { watchLayout(false); watching = false }
       for (const [z, was] of marked) {
         if (z._dead || !!z.vars.markers === !!was) continue
@@ -880,7 +889,10 @@ function build() {
   panel.tab('timeline')
   stats(); controls()
   document.body.append(host)
+  // the entrance is the browser's (Web Animations), not the engine's: a paused or stopped engine
+  // (timeScale 0, manual) must not leave the panel invisible
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  const inTween = still ? null : tweenFromTo(shell, { y: [24, 0], opacity: [0, 1], duration: 0.25, easing: 'out3' })
+  const intro = still || !shell.animate ? null
+    : shell.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 250, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' })
   return panel
 }

@@ -2,17 +2,22 @@
 import { Animation } from './animation.js'
 import { Sequence } from './sequence.js'
 import { Tween, REG } from './tween.js'
-import { engine } from './engine.js'
+import { engine, setCollector } from './engine.js'
 import { codeFor, modeName } from './devtools-code.js'
 import { mount } from './devtools-panel.js'
-import { Zone } from './scroll.js'
 
 export { codeFor }
 
-let panel = null, meterWas = false, rmWas = false
+let panel = null, meterWas = false, rmWas = false, pending = null
+
+// a bug in devtools must never stop the page: its engine jobs and prototype hooks catch, say it once, go on
+let told = false
+export const oops = e => { if (!told) { told = true; console.error('mugitu/devtools:', e) } }
+// an engine job that catches (and stays: it returns undefined after a throw)
+export const safe = fn => function () { try { return fn.apply(this, arguments) } catch (e) { oops(e) } }
 
 // ---- registry: what is animating, and where it was made ----
-// Core is not touched: importing this file wraps three prototype methods (and a fourth for one frame).
+// Core is not touched: importing this file wraps a few prototype methods (_activate, _advance, add, kill).
 // entries live in a WeakMap (a dropped animation is not kept alive); roots is the only strong list,
 // emptied on kill() and pruned of finished animations
 const entries = new WeakMap()
@@ -57,6 +62,7 @@ function entry(anim, err, born) {
     if (born && hidden) { ignored.add(anim); return null }
     if (ignored.has(anim) || !kindOf(anim)) return null
     entries.set(anim, e = { anim, kind: kindOf(anim), name: '', where: null, parent: null, children: [], zone: null, _err: err, _done: 0, _doneT: 0 })
+    if (e.kind === 'tween') record(anim, err)
   }
   return e
 }
@@ -70,6 +76,12 @@ function addRoot(anim, err, born) {
 // finished, at either end (a reversed one stops at 0); paused ones (scroll-attached) stay
 const isOver = a => !a._root && !a._paused
 
+// when it finished (the engine's _advance ends it): its 2 s count from then, not from when somebody looks
+function finished(a) {
+  const e = entries.get(a)
+  if (e && !e._done) { e._done = performance.now(); e._doneT = engine.time }
+}
+
 // gone 2 s after it finished: real time (an idle engine does not tick) or engine time (a manual engine)
 function prune() {
   const now = performance.now(), t = engine.time
@@ -77,7 +89,7 @@ function prune() {
     const e = entries.get(a)
     if (a._parent) { roots.delete(a); continue } // added to a sequence: listed as its child
     if (!isOver(a)) { e._done = 0; continue }
-    if (!e._done) { e._done = now; e._doneT = t }
+    if (!e._done) finished(a) // finished without the engine (a seek): from now
     else if (now - e._done > 2000 || t - e._doneT > 2) roots.delete(a)
   }
 }
@@ -104,6 +116,7 @@ function fill(e, parent) {
   e.parent = parent
   e.name = name(a)
   e.zone = a.zone || null
+  if (e.zone && !zoneProto) seeZone(e.zone)
   if (e._err !== undefined) { e.where = where(e._err && e._err.stack); e._err = undefined }
   e.children = []
   if (a instanceof Sequence) {
@@ -118,36 +131,40 @@ function fill(e, parent) {
 const activate = Animation.prototype._activate
 Animation.prototype._activate = function () {
   // seen for the first time while already on the engine: it started before this file was imported
-  if (!this._parent && !roots.has(this)) {
-    const old = entries.has(this) || this._listed
-    addRoot(this, old ? null : capture(), !old)
-  }
+  try {
+    if (!this._parent && !roots.has(this)) {
+      const old = entries.has(this) || this._listed
+      addRoot(this, old ? null : capture(), !old)
+    }
+    const e = entries.get(this); if (e) e._done = 0 // running again
+  } catch (e) { oops(e) }
   return activate.call(this)
 }
 
-// what was already running when this file was imported never activates again: for the first frame,
-// every root the engine advances is listed (where unknown), then the engine's own method is back
+// the engine advances roots: the frame one finishes is noted. What was already running when this file was
+// imported never activates again: on the first frame every root the engine advances is listed (where unknown)
 const advance = Animation.prototype._advance
-function firstFrame(dt) {
-  if (!this._parent && !roots.has(this) && !entries.has(this)) addRoot(this, null, false)
-  return advance.call(this, dt)
+let first = true
+Animation.prototype._advance = function (dt) {
+  if (first) try { if (!this._parent && !roots.has(this) && !entries.has(this)) addRoot(this, null, false) } catch (e) { oops(e) }
+  const r = advance.call(this, dt)
+  if (!this._root) try { finished(this) } catch (e) { oops(e) }
+  return r
 }
-Animation.prototype._advance = firstFrame
-engine.add(() => {
-  if (Animation.prototype._advance === firstFrame) Animation.prototype._advance = advance
-  return false
-}, 'render')
+engine.add(safe(() => { first = false; return false }), 'render')
 
 const add = Sequence.prototype.add
 Sequence.prototype.add = function (child, pos) {
   if (typeof child === 'function') return add.call(this, child, pos) // comes back here with a Call
-  // a paused sequence (scroll) never activates: its first add() lists it
-  if (!this._parent && !roots.has(this)) {
-    const old = entries.has(this) || this._listed
-    addRoot(this, old ? null : capture(), !old)
-  }
-  if (ignored.has(this)) ignored.add(child) // the panel's sequences hide their children too
-  else if (!entries.has(child)) entry(child, hidden ? null : capture(), true)
+  try {
+    // a paused sequence (scroll) never activates: its first add() lists it
+    if (!this._parent && !roots.has(this)) {
+      const old = entries.has(this) || this._listed
+      addRoot(this, old ? null : capture(), !old)
+    }
+    if (ignored.has(this)) ignored.add(child) // the panel's sequences hide their children too
+    else if (!entries.has(child)) entry(child, hidden ? null : capture(), true)
+  } catch (e) { oops(e) }
   return add.call(this, child, pos)
 }
 
@@ -155,8 +172,7 @@ const kill = Animation.prototype.kill
 const dead = new WeakSet()
 export const _dead = a => dead.has(a) // the panel does not resume a killed animation on close
 Animation.prototype.kill = function () {
-  roots.delete(this)
-  dead.add(this)
+  try { roots.delete(this); dead.add(this) } catch (e) { oops(e) }
   return kill.apply(this, arguments)
 }
 
@@ -193,8 +209,8 @@ export function tweensOf(el) {
 // ---- frame meter: time per phase, and layout reads outside the read phase ----
 // meter(true) puts a sentinel at both ends of each engine list (run() walks a list from its end,
 // reading its length once): the last element runs first, element 0 runs last. animations is the gap
-// between read and update, flush the gap between update and render. Off by default: importing this
-// file costs nothing per frame, and meter(false) leaves the lists and engine.add as they were.
+// between read and update, flush the gap between update and render. On only while the panel is open (or
+// meter(true) by hand): meter(false) leaves the lists and engine.add as they were.
 const J = engine._jobs
 const zeros = () => ({ read: 0, update: 0, render: 0 })
 let metering = false, phase = null, t0 = 0, prev = 0, forced = false
@@ -313,22 +329,35 @@ const flat = (es, out = []) => { for (const e of es) { out.push(e); flat(e.child
 const topOf = a => { while (a._parent) a = a._parent; return a }
 const live = a => { const r = topOf(a); return !!(r._root || r._paused) }
 
+// mistakes a tween makes as it is made (no elements, a layout prop): noted when devtools first sees it and kept
+// until devtools.close(), so a tween that ran and finished at page load still shows its mistake. Only text and
+// the stack are kept, never the tween
+const records = []
+function record(a, err) {
+  if (records.length >= 200) return
+  const ts = a._targets || [], at = { err, where: undefined }
+  if (!ts.length) { records.push({ level: 'warn', kind: 'empty', title: modeName(a._mode) + ' got no elements', hint: 'The selector matched nothing, or ran before the elements existed.', at }); return }
+  if (!ts.some(isEl)) return
+  for (const k in a._props) if (LAYOUT_PROP.test(k)) records.push({ level: 'info', kind: 'layoutProp', title: 'Animating ' + k + ' on ' + name(a), hint: 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.', at })
+}
+
 function warnings() {
   const out = [], seen = new Set()
   const add = (level, kind, title, hint, where) => {
     const key = kind + '|' + where + '|' + title
     if (!seen.has(key)) { seen.add(key); out.push({ level, kind, title, hint, where }) }
   }
-  const tweens = flat(list()).filter(e => e.kind === 'tween')
+  const tweens = flat(list()).filter(e => e.kind === 'tween') // first: it sees (and records) what is new
+  for (const r of records) {
+    const at = r.at
+    if (at.where === undefined) { at.where = where(at.err && at.err.stack); at.err = null }
+    add(r.level, r.kind, r.title, r.hint, at.where)
+  }
   const owners = new Map() // target -> prop -> top-level running tweens animating it
   let detached = 0
   for (const e of tweens) {
-    const a = e.anim, ts = a._targets || [], mode = modeName(a._mode)
-    if (!ts.length) { add('warn', 'empty', mode + ' got no elements', 'The selector matched nothing, or ran before the elements existed.', e.where); continue }
-    if (!live(a)) continue
-    for (const k in a._props) {
-      if (ts.some(isEl) && LAYOUT_PROP.test(k)) add('info', 'layoutProp', 'Animating ' + k + ' on ' + e.name, 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.', e.where)
-    }
+    const a = e.anim, ts = a._targets || []
+    if (!ts.length || !live(a)) continue
     // fight: the props a running tween still writes (its live tracks: overwrite has taken the lost ones away);
     // not before _init, not in its delay, not paused, not inside a sequence
     if (a._root && !a._paused && a._tracks && a._clock >= a._delay) for (const tr of a._all()) for (const k of tr.ks || [tr.k]) {
@@ -348,21 +377,50 @@ function warnings() {
   return out
 }
 
-// ---- scroll zones: each one is seen when it first draws (new ones as they are made, older ones on their next
-// scroll), and through the registry (an animation's own zone); a killed one leaves ----
+// ---- scroll zones. Devtools does not import mugitu/scroll (that would turn the scroll option on for a page that
+// forgot to import it, and only while devtools is loaded). The zone class is found from the first zone seen: one
+// handed to track() outside a scope (every zone is), an animation's own zone, or one in a scope seen earlier.
+// From then on each zone is seen when it draws (new ones as they are made, older ones on their next scroll); a
+// killed one leaves ----
 const zoneSet = new Set()
-const zUpdate = Zone.prototype._update
-Zone.prototype._update = function () {
-  if (!this._dead) zoneSet.add(this)
-  return zUpdate.apply(this, arguments)
+let zoneProto = null
+const scopes = [] // WeakRefs to scopes seen while the zone class is not known: their items are searched then
+const isZone = x => !!x && typeof x === 'object' && typeof x._update === 'function' && typeof x._begin === 'function' && '_sc' in x && !!x.vars
+function seeZone(z) {
+  if (!isZone(z)) return
+  if (!zoneProto) {
+    const P = zoneProto = Object.getPrototypeOf(z), up = P._update, kl = P.kill
+    P._update = function () {
+      try { if (!this._dead) zoneSet.add(this) } catch (e) { oops(e) }
+      return up.apply(this, arguments)
+    }
+    P.kill = function () {
+      zoneSet.delete(this)
+      return kl.apply(this, arguments)
+    }
+    for (const x of inScopes()) if (!x._dead) zoneSet.add(x)
+    scopes.length = 0
+  }
+  if (!z._dead) zoneSet.add(z)
 }
-const zKill = Zone.prototype.kill
-Zone.prototype.kill = function () {
-  zoneSet.delete(this)
-  return zKill.apply(this, arguments)
+// the zones inside the scopes seen so far (and the scopes inside those)
+function inScopes() {
+  const found = [], walk = (items, d) => { for (const x of items || []) isZone(x) ? found.push(x) : d < 6 && isScope(x) && walk(x.items, d + 1) }
+  for (const r of scopes) { const sc = r.deref(); if (sc) walk(sc.items, 0) }
+  return found
 }
+// everything made outside a scope passes through track(): devtools looks at it and hands it on
+const isScope = x => !!x && Array.isArray(x.items) && typeof x.wrap === 'function'
+const before = setCollector(function look(x) {
+  try {
+    if (isZone(x)) seeZone(x)
+    else if (!zoneProto && isScope(x) && typeof WeakRef === 'function') { scopes.push(new WeakRef(x)); if (scopes.length > 100) scopes.splice(0, scopes.length - 100) }
+  } catch (e) { oops(e) }
+  before && before(x)
+})
 function zones() {
-  for (const e of flat(list())) if (e.zone && !e.zone._dead) zoneSet.add(e.zone)
+  if (!zoneProto) seeZone(inScopes()[0])
+  for (const e of flat(list())) if (e.zone) seeZone(e.zone)
   const out = []
   for (const z of zoneSet) z._dead ? zoneSet.delete(z) : out.push(z)
   return out
@@ -440,6 +498,8 @@ const media = typeof window !== 'undefined' && typeof window.matchMedia === 'fun
 // reducedMotion(true): (prefers-reduced-motion: reduce) matches; false: the real value again. No argument: whether it is on
 export function reducedMotion(on) { return media ? media(on) : false }
 
+export const _size = () => roots.size // tests: how many roots are kept
+
 // the panel's frame tab turns layout watching on only if nobody else had
 export const _watching = () => !!saved
 
@@ -448,19 +508,35 @@ const frame = () => ({
   history: last.history.slice(), lastForced: last.lastForced && { ...last.lastForced }
 })
 
-// open() mounts the panel (and returns it); close() takes it away and puts back what it changed:
-// speeds, play states, and the frame meter if the panel turned it on
+// closed with its × or the shortcut: it stays closed for this tab's session (open() clears it)
+const CLOSED = 'mugitu-devtools-closed'
+const store = (on) => { try { on ? sessionStorage.setItem(CLOSED, '1') : sessionStorage.removeItem(CLOSED) } catch {} }
+export function _userClose() { store(true); devtools.close() }
+
+// open() mounts the panel (and returns it; before the DOM is ready it waits for it and returns null); close()
+// takes it away and puts back what it changed: speeds, play states, and the frame meter if the panel turned it
+// on. It also forgets the mistakes noted so far
 export const devtools = {
   open() {
-    if (!panel && typeof document !== 'undefined') {
-      meterWas = metering
-      rmWas = reducedMotion()
-      meter(true)
-      panel = mount()
+    if (panel || typeof document === 'undefined') return panel
+    store(false)
+    if (document.readyState === 'loading' || !document.body) {
+      if (!pending) document.addEventListener('DOMContentLoaded', pending = () => { pending = null; devtools.open() }, { once: true })
+      return null
     }
+    meterWas = metering
+    rmWas = reducedMotion()
+    meter(true)
+    // made with no scope collecting: a scope the caller is inside must not take the panel's jobs on revert
+    const prev = setCollector(null)
+    try { panel = mount() }
+    catch (e) { if (!meterWas) meter(false); throw e }
+    finally { setCollector(prev) }
     return panel
   },
   close() {
+    if (pending) { document.removeEventListener('DOMContentLoaded', pending); pending = null }
+    records.length = 0
     if (!panel) return
     const p = panel
     panel = null
@@ -468,7 +544,7 @@ export const devtools = {
     if (!meterWas) meter(false)
     reducedMotion(rmWas)
   },
-  toggle() { return panel ? devtools.close() : devtools.open() },
+  toggle() { return panel || pending ? devtools.close() : devtools.open() },
   get isOpen() { return !!panel },
   list,
   tweensOf,
@@ -491,6 +567,17 @@ if (typeof window !== 'undefined' && !window[KEY]) {
     const t = path[0]
     if (!inPanel && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
     e.preventDefault()
-    devtools.toggle()
+    // the shortcut speaks for the copy that was loaded first
+    panel || pending ? _userClose() : devtools.open()
   })
+}
+
+// importing it opens the panel (once the DOM is ready), unless it was closed by hand earlier in this tab's
+// session. Once per page, even if this file is loaded twice
+const AUTO = Symbol.for('mugitu.devtools.auto')
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window[AUTO]) {
+  window[AUTO] = true
+  let closed = false
+  try { closed = sessionStorage.getItem(CLOSED) != null } catch {}
+  if (!closed) devtools.open()
 }

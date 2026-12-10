@@ -1,9 +1,13 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { devtools, own, meter, watchLayout, tweensOf } from '/src/devtools.js'
-import { tweenTo, sequence, engine } from '/src/index.js'
+import { devtools, own, meter, watchLayout, tweensOf, _size } from '/src/devtools.js'
+import { tweenTo, sequence, engine, scope } from '/src/index.js'
+
+// importing devtools opened the panel (the DOM was ready): these tests open it themselves
+devtools.close()
 
 // other files leave animations running in this one page: start each registry test from an empty list
-const clean = () => { for (const e of devtools.list()) e.anim.kill() }
+// (close also forgets the mistakes noted so far)
+const clean = () => { devtools.close(); for (const e of devtools.list()) e.anim.kill() }
 
 test('devtools: the entry imports and exposes the API', () => {
   ok(typeof devtools.list === 'function')
@@ -946,4 +950,194 @@ test('reduced motion: a second copy of devtools does not wrap matchMedia again, 
     eq(devtools.reducedMotion(), true)
   } finally { r2(false) }
   eq(matchMedia('(prefers-reduced-motion: reduce)').matches, real)
+})
+
+// ---- final review fixes ----
+// a page of its own (its own module map: nothing this page imported is loaded there); load(path) imports in it
+async function sandbox(stage) {
+  const f = document.createElement('iframe')
+  f.style.cssText = 'width:800px;height:600px;border:0'
+  await new Promise(r => { f.onload = r; f.srcdoc = '<!doctype html><html><body style="margin:0"><div id="z" style="height:400px;margin-top:1000px"></div><div style="height:2000px"></div></body></html>'; stage.append(f) })
+  const w = f.contentWindow
+  return { w, load: path => w.eval('import(' + JSON.stringify(path) + ')') }
+}
+
+test('circular data: the inspector shows it, copy prints a comment, and the page keeps moving', stage => {
+  clean()
+  stage.innerHTML = '<div id="c1"></div><div id="c2"></div>'
+  const o = { n: 1 }; o.self = o
+  const tw = tweenTo('#c1', { x: 10, duration: 2, data: o })
+  const other = tweenTo('#c2', { x: 100, duration: 2, easing: 'linear' })
+  const panel = devtools.open()
+  try {
+    panel.pick(stage.querySelector('#c1'))
+    run(0.5)
+    near(other.progress, 0.25, 0.02)
+    const code = panel.copy(tweensOf(stage.querySelector('#c1'))[0])
+    ok(code.includes('data: { n: 1, self: /* circular */ }'), code)
+    ok(panel.root.querySelector('.code').textContent.includes('/* circular */'))
+  } finally { devtools.close(); tw.kill(); other.kill() }
+})
+
+test('a throw inside the panel is said once and does not stop the page', stage => {
+  clean()
+  const el = html(stage, '<div id="c3"></div>')
+  const other = tweenTo(el, { x: 100, duration: 2, easing: 'linear' })
+  const warnings = devtools.warnings, error = console.error
+  let said = 0
+  const panel = devtools.open()
+  try {
+    console.error = () => { said++ }
+    devtools.warnings = () => { throw new Error('boom') }
+    run(1)
+    near(other.progress, 0.5, 0.02)
+    eq(said, 1, 'said once')
+    devtools.warnings = warnings
+    run(0.3)
+    ok(panel.root.querySelector('.wcount'), 'the panel is still there')
+  } finally { devtools.warnings = warnings; console.error = error; devtools.close(); other.kill() }
+})
+
+test('devtools does not turn the scroll option on; zones still list once mugitu/scroll is imported', async stage => {
+  const sb = await sandbox(stage)
+  const { devtools: d } = await sb.load('/src/devtools.js')
+  const { optionHandler: oh } = await sb.load('/src/plugins.js')
+  eq(typeof oh('scroll'), 'undefined', 'scroll is not registered by devtools')
+  const { scrollZone } = await sb.load('/src/scroll.js')
+  const { scope: sc2 } = await sb.load('/src/index.js')
+  ok(oh('scroll'), 'registered by mugitu/scroll')
+  // the first zone is made inside a scope: found through the scope
+  const s = sc2(() => scrollZone({ el: '#z' }))
+  eq(d.zones().length, 1)
+  const z2 = scrollZone({ el: '#z', from: 'top top' })
+  eq(d.zones().length, 2)
+  eq(d.zones()[1], z2)
+  z2.kill()
+  eq(d.zones().length, 1, 'a killed zone leaves')
+  s.revert()
+  eq(d.zones().length, 0)
+  d.close()
+})
+
+test('warnings: a mistake made at page load stays until close', stage => {
+  clean()
+  const tw = tweenTo('.missing-at-load', { x: 10, duration: 0.5 })
+  run(3) // the page runs a while before the panel opens
+  const panel = devtools.open()
+  try {
+    eq(devtools.list().length, 0, 'the finished tween left the list')
+    ok(has('empty'), 'still warned when opened')
+    panel.tab('warnings')
+    ok(panel.root.textContent.includes('tweenTo got no elements'))
+    run(3)
+    ok(has('empty'), 'still warned 3 s after opening')
+    ok(/devtools\.test\.js:\d+/.test(devtools.warnings().find(w => w.kind === 'empty').where))
+  } finally { devtools.close(); tw.kill() }
+  ok(!has('empty'), 'close forgets it')
+})
+
+test('warnings: a layout prop of a finished tween stays too', stage => {
+  clean()
+  const el = html(stage, '<div id="lp"></div>')
+  tweenTo(el, { width: 50, duration: 0.2 })
+  run(3)
+  ok(devtools.warnings().some(w => w.title === 'Animating width on #lp'))
+  devtools.close()
+})
+
+test('registry: a finished tween leaves 2 s after it finished, even if nobody looked', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  tweenTo(el, { x: 10, duration: 0.5 })
+  run(0.5 + 2.1) // no list() in between
+  eq(devtools.list().length, 0)
+  const tw = tweenTo(el, { x: 0, duration: 0.5 })
+  run(1)
+  eq(devtools.list().length, 1, 'shown for 2 s after it finished')
+  run(1.6)
+  eq(devtools.list().length, 0)
+  tw.kill()
+})
+
+test('registry: past the cap, finished roots are dropped', () => {
+  clean()
+  const old = []
+  for (let i = 0; i < 300; i++) old.push(tweenTo({ v: 0 }, { v: 1, duration: 0.1 }))
+  run(2.5)
+  const fresh = []
+  for (let i = 0; i < 600; i++) fresh.push(tweenTo({ v: 0 }, { v: 1, duration: 5 }))
+  eq(_size(), 600, 'the 300 finished ones were dropped')
+  for (const t of fresh) t.kill()
+})
+
+test('open() inside a scope: reverting the scope does not take the panel apart', stage => {
+  clean()
+  const el = html(stage, '<div id="sc1"></div>')
+  let panel
+  const s = scope(() => { panel = devtools.open() })
+  try {
+    s.revert()
+    const tw = tweenTo(el, { x: 10, duration: 1 })
+    run(0.3)
+    ok(panel.root.querySelector('select').textContent.includes('#sc1'), 'the panel still syncs')
+    tw.kill()
+  } finally { devtools.close() }
+})
+
+test('the panel comes in with the browser\'s animation, not the engine\'s', () => {
+  clean()
+  engine.timeScale = 0
+  const panel = devtools.open()
+  try {
+    eq(devtools.list().length, 0)
+    const shell = panel.root.querySelector('.panel')
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!still) {
+      const [a] = shell.getAnimations()
+      ok(a, 'a Web Animation')
+      a.finish()
+    }
+    eq(getComputedStyle(shell).opacity, '1')
+  } finally { devtools.close(); engine.timeScale = 1 }
+})
+
+test('open() before the DOM is ready waits for it, with the meter off', () => {
+  clean()
+  const add = engine.add
+  Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true })
+  try {
+    eq(devtools.open(), null)
+    eq(devtools.isOpen, false)
+    eq(engine.add, add, 'the meter is not on')
+  } finally { delete document.readyState }
+  document.dispatchEvent(new Event('DOMContentLoaded'))
+  try { eq(devtools.isOpen, true) } finally { devtools.close() }
+  // and close() before then cancels it
+  Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true })
+  try { devtools.open(); devtools.close() } finally { delete document.readyState }
+  document.dispatchEvent(new Event('DOMContentLoaded'))
+  eq(devtools.isOpen, false)
+})
+
+test('import opens the panel, unless it was closed by hand in this tab session', async stage => {
+  sessionStorage.removeItem('mugitu-devtools-closed')
+  try {
+    const a = await sandbox(stage)
+    const { devtools: d } = await a.load('/src/devtools.js')
+    eq(d.isOpen, true, 'opened on import')
+    a.w.document.querySelector('[data-mugitu-devtools]').shadowRoot.querySelector('.close').click()
+    eq(d.isOpen, false)
+    eq(sessionStorage.getItem('mugitu-devtools-closed'), '1')
+    const b = await sandbox(stage)
+    const { devtools: d2 } = await b.load('/src/devtools.js')
+    eq(d2.isOpen, false, 'stays closed in this session')
+    d2.open()
+    eq(sessionStorage.getItem('mugitu-devtools-closed'), null, 'open() clears it')
+    d2.close()
+    eq(sessionStorage.getItem('mugitu-devtools-closed'), null, 'closing from code does not set it')
+    const c = await sandbox(stage)
+    const { devtools: d3 } = await c.load('/src/devtools.js')
+    eq(d3.isOpen, true)
+    d3.close()
+  } finally { sessionStorage.removeItem('mugitu-devtools-closed') }
 })

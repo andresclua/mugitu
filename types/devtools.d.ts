@@ -30,7 +30,8 @@ export interface Warning {
   kind: 'empty' | 'fight' | 'layoutProp' | 'layoutRead' | 'detached'
   title: string
   hint: string
-  /** file.js:line of the tween or read that caused it; null when not known */
+  /** file.js:line of the tween or read that caused it; null when not known, and always null for detached
+   * (one warning counts every such tween) */
   where: string | null
 }
 
@@ -51,7 +52,7 @@ export interface Panel {
   pick(el: Element): void
   /** crosshair: the next click on the page picks the element under it (the page never sees that click); Escape cancels */
   startPicking(): void
-  /** changes that tween's own duration or delay, live; later children of its sequence stay in place. Kept after close */
+  /** changes that tween's own duration or delay, live; later children of its sequence stay in place. The change stays after close */
   tweak(e: Entry, v: { duration?: number, delay?: number }): void
   /** the tween as mugitu code (tweaks included), also written to the clipboard */
   copy(e: Entry): string
@@ -66,14 +67,19 @@ export interface Panel {
 export function tweensOf(el: Element): Entry[]
 
 export const devtools: {
+  /** shows the panel and returns it; null before the DOM is ready (it opens then). Importing devtools calls it,
+   * unless the panel was closed with its × or Alt+Shift+D earlier in this tab's session */
   open(): Panel | null
+  /** hides the panel and gives back what it changed; also forgets the mistakes noted so far */
   close(): void
-  toggle(): void
+  /** opens (returning the panel, or null before the DOM is ready) or closes (returning undefined) */
+  toggle(): Panel | null | undefined
   readonly isOpen: boolean
   list(): Entry[]
   tweensOf(el: Element): Entry[]
   frame(): Frame
-  /** common mistakes found in what is running now, without repeats */
+  /** common mistakes, without repeats: empty and layoutProp are noted when a tween is made and kept until close();
+   * fight, layoutRead and detached are found in what is running now */
   warnings(): Warning[]
   /** every live scroll zone: made with scrollZone() or an animation's scroll option; killed ones leave */
   zones(): import('./scroll.js').Zone[]
@@ -82,7 +88,7 @@ export const devtools: {
   reducedMotion(on?: boolean): boolean
 }
 
-/** starts or stops the frame meter; off by default, so importing devtools costs nothing per frame */
+/** starts or stops the frame meter; on while the panel is open (importing devtools opens it); meter(false) leaves the engine as it was */
 export function meter(on: boolean): void
 
 /** counts layout reads (offsetTop/Left/Width/Height, getBoundingClientRect, getComputedStyle) while on; off restores the originals */
