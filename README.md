@@ -66,6 +66,7 @@ Sizes are minified and gzipped, measured on every build. Each one is what the mo
 | [`mugitu/auto`](https://mugitu.js.org/docs/auto/) | Scroll reveals and physics from HTML `data-` attributes, no JavaScript | 1.1 kB |
 | [`mugitu/react`](https://mugitu.js.org/docs/frameworks/) | The `useMugitu` hook, with cleanup on unmount | 0.3 kB |
 | [`mugitu/utils`](https://mugitu.js.org/docs/utils/) | `clamp`, `mapRange`, `interpolate`, `random`, `snap`, `wrap` and more | from 0.1 kB each |
+| [`mugitu/devtools`](https://mugitu.js.org/docs/devtools/) | A panel to see, scrub and debug animations while you build | 19.2 kB (dev only) |
 
 ## A few more
 

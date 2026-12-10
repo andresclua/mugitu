@@ -27,7 +27,7 @@ export async function demos(markdown, slug, out, { layout } = {}) {
     const panels = keys.map(k => `<pre role="tabpanel" id="${id}-${k}-p" aria-labelledby="${id}-${k}" tabindex="0"${k === 'js' ? '' : ' hidden'}><code>${esc(code[k]).replace(/\n/g, '&#10;')}</code></pre>`).join('')
     const ex = layout === 'example', frame = `<iframe title="Demo ${n}: the code ${ex ? 'below' : 'above'}, running"></iframe>`
     const bar = `<div class="demo-bar"><div role="tablist" aria-label="Demo code">${tabs}</div><button type="button" class="replay">Replay</button></div><div class="demo-code">${panels}</div>`
-    return `<figure class="demo${ex ? ' example' : /scroll-hint/.test(code.html || '') ? ' tall' : ''}" data-src="/demos/${slug}/${n}.html">${ex ? frame + bar : bar + frame}</figure>\n\n`
+    return `<figure class="demo${ex ? ' example' : /mugitu\/devtools/.test(code.js) ? ' devtools' : /scroll-hint/.test(code.html || '') ? ' tall' : ''}" data-src="/demos/${slug}/${n}.html">${ex ? frame + bar : bar + frame}</figure>\n\n`
   })
   if (!found.length) return md
   await mkdir(join(out, 'demos', slug), { recursive: true })

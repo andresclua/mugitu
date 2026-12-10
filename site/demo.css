@@ -9,3 +9,4 @@
 .demo iframe{display:block;width:100%;height:280px;border:0;border-top:1px solid var(--line);background:#050505}
 .demo.tall iframe{height:520px}
 @media(max-width:600px){.demo.tall iframe{height:440px}}
+.demo.devtools iframe{height:760px} /* room for the devtools panel (470px, at the bottom) under the stage */
