@@ -233,14 +233,35 @@ test('warnings: empty', () => {
   tw.kill()
 })
 
-test('warnings: fight', stage => {
+test('warnings: fight (two tweens that both keep writing x)', stage => {
   clean()
   const el = html(stage, '<div id="w1"></div>')
-  const a = tweenTo(el, { x: 10, duration: 1 }), b = tweenTo(el, { x: 20, duration: 1 })
+  const a = tweenTo(el, { x: 10, duration: 1 }), b = tweenTo(el, { x: 20, duration: 1, overwrite: false })
+  run(1 / 30)
   const w = devtools.warnings().find(w => w.kind === 'fight')
   ok(w); eq(w.title, 'Two tweens fight over #w1 x')
   a.kill(); b.kill()
   ok(!has('fight'))
+})
+
+test('warnings: no fight when overwrite took the prop from the older tween', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  const a = tweenTo(el, { x: 10, y: 10, duration: 1 }), b = tweenTo(el, { x: 20, duration: 1 })
+  run(1 / 30)
+  ok(!has('fight'), JSON.stringify(devtools.warnings()))
+  a.kill(); b.kill()
+})
+
+test('warnings: no fight while the second tween is still in its delay', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  const a = tweenTo(el, { x: 10, duration: 2 }), b = tweenTo(el, { x: 20, duration: 1, delay: 1, overwrite: false })
+  run(1 / 30)
+  ok(!has('fight'))
+  run(1)
+  ok(has('fight'))
+  a.kill(); b.kill()
 })
 
 test('warnings: layoutProp', stage => {

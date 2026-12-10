@@ -306,16 +306,18 @@ function warnings() {
     if (!live(a)) continue
     for (const k in a._props) {
       if (ts.some(isEl) && LAYOUT_PROP.test(k)) add('info', 'layoutProp', 'Animating ' + k + ' on ' + e.name, 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.', e.where)
-      if (a._root) for (const t of ts) {
-        let m = owners.get(t); if (!m) owners.set(t, m = new Map())
-        let s = m.get(k); if (!s) m.set(k, s = [])
-        s.push(e)
-      }
+    }
+    // fight: the props a running tween still writes (its live tracks: overwrite has taken the lost ones away);
+    // not before _init, not in its delay, not paused, not inside a sequence
+    if (a._root && !a._paused && a._tracks && a._clock >= a._delay) for (const tr of a._all()) for (const k of tr.ks || [tr.k]) {
+      let m = owners.get(tr.t); if (!m) owners.set(tr.t, m = new Map())
+      let s = m.get(k); if (!s) m.set(k, s = new Set())
+      s.add(e)
     }
     if (ts.every(t => isEl(t) && !t.isConnected)) detached++
   }
-  for (const m of owners.values()) for (const [k, s] of m) if (s.length > 1) {
-    const e = s[s.length - 1]
+  for (const m of owners.values()) for (const [k, s] of m) if (s.size > 1) {
+    const e = [...s].pop()
     add('warn', 'fight', 'Two tweens fight over ' + e.name + ' ' + k, 'Both write ' + k + ' each frame: kill the first one.', e.where)
   }
   if (detached) add('warn', 'detached', detached + ' tweens animate elements no longer in the page', 'Kill them when the page changes, or make them inside a scope and revert it.', null)
