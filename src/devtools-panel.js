@@ -22,9 +22,9 @@ const CSS = `
 button{font:inherit;cursor:pointer;color:inherit}
 button:disabled{opacity:.35;cursor:default}
 button:focus-visible,select:focus-visible{outline:2px solid #fff447;outline-offset:2px}
-.top{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #2b2a24;flex-wrap:nowrap;min-width:0}
+.top{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #2b2a24;flex-wrap:wrap;row-gap:8px;min-width:0}
 .logo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:15px;flex:none}
-.pick{display:flex;align-items:center;gap:6px;color:#a9a597;min-width:0}
+.pick{display:flex;align-items:center;gap:6px;color:#a9a597;min-width:0;flex:none}
 select{background:#1b1a16;color:#f4f1e6;border:1px solid #2b2a24;border-radius:8px;padding:6px 8px;font-weight:600;font-size:12px;max-width:260px}
 .ctl{display:flex;gap:6px;margin-left:6px;flex:none}
 .ctl button{width:34px;height:34px;border-radius:9px;border:1px solid #2b2a24;background:#1b1a16;font-size:12px}
