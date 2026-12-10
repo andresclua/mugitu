@@ -1,0 +1,18 @@
+/* /404.html (site/404.js). The stage is the world: its edges are walls, the message and the links are shelves. */
+body.bare main:has(.lost){max-width:none;padding:0}
+.lost{position:relative;min-height:max(560px,calc(100svh - 72px));overflow:hidden;display:grid;place-content:center;justify-items:center;gap:18px;padding:96px 5vw 120px;text-align:center}
+.lost h1{display:flex;gap:.04em;margin:0;font:900 clamp(120px,24vw,300px)/.82 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:-.04em;color:#f4f1e6}
+.lost .digit{display:block;user-select:none}
+.lost .digit.o{color:#fff447}
+.lost .msg{margin:0;max-width:30ch;font:600 clamp(20px,2.4vw,28px)/1.25 "Schibsted Grotesk",system-ui,sans-serif;color:#f4f1e6}
+.lost .msg small{display:block;margin-top:8px;font-size:.6em;font-weight:400;color:#b3ae9f}
+.lost .go{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:640px}
+.lost .go a{padding:10px 16px;border:1px solid #2b2a24;border-radius:999px;color:#f4f1e6;text-decoration:none;font:600 15px "Schibsted Grotesk",system-ui,sans-serif;background:#050505}
+.lost .go a:hover,.lost .go a:focus-visible{border-color:#fff447;color:#fff447}
+.lost .go a.home{background:#fff447;border-color:#fff447;color:#050505}
+/* --w: the cell's width in logo units; 2.2 px per unit on a wide screen, less on a phone */
+.lost .cell{position:absolute;bottom:0;left:var(--x);width:calc(var(--w) * clamp(1.1px,.16vw,2.2px));height:auto;cursor:grab;user-select:none}
+.lost .cell:active{cursor:grabbing}
+.lost.live .cell{bottom:auto;top:8px}
+.lost .hint{position:absolute;left:0;right:0;bottom:16px;margin:0;font:13px "JetBrains Mono",monospace;color:#6f6b60;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.lost .hint{display:none}}

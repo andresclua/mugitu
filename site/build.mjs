@@ -347,6 +347,24 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   await build({ entryPoints: [join(here, 'brand/brand.js')], bundle: true, minify: true, format: 'iife', outfile: join(out, 'brand/brand.js'), logLevel: 'warning' })
   await cp(join(here, 'brand/brand.css'), join(out, 'brand/brand.css')) }
 
+// ---- /404.html: Netlify lo sirve en cualquier ruta que no existe. Las cuatro celdas del logo caen de la cabecera y se
+// pueden agarrar y tirar (mugitu/physics, site/404.js). Fuera del sitemap; noindex.
+{ const { cells, T0, COLORS } = await import(join(here, 'brand/mark.mjs')), { DISCORD } = await import(join(here, 'chrome.mjs')), pad = 4
+  const cellSvg = (p, i) => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0
+    return `<svg class="cell" style="--x:${12 + i * 21}%;--w:${w.toFixed(1)}" viewBox="${x0.toFixed(2)} ${y0.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" aria-hidden="true"><path d="M${p.map(q => q.map(v => v.toFixed(2)).join(',')).join('L')}Z" fill="${COLORS.yellow}" stroke="${COLORS.yellow}" stroke-width="7" stroke-linejoin="round"/></svg>` }
+  const go = [['Home', '/', 'home'], ['Getting started', '/docs/getting-started'], ['Docs', '/docs/'], ['Examples', '/examples/'], ['Cheatsheet', '/cheatsheet/'], ['Blog', '/blog'], ['Changelog', '/changelog'], ['Join Discord', DISCORD]]
+  const body = `<section class="lost" aria-labelledby="lost-h">
+<h1 id="lost-h" aria-label="404, page not found"><span class="digit" aria-hidden="true">4</span><span class="digit o" aria-hidden="true">0</span><span class="digit" aria-hidden="true">4</span></h1>
+<p class="msg">This page slipped through the cells.<small>It moved, or it never was. One of these will get you back on track:</small></p>
+<nav class="go" aria-label="Where to go">${go.map(([t, href, c]) => `<a href="${href}"${c ? ` class="${c}"` : ''}${href.startsWith('http') ? ' rel="noopener"' : ''}>${t}</a>`).join('')}</nav>
+${cells(T0).map(cellSvg).join('')}
+<p class="hint">psst: grab the pieces and throw them</p>
+</section>`
+  await writeFile(join(out, '404.html'), shell({ title: 'Page not found · mugitu', description: 'This page does not exist. Find your way back to the docs and examples of mugitu.', path: '/404', bare: true, body,
+    head: '\n<meta name="robots" content="noindex">\n<link rel="stylesheet" href="/404.css">\n<script type="module" src="/404.js"></script>' }))
+  await build({ entryPoints: [join(here, '404.js')], bundle: true, minify: true, format: 'esm', outfile: join(out, '404.js'), logLevel: 'warning' })
+  await cp(join(here, '404.css'), join(out, '404.css')) }
+
 // ---- sitemap
 urls.unshift('/', '/examples/')
 await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`)
