@@ -4,7 +4,7 @@ description: A panel over your page to see, scrub and debug every animation whil
 group: Guides
 order: 2
 import: import 'mugitu/devtools'
-size: +16.84 kB gz over the core (dev only)
+size: +16.91 kB gz over the core (dev only)
 ---
 
 ## Devtools
