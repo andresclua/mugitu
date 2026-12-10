@@ -89,7 +89,7 @@ The same data, without the panel:
 
 ## Limits
 
-- **CSS reduced motion can't be simulated.** The switch reaches `matchMedia` and `responsive()`, but not CSS `@media (prefers-reduced-motion)`. A page can't change that. Use your browser's rendering settings for it.
+- **CSS reduced motion can't be simulated.** The switch reaches `responsive()` and the `matchMedia` queries made after devtools was imported (one more reason to load it first), but not CSS `@media (prefers-reduced-motion)`. A page can't change that. Use your browser's rendering settings for it.
 - **Animations made before it loads show without file and line.** They are listed, but without where they were made or the selector they used. Load devtools first (see above).
 - **File and line need unminified code.** Use it with your dev server. In a minified build the names and lines point into the bundle.
 
@@ -123,45 +123,3 @@ document.querySelector('#open').onclick = () => devtools.open()
 ```
 
 The panel opens inside the demo. In your own page it sits at the bottom of the window.
-
-## Many sequences
-
-A real page runs many sequences at once: a loader, a menu, a toast. Devtools names each one by its **first label**, so start every sequence with `.label('name')` and pick it by that name in the **Animation** menu. The timeline then shows only that sequence, and you can scrub, loop or slow it down without the others getting in the way. **All on the page** shows every one of them together.
-
-```html demo
-<div class="row lane"><span class="mono">intro</span><div class="box"></div><div class="box"></div><div class="box"></div></div>
-<div class="row lane"><span class="mono">loader</span><div class="box pink dot"></div><div class="box pink dot"></div><div class="box pink dot"></div></div>
-<div class="row lane"><span class="mono">badge</span><div class="box ink badge"></div></div>
-<button type="button" id="open">Open devtools</button>
-```
-
-```css demo
-body { justify-content: flex-start; padding-top: 40px; gap: 18px }
-.lane { gap: 14px; align-items: center }
-.lane .mono { width: 56px }
-.dot { width: 24px; height: 24px; border-radius: 50% }
-```
-
-```js demo
-import { sequence } from 'mugitu'
-import { devtools } from 'mugitu/devtools'
-
-// the first label is the name devtools shows
-sequence({ repeat: -1, repeatDelay: 0.6 })
-  .label('intro')
-  .tweenFromTo('.lane:nth-child(1) .box', { x: [-40, 0], autoAlpha: [0, 1], duration: 0.5, lag: 0.1 })
-  .tweenTo('.lane:nth-child(1) .box', { rotate: 90, duration: 0.4, lag: 0.1 }, '+=0.4')
-
-sequence({ repeat: -1 })
-  .label('loader')
-  .tweenTo('.dot', { y: -16, duration: 0.3, lag: 0.12, repeat: 1, yoyo: true, easing: 'inOut2' })
-
-sequence({ repeat: -1, repeatDelay: 1 })
-  .label('badge')
-  .tweenTo('.badge', { scale: 1.3, duration: 0.2, easing: 'out2' })
-  .tweenTo('.badge', { scale: 1, rotate: 360, duration: 0.6, easing: 'outBack' })
-
-document.querySelector('#open').onclick = () => devtools.open()
-```
-
-There is one panel per page: calling `devtools.open()` again returns the same one. The [many sequences example](/examples/many-sequences/) does the same with six widgets of a dashboard.
