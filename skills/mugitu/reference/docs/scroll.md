@@ -139,7 +139,7 @@ tweenTo('.hero .img', {
 | `fastEnd` | boolean | `false` | when you scroll out faster than 2500 px/s, the animation jumps to its end |
 | `inPin` | element or selector | none | the pinned element this zone sits inside, so its positions are measured correctly |
 | `pin` | boolean \| element | `false` | holds an element in place; needs `mugitu/pin`, see [Pin](/docs/pin) |
-| `snap` | see Snap below | none | glides to the nearest point when scrolling stops; needs `mugitu/snap` |
+| `snap` | see Snap below | none | glides to a snap point when scrolling stops; needs `mugitu/snap` |
 
 ## Events
 
@@ -443,19 +443,21 @@ The scroll is written with `behavior: 'instant'`, so it also works on pages with
 
 ## Snap
 
-`import 'mugitu/snap'` adds the `snap` option: when scrolling stops inside an active zone, the page glides to the nearest point. It adds 0.50 kB gz over core + scroll. Using `snap` without the import throws a clear error.
+`import 'mugitu/snap'` adds the `snap` option: when scrolling stops inside an active zone, the page glides to a snap point: the next one in the direction you were scrolling, so a short flick moves on instead of pulling you back. It adds 0.65 kB gz over core + scroll. Using `snap` without the import throws a clear error.
 
 | form | example | snaps to |
 | --- | --- | --- |
 | number | `1 / 4` | every quarter of the progress |
 | array | `[0, 0.3, 1]` | these progress values |
-| `'labels'` | `'labels'` | the labels of the sequence |
+| `'labels'` | `'labels'` | the nearest label of the sequence |
+| `'labelsDirectional'` | `'labelsDirectional'` | the next label in the direction you scrolled |
 | function | `(progress, zone) => Math.round(progress)` | the progress it returns |
-| object | `{ to, duration, delay, easing }` | `to` is any form above |
+| object | `{ to, directional, duration, delay, easing }` | `to` is any form above |
 
 | option | type | default | what it does |
 | --- | --- | --- | --- |
-| `to` | number \| number[] \| `'labels'` \| function | required | the snap points, as progress from 0 to 1 |
+| `to` | number \| number[] \| `'labels'` \| `'labelsDirectional'` \| function | required | the snap points, as progress from 0 to 1 |
+| `directional` | boolean | `true` for a number, an array and `'labelsDirectional'` | glide to the next point in the direction you were scrolling. With `false`, or for `'labels'`, it takes the nearest point. A function decides on its own. In the first 0.5 s after the zone is made it always takes the nearest |
 | `duration` | number \| `{ min, max }` | `{ min: 0.1, max: 2 }` | seconds; follows the scroll speed within these limits |
 | `delay` | number (s) | `0.1` | how long the scroll must be still before snapping |
 | `easing` | easing | `'out3'` | the glide's curve; try them in the [easing editor](/tools/easing) |

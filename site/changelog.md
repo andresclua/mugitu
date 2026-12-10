@@ -1,3 +1,7 @@
+## Unreleased
+
+- **Snap goes the way you scroll.** When the scroll stops, `snap` now glides to the next point in the direction you were scrolling, not the nearest one, so a short wheel or trackpad flick in a pinned, stepped section moves on instead of pulling you back. It is on for a number and an array, matching the reference; `directional: false` brings back the nearest point. `'labels'` still takes the nearest label, and the new `'labelsDirectional'` takes the next one. `mugitu/snap` goes from 0.50 to 0.65 kB.
+
 ## 0.0.3 · December 8, 2026
 
 - **Scroll markers are their own import.** `markers: true` now needs `import 'mugitu/markers'`, the same way `pin` and `snap` work, and throws a clear error without it. Markers are a debugging aid, so production bundles no longer carry them: `mugitu/scroll` drops from 3.9 kB to 3.4 kB.

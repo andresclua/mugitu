@@ -8,7 +8,9 @@ export type Action = 'play' | 'pause' | 'resume' | 'reverse' | 'restart' | 'rese
 type ZoneFn = (zone: Zone) => void
 
 export interface SnapObject {
-  to: number | number[] | 'labels' | ((progress: number, zone: Zone) => number)
+  to: number | number[] | 'labels' | 'labelsDirectional' | ((progress: number, zone: Zone) => number)
+  /** go to the next point the way the scroll went instead of the nearest; on for numbers, arrays and 'labelsDirectional' */
+  directional?: boolean
   duration?: number | { min?: number; max?: number }
   delay?: number
   easing?: Easing
