@@ -47,10 +47,8 @@ void main(){
   float heavy = smoothstep(.22 - .2*hM, .34 - .1*hM, length(w))*(1. - uCore);
   float s0 = max(mass*(1. - uFall*.7), drip*uFall*.9);
   s0 = max(s0, disk(w, .2, .12)*uCore*1.2);
-  float tt = t*.8, ts = floor(t*5.)/5.*.8;
-  float laneT = smoothstep(.13, .0, abs(w.y - .24))*smoothstep(.15, .7, vn(vec2(w.x*2.2 - ts*2.4, 3.)));
-  float laneB = smoothstep(.13, .0, abs(w.y + .24))*smoothstep(.15, .7, vn(vec2(w.x*2.2 - tt*2.4, 9.)));
-  float s1 = max(laneT, laneB)*mix(.2, 1., smoothstep(-.1, .3, p.x));   // los carriles se apagan detrás del texto
+  // chapter 1 (many animations): one breathing blob that sheds the page's DOM particles (site.js places them on its edge)
+  float s1 = disk(w, .38 + .03*sin(t*.9), .2)*(.8 + .35*fbm(w*3. + t*.15));
   float a = t*.25; vec2 rq = mat2(cos(a), -sin(a), sin(a), cos(a))*w; rq.y *= 1.7;
   float s2 = smoothstep(.12, .0, abs(length(rq) - .5))*(.55 + .45*sin(atan(rq.y, rq.x)*3. + t));
   float s3 = smoothstep(.55, .75, fbm(q*2.4 + t*.04))*.9;
@@ -89,6 +87,9 @@ void main(){
   // en el capítulo 1 lo que sobra (27,7 kB) se tiñe de magenta
   float rd = clamp(uRed + hM, 0., 1.)*(1. - hY)*heavy*clamp(1. - st, 0., 1.);
   Y = mix(Y, Mg, rd*.85);
+  // chapter 1: the ordering switched off turns the blob red
+  float off = uRed*clamp(1. - abs(st - 1.)*2., 0., 1.);
+  Y = mix(Y, vec3(1., .36, .49), off); Mg = mix(Mg, vec3(.69, .15, .44), off);
   B = mix(B, vec3(.95, .94, .9), uLit); Y = mix(Y, vec3(.07), uLit);   // luz encendida: papel claro, la tinta amarilla pasa a negra
   vec3 col = B + vec3(.035)*(1. - 2.*uLit)*step(r, .5);
   if (r < mag) col = Mg*(.75 + .25*grM);
@@ -145,8 +146,8 @@ void main(){ vec3 c = texture2D(tMap, v).rgb; vec2 vel = (c.rg*2. - 1.)*uDk; flo
   // ponytail: se pinta a media resolución CSS y el navegador lo escala en píxeles: el grano queda de 2 px y el coste baja ~9x frente a 1.5x dpr
   const size = () => { dpr = 0.5; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; gl.viewport(0, 0, cv.width, cv.height); };
   size(); addEventListener('resize', size);
-  // posición e intensidad según el capítulo (0 masa, 1 carriles, 2 anillo, 3 constelación, 4 palabra)
-  const D = { SX: [.32, 0, .36, 0, .58], SYd: [0, 0, 0, 0, .18], SYm: [-.42, -.2, -.42, 0, .4], DIM: [0, .6, .1, .5, 0] };
+  // posición e intensidad según el capítulo (0 masa, 1 blob de partículas, 2 anillo, 3 constelación, 4 palabra)
+  const D = { SX: [.32, .36, .36, 0, .58], SYd: [0, 0, 0, 0, .18], SYm: [-.42, -.3, -.42, 0, .4], DIM: [0, .1, .1, .5, 0] };
   const C = k => cfg[k] || D[k];  // cfg se lee en cada frame: cada página cambia la forma sin reiniciar el WebGL
   const at = (arr, st) => { const i = Math.min(3, Math.floor(st)); return utils.interpolate(arr[i], arr[i + 1], utils.clamp(0, 1, st - i)); };
   let last = -1;

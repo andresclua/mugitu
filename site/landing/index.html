@@ -57,17 +57,37 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
 .chap .big{font-size:clamp(48px,7.4vw,112px);max-width:12ch}
 .chap .lead{font-size:clamp(17px,1.5vw,21px);color:var(--soft);max-width:58ch}
 .num{font-size:14px;color:var(--em2);font-family:"JetBrains Mono",monospace;margin-bottom:16px;display:block}
-.frame{margin-top:48px;display:grid;gap:22px}
-.frow{display:grid;grid-template-columns:7em minmax(0,1fr);gap:16px;align-items:center}
-.frow>b{font-size:18px}
-.bar{position:relative;height:64px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);display:flex}
-.seg{height:100%;display:grid;place-items:center;font-size:13px;font-weight:600;color:#050505;transform-origin:left;transform:scaleX(0);border-right:2px solid var(--bg);overflow:hidden;white-space:nowrap}
-.seg.r{background:#e8e4d6}.seg.wr{background:var(--pk)}.seg.c{background:#d9cf6e}.seg.ww{background:var(--em2)}
-.seg.free{background:transparent;color:var(--soft);border:0;font-weight:400}
-.flash{position:absolute;top:0;bottom:0;width:3px;background:#ff5d7d;opacity:0}
-.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);padding-left:calc(7em + 16px);font-family:"JetBrains Mono",monospace}
-.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+/* many animations: pinned, giant type, particles shed by the ink */
+.fx{height:100vh;position:relative;overflow:hidden}
+.fx-dots{position:absolute;inset:0;pointer-events:none}
+/* the ink's own grain: 2 px, the shader's magenta and yellow */
+.fx-dots i{position:absolute;left:0;top:0;width:2px;height:2px;background:#c124b8}
+.fx-dots i.y{background:#fff547}
+.fx.off .fx-dots i{background:#b0266f}.fx.off .fx-dots i.y{background:#ff5d7d}
+.fx-step{position:absolute;left:max(5vw,16px);right:max(5vw,16px);top:clamp(84px,13vh,150px);visibility:hidden;opacity:0}
+.fx-step .big{font-size:clamp(48px,min(14.5vw,21vh),240px);line-height:.9;margin:0 0 clamp(18px,3vh,34px);max-width:none;text-wrap:balance}
+.fx-step .nw{white-space:nowrap}
+.fx-step .lead{max-width:44ch;margin:0;color:var(--ink);text-shadow:0 0 18px var(--bg),0 0 4px var(--bg)}
+.f0{visibility:visible;opacity:1}
+.fx-chips{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:18px}
+.fx-chip{display:flex;gap:10px;align-items:baseline;padding:9px 16px;border-radius:999px;background:rgba(5,5,5,.82);border:1px solid var(--line)}
+.fx-chip i{font:600 14px "JetBrains Mono",monospace;font-style:normal;color:var(--em2);white-space:nowrap}
+.fx-chip.lit{border-color:var(--em2)}
+.fx.off .fx-chip.lay i{color:#ff5d7d}
+.fx-hud{visibility:hidden;opacity:0;position:absolute;left:max(5vw,16px);right:max(5vw,16px);bottom:clamp(16px,3vh,32px);display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:8px 8px 8px 22px;border-radius:999px;background:rgba(5,5,5,.82);border:1px solid var(--line)}
+.fx-stat{display:flex;gap:6px 22px;flex-wrap:wrap;align-items:baseline;font:600 14px "JetBrains Mono",monospace;color:var(--soft)}
+.fx-stat span{white-space:nowrap}
+.fx-stat b{font-size:24px;color:var(--em2);font-variant-numeric:tabular-nums;margin-right:4px}
+.fx.off .fx-stat .fps b{color:#ff5d7d}
+.fx-sw{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 7px 6px 18px;border-radius:999px;border:1.5px solid var(--line);background:#000;color:var(--ink);font-weight:700;font-size:16px;cursor:pointer}
+.fx-sw .knob{width:56px;height:32px;border-radius:999px;background:var(--em2);position:relative;transition:background .2s}
+.fx-sw .knob::after{content:"";position:absolute;top:4px;left:28px;width:24px;height:24px;border-radius:50%;background:var(--bg);transition:left .2s}
+.fx-sw[aria-checked=false] .knob{background:#3a3833}
+.fx-sw[aria-checked=false] .knob::after{left:4px;background:var(--ink)}
+.big-sw{margin-top:20px;font-size:19px;min-height:58px}
+@media(max-width:600px){.fx-hud{border-radius:18px;padding:10px 12px}.fx-stat b{font-size:20px}.fx-chip{padding:7px 12px}}
+@media(max-height:620px){.fx-step .lead{display:none}}
+@media(prefers-reduced-motion:reduce){.fx-sw,.fx-hud{display:none}.fx-sw .knob,.fx-sw .knob::after{transition:none}}
 .small{font-size:13px;color:var(--soft);margin-top:14px}
 .lab{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 #anyH{--hue:56;color:hsl(var(--hue) 100% 68%);transform-origin:left center}
@@ -178,17 +198,23 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--em2);outline-offset
     <div class="m2"><span class="o">14.5 kB</span> · Tweens · Scroll · Pin · <span class="o">14.5 kB</span> · Tweens · Scroll · Pin ·</div>
   </section>
 
-  <section class="chap" id="frame" aria-label="One frame"><div class="wrap">
-    <h2 class="big split">You get 16.6 ms. Spend them in order.</h2>
-    <p class="lead">Behind this, the ink has stretched into two lanes: the top one stutters, the bottom one flows. When many animations start at once, a loop that reads and writes the DOM tween by tween makes the browser recalculate layout after every write. mugitu splits the frame into phases: read everything, compute, then write once per element.</p>
-    <div class="frame">
-      <div class="frow"><b>tween by tween</b><div class="bar" id="barG"></div></div>
-      <div class="frow"><b class="g">mugitu</b><div class="bar" id="barV"></div></div>
-      <div class="ticks"><span>0 ms</span><span>8 ms</span><span>16.6 ms</span></div>
-      <div class="legend"><span style="--c:#e8e4d6">read</span><span style="--c:var(--pk)">write</span><span style="--c:#ff5d7d">forced layout</span><span style="--c:#d9cf6e">compute</span><span style="--c:var(--em2)">write once</span></div>
+  <section class="fx" id="frame" aria-label="Many animations, no lost frames">
+    <div class="fx-dots" aria-hidden="true"></div>
+    <div class="fx-step f0"><h2 class="big split">Made to move a lot.</h2>
+      <p class="lead">Some pages have a few animations. Others have thousands. mugitu is built for the second kind, so you never trade motion for speed.</p></div>
+    <div class="fx-step f1"><h2 class="big"><span id="fxN">0</span> <span class="nw">particles.</span></h2>
+      <p class="lead">Keep scrolling and the ink lets go. Every particle is a real element on the page, measured and moved on every frame.</p></div>
+    <div class="fx-step f2"><h2 class="big split">Still smooth.</h2>
+      <p class="lead">The trick is order. In every frame mugitu reads everything first, then computes, then writes once. The page is laid out a single time, however many things move.</p>
+      <div class="fx-chips"><span class="fx-chip"><b>Read all</b><i id="fxR">0 reads</i></span><span class="fx-chip"><b>Compute</b><i>no page work</i></span><span class="fx-chip lay"><b>Write once</b><i id="fxL">1 layout</i></span></div></div>
+    <div class="fx-step f3"><h2 class="big split">Go on, break it.</h2>
+      <p class="lead">Turn the ordering off. Same particles, same math, but every read lands right after a write and the browser lays the page out once per particle.</p>
+      <button type="button" class="fx-sw big-sw" role="switch" aria-checked="true">mugitu ordering <span class="knob"></span></button></div>
+    <div class="fx-hud">
+      <div class="fx-stat"><span class="fps"><b id="fxF">60</b> fps</span><span><b id="fxC">0</b> particles</span><span><b id="fxY">1</b> layout / frame</span></div>
+      <button type="button" class="fx-sw" role="switch" aria-checked="true">mugitu <span class="knob"></span></button>
     </div>
-    <p class="small">A diagram of the order of work, not a measurement. Published benchmarks, with their code, are a requirement for v1.</p>
-  </div></section>
+  </section>
 
   <section class="chap" id="try" aria-label="Try it"><div class="wrap lab">
     <div>

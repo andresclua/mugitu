@@ -136,17 +136,106 @@ home(root, { signal, revealed }) {
 
   // ---------- nav sólida desde la marquesina hasta el final ----------
 
-  // ---------- capítulo 2: el frame se dibuja con el scroll ----------
+  // ---------- capítulo 2: many animations. Pinned; the ink sheds real particles and the frame stays on time ----------
   {
-    const G = [['r', 'read', 9], ['wr', 'write', 9], ['r', 'read', 9], ['wr', 'write', 9], ['r', 'read', 9], ['wr', 'write', 9], ['r', 'read', 9], ['wr', 'write', 9], ['free', '', 28]];
-    const V = [['r', 'read all', 22], ['c', 'compute', 22], ['ww', 'write once', 22], ['free', 'free', 34]];
-    const paint = (id, segs) => $(id).innerHTML = segs.map(([c, t, w]) => `<div class="seg ${c}" style="width:${w}%">${t}</div>`).join('');
-    paint('#barG', G); paint('#barV', V);
-    [27, 45, 63].forEach(x => { const f = document.createElement('div'); f.className = 'flash'; f.style.left = x + '%'; $('#barG').appendChild(f); });
-    sequence({ scroll: { el: '.frame', from: { element: 'top', screen: 'bottom-=10%' }, to: { element: 'bottom', screen: 'center' }, attached: true } })
-      .tweenTo('#barG .seg', { scaleX: 1, duration: 0.3, lag: 0.3, easing: 'out2' })
-      .tweenTo('#barG .flash', { opacity: 1, duration: 0.15, lag: 0.3 }, 0.6)
-      .tweenTo('#barV .seg', { scaleX: 1, duration: 0.5, lag: 0.5, easing: 'out2' }, 0.3);
+    const sec = $('#frame'), box = $('.fx-dots'), sws = $$('.fx-sw');
+    const MAX = innerWidth < 600 ? 900 : 2000, FX = { n: 0 };
+    const fmt = n => Math.round(n).toLocaleString('en');
+    let seed = 11;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    // each particle: a real element, born on the edge of the ink blob, drifting out, reborn when it leaves
+    const P = Array.from({ length: still ? 0 : MAX }, () => ({ a: 0, s: 0, life: 0, ox: 0, oy: 0, rx: 0, ry: 0 }));
+    box.innerHTML = P.map(() => `<i${rnd() < 0.22 ? ' class="y"' : ''} hidden></i>`).join('');
+    const els = [...box.children], mx = new Float32Array(P.length), my = new Float32Array(P.length);
+    // where the ink draws its chapter-1 blob (ink.js: shift .36 on wide screens, -.3 down on phones; radius .38 of uK)
+    let W = innerWidth, H = innerHeight;
+    const wide = () => W > 900;
+    const C = () => wide() ? [W * 0.68, H * 0.5] : [W * 0.5, H * 0.65];
+    const RB = () => 0.38 * (wide() ? 0.62 : Math.min(0.62, W / H * 0.95)) * H;
+    addEventListener('resize', () => { W = innerWidth; H = innerHeight; }, { signal });
+    const ptr = { x: -1e4, y: -1e4 };
+    addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; }, { signal });
+    const spawn = (p, i) => {
+      p.a = rnd() * 6.283; p.s = 0.25 + rnd() * rnd() * 1.6; p.life = 0; p.ox = p.oy = p.rx = p.ry = 0;
+      const [cx, cy] = C(), r = RB() * (0.45 + 0.5 * rnd());   // born inside the ink, so they leave it instead of floating beside it
+      els[i].style.left = cx + Math.cos(p.a) * r + 'px'; els[i].style.top = cy + Math.sin(p.a) * r * 0.8 + 'px';
+    };
+    // one particle: from where it measured (x, y) to its next spot
+    const move = (el, i, x, y) => {
+      const p = P[i]; p.life++;
+      x += p.rx; y += p.ry;   // offsetLeft/Top are whole pixels: add back the fraction, or a slow particle never moves
+      const [cx, cy] = C(), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
+      const vx = (dx - dy * 0.5) / d * p.s, vy = (dy + dx * 0.5) / d * p.s;   // outward, with a swirl
+      const px = x - ptr.x, py = y - ptr.y, pd = px * px + py * py;
+      if (pd < 9000) { const k = Math.sqrt(pd) || 1; p.ox += px / k * 3; p.oy += py / k * 3; }
+      p.ox *= 0.92; p.oy *= 0.92;
+      const nx = x + vx + p.ox, ny = y + vy + p.oy;
+      if (nx < -10 || ny < -10 || nx > W + 10 || ny > H + 10 || p.life > 900) return spawn(p, i);
+      const wx = Math.round(nx), wy = Math.round(ny); p.rx = nx - wx; p.ry = ny - wy;
+      el.style.left = wx + 'px'; el.style.top = wy + 'px';
+    };
+    let n = 0, on = true, live = false;
+    const count = () => {
+      const want = Math.min(P.length, Math.round(FX.n));
+      while (n < want) { els[n].hidden = false; spawn(P[n], n); n++; }
+      while (n > want) els[--n].hidden = true;
+    };
+    // on: mugitu's phases, every read before any write. Off: the same work, read and write one by one
+    // only while the section (its pin spacer) is on screen; leaving it turns the ordering back on, the rest of the page never stutters.
+    // One rect per frame, read in the read phase like everything else
+    const readAll = () => {
+      const r = (sec.parentElement.classList.contains('pin-spacer') ? sec.parentElement : sec).getBoundingClientRect(), was = live;
+      live = r.bottom > 0 && r.top < H;
+      if (was && !live && !on) order(true);
+      if (!was && live) lastT = 0;
+      if (!live || !on) return;
+      for (let i = 0; i < n; i++) { mx[i] = els[i].offsetLeft; my[i] = els[i].offsetTop; } };
+    const writeAll = () => {
+      if (!live) return; count();
+      if (on) for (let i = 0; i < n; i++) move(els[i], i, mx[i], my[i]);
+      else for (let i = 0; i < n; i++) { const el = els[i]; move(el, i, el.offsetLeft, el.offsetTop); }
+    };
+    // the numbers: real frame times while the section is on screen
+    const F = $('#fxF'), times = []; let lastT = 0, k = 0;
+    const meter = () => {
+      if (!live) return;
+      const t = performance.now(); if (lastT) { times.push(t - lastT); if (times.length > 30) times.shift(); } lastT = t;
+      if (++k % 8) return;
+      if (times.length) F.textContent = Math.min(60, Math.round(1000 / (times.reduce((a, b) => a + b, 0) / times.length)));
+      const c = fmt(n); $('#fxC').textContent = $('#fxN').textContent = c; $('#fxR').textContent = c + ' reads';
+      $('#fxY').textContent = on ? '1' : c; $('#fxL').textContent = on ? '1 layout' : c + ' layouts';
+      $$('.fx-chip').forEach((el, i) => el.classList.toggle('lit', i === Math.floor(t / 500) % 3));
+    };
+    if (!still) { engine.add(readAll, 'read'); engine.add(writeAll); engine.add(meter, 'render'); }
+    const order = v => {
+      on = v; sec.classList.toggle('off', !on); times.length = 0;
+      sws.forEach(b => b.setAttribute('aria-checked', on));
+      tweenTo(U, { red: on ? 0 : 1, duration: 0.4 });   // ink.js tints the chapter-1 blob red with uRed
+    };
+    sws.forEach(b => b.addEventListener('click', () => order(!on)));
+    const steps = ['.f0', '.f1', '.f2', '.f3'].map(s => $(s));
+    if (!still) { set(charsOf('.f0 .big'), { yPercent: 115 }); scrollZone({ el: sec, from: { element: 'top', screen: 'bottom-=12%' }, once: true, on: { enter: () => rise(charsOf('.f0 .big')) } }); }
+    const swap = (from, to, chars) => (sq, at) => sq
+      .tweenTo(from, { autoAlpha: 0, y: -40, duration: 0.5 }, at)
+      .tweenFromTo(to, { autoAlpha: [0, 1], y: [0, 0], duration: 0.2 }, '<')
+      .tweenFromTo(chars || to.querySelector('.big'), chars ? { yPercent: [115, 0], lag: 0.02, duration: 0.5, easing: 'out3' } : { y: [60, 0], autoAlpha: [0, 1], duration: 0.5, easing: 'out3' }, '<');
+    let sq = sequence({ scroll: { el: sec, from: { element: 'top', screen: 'top' }, to: '+=3200', pin: true, attached: true, friction: still ? 0 : 0.35 } });
+    // the bar rises in as the story starts and leaves before the section scrolls away: the frame, then its numbers one by one
+    const hudIn = $$('.fx-stat span, .fx-hud .fx-sw');
+    sq = sq.tweenFromTo('.fx-hud', { y: [70, 0], autoAlpha: [0, 1], scale: [0.94, 1], duration: 0.5, easing: 'out3' }, 0)
+      .tweenFromTo(hudIn, { y: [24, 0], autoAlpha: [0, 1], lag: 0.06, duration: 0.4, easing: 'out3' }, 0.1);
+    sq = swap(steps[0], steps[1])(sq, 0.6);
+    sq = sq.tweenTo(FX, { n: P.length, duration: 2, easing: 'inOut2' }, '<');
+    sq = swap(steps[1], steps[2], charsOf('.f2 .big'))(sq, '+=0.4');
+    sq = swap(steps[2], steps[3], charsOf('.f3 .big'))(sq, '+=1.4');
+    sq = sq.tweenTo(FX, { n: P.length, duration: 1.2 });   // hold the last step so there is time to play with the switch
+    sq.tweenTo([...hudIn].reverse(), { y: -18, autoAlpha: 0, lag: 0.05, duration: 0.35, easing: 'inOut3' })
+      .tweenTo('.fx-hud', { y: 80, autoAlpha: 0, scale: 0.92, duration: 0.6, easing: 'inOut3' }, '-=0.2')
+      .tweenTo('.f3', { autoAlpha: 0, y: -40, duration: 0.6, easing: 'inOut3' }, '<')
+      .tweenTo('.fx-dots', { autoAlpha: 0, duration: 0.7, easing: 'inOut2' }, '<')
+      .tweenTo(FX, { n: P.length, duration: 0.8 });   // empty tail: with the scroll's friction the bar is gone before the pin lets go
+    FX.n = still ? 0 : 60;
+    if (still) $('#fxN').textContent = fmt(MAX);   // nothing moves with reduced motion: the line still tells the size
   }
 
   // ---------- capítulo 3: banco de pruebas sobre el titular ----------
