@@ -2,15 +2,16 @@
 import { Animation } from './animation.js'
 import { Sequence } from './sequence.js'
 import { Tween } from './tween.js'
+import { engine } from './engine.js'
 
 let open = false
 
 // ---- registry: what is animating, and where it was made ----
-// Core is not touched: importing this file wraps three prototype methods.
+// Core is not touched: importing this file wraps three prototype methods (and a fourth for one frame).
 // entries live in a WeakMap (a dropped animation is not kept alive); roots is the only strong list,
 // emptied on kill() and pruned of finished animations
 const entries = new WeakMap()
-const ignored = new WeakSet() // made inside own(): never listed
+const ignored = new WeakSet() // created inside own(): never listed
 const roots = new Set()
 let hidden = 0, cap = 64
 
@@ -42,33 +43,37 @@ function capture() {
 
 const kindOf = a => a instanceof Tween ? 'tween' : a instanceof Sequence ? 'sequence' : null
 
-// the entry for an animation, made on first sight; err: where it was made (null: not known)
-function entry(anim, err) {
+// the entry for an animation, made on first sight; err: where it was made (null: not known);
+// born: seen as it is created, so inside own() it is the panel's and is ignored (an older animation
+// first seen inside own(), say by the panel's list(), is not)
+function entry(anim, err, born) {
   let e = entries.get(anim)
   if (!e) {
-    if (hidden) { ignored.add(anim); return null }
+    if (born && hidden) { ignored.add(anim); return null }
     if (ignored.has(anim) || !kindOf(anim)) return null
-    entries.set(anim, e = { anim, kind: kindOf(anim), name: '', where: null, parent: null, children: [], zone: null, _err: err, _done: 0 })
+    entries.set(anim, e = { anim, kind: kindOf(anim), name: '', where: null, parent: null, children: [], zone: null, _err: err, _done: 0, _doneT: 0 })
   }
   return e
 }
 
-function addRoot(anim, err) {
-  if (!entry(anim, err) || roots.has(anim)) return
+function addRoot(anim, err, born) {
+  if (!entry(anim, err, born) || roots.has(anim)) return
   roots.add(anim)
   if (roots.size > cap) { prune(); cap = Math.max(64, roots.size * 2) }
 }
 
-const isOver = a => !a._root && !a._paused && a.progress === 1
+// finished, at either end (a reversed one stops at 0); paused ones (scroll-attached) stay
+const isOver = a => !a._root && !a._paused
 
+// gone 2 s after it finished: real time (an idle engine does not tick) or engine time (a manual engine)
 function prune() {
-  const now = performance.now()
+  const now = performance.now(), t = engine.time
   for (const a of roots) {
     const e = entries.get(a)
     if (a._parent) { roots.delete(a); continue } // added to a sequence: listed as its child
     if (!isOver(a)) { e._done = 0; continue }
-    if (!e._done) e._done = now
-    else if (now - e._done > 2000) roots.delete(a)
+    if (!e._done) { e._done = now; e._doneT = t }
+    else if (now - e._done > 2000 || t - e._doneT > 2) roots.delete(a)
   }
 }
 
@@ -106,17 +111,36 @@ function fill(e, parent) {
 const activate = Animation.prototype._activate
 Animation.prototype._activate = function () {
   // seen for the first time while already on the engine: it started before this file was imported
-  if (!this._parent && !roots.has(this)) addRoot(this, entries.has(this) || this._listed ? null : capture())
+  if (!this._parent && !roots.has(this)) {
+    const old = entries.has(this) || this._listed
+    addRoot(this, old ? null : capture(), !old)
+  }
   return activate.call(this)
 }
+
+// what was already running when this file was imported never activates again: for the first frame,
+// every root the engine advances is listed (where unknown), then the engine's own method is back
+const advance = Animation.prototype._advance
+function firstFrame(dt) {
+  if (!this._parent && !roots.has(this) && !entries.has(this)) addRoot(this, null, false)
+  return advance.call(this, dt)
+}
+Animation.prototype._advance = firstFrame
+engine.add(() => {
+  if (Animation.prototype._advance === firstFrame) Animation.prototype._advance = advance
+  return false
+}, 'render')
 
 const add = Sequence.prototype.add
 Sequence.prototype.add = function (child, pos) {
   if (typeof child === 'function') return add.call(this, child, pos) // comes back here with a Call
   // a paused sequence (scroll) never activates: its first add() lists it
-  if (!this._parent && !roots.has(this)) addRoot(this, entries.has(this) ? null : capture())
+  if (!this._parent && !roots.has(this)) {
+    const old = entries.has(this) || this._listed
+    addRoot(this, old ? null : capture(), !old)
+  }
   if (ignored.has(this)) ignored.add(child) // the panel's sequences hide their children too
-  else if (!entries.has(child)) entry(child, hidden ? null : capture())
+  else if (!entries.has(child)) entry(child, hidden ? null : capture(), true)
   return add.call(this, child, pos)
 }
 
@@ -126,7 +150,7 @@ Animation.prototype.kill = function () {
   return kill.apply(this, arguments)
 }
 
-// runs fn with the registry looking away: what it makes is never listed (the panel's own animations)
+// runs fn with the registry looking away: what it creates is never listed (the panel's own animations)
 export function own(fn) {
   hidden++
   try { return fn() } finally { hidden-- }

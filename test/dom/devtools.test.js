@@ -1,8 +1,6 @@
-import { test, ok, eq, html } from './assert.js'
+import { test, ok, eq, html, run } from './assert.js'
 import { devtools, own } from '/src/devtools.js'
 import { tweenTo, sequence } from '/src/index.js'
-import { Tween } from '/src/tween.js'
-import { addRoot } from '/src/engine.js'
 
 // other files leave animations running in this one page: start each registry test from an empty list
 const clean = () => { for (const e of devtools.list()) e.anim.kill() }
@@ -67,17 +65,67 @@ test('registry: newest first', stage => {
   a.kill(); b.kill()
 })
 
-test('registry: animations created before import list without a location', stage => {
+// a second copy of devtools (another URL is another module) imported after the animations exist,
+// so they really were created before it; it wraps the prototypes again on top of the first copy
+const late = tag => import('/src/devtools.js?' + tag)
+
+test('registry: animations created before import list without a location', async stage => {
   clean()
   const el = html(stage, '<div id="d"></div>')
-  // simulates a page that started it before importing devtools: on the engine, with no recorded stack
-  const tw = new Tween(el, { x: 10 }, 'to')
-  addRoot(tw)
-  tw.play()
-  const list = devtools.list()
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  run(0.1) // already running: nothing calls play/seek/restart again
+  const { devtools: d } = await late('before-import')
+  eq(d.list().length, 0) // not seen yet
+  run(1 / 60) // the first frame after import finds it
+  const list = d.list()
   eq(list.length, 1)
   eq(list[0].anim, tw)
   eq(list[0].where, null)
+  tw.kill()
+  eq(d.list().length, 0)
+})
+
+test('registry: own() only hides what it creates, not what it first sees', async stage => {
+  clean()
+  const el = html(stage, '<div id="g"></div>')
+  const s = sequence()
+  s.tweenTo(el, { x: 10 }).tweenTo(el, { y: 10 })
+  run(0.1)
+  const { devtools: d, own: dOwn } = await late('own-sees')
+  run(1 / 60)
+  // the panel lists inside own(): the children are seen there for the first time
+  eq(dOwn(() => d.list())[0].children.length, 2)
+  const list = d.list()
+  eq(list.length, 1)
+  eq(list[0].children.length, 2)
+  // seeking a user animation inside own() does not hide it either
+  dOwn(() => s.seek(0.2))
+  eq(d.list().length, 1)
+  s.kill()
+})
+
+test('registry: a tween reversed back to the start leaves the list after 2 s', stage => {
+  clean()
+  const el = html(stage, '<div id="h"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 0.5 })
+  run(0.2)
+  tw.reverse()
+  run(0.5) // back at 0: finished, not paused
+  eq(tw.progress, 0)
+  eq(devtools.list().length, 1) // still shown for a moment
+  run(2.1)
+  eq(devtools.list().length, 0)
+})
+
+test('registry: a paused animation stays listed', stage => {
+  clean()
+  const el = html(stage, '<div id="i"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 0.5 })
+  run(0.2)
+  tw.pause()
+  devtools.list()
+  run(2.1)
+  eq(devtools.list().length, 1)
   tw.kill()
 })
 
