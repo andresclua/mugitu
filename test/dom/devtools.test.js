@@ -1,6 +1,6 @@
 import { test, ok, eq, html, run } from './assert.js'
-import { devtools, own } from '/src/devtools.js'
-import { tweenTo, sequence } from '/src/index.js'
+import { devtools, own, meter, watchLayout } from '/src/devtools.js'
+import { tweenTo, sequence, engine } from '/src/index.js'
 
 // other files leave animations running in this one page: start each registry test from an empty list
 const clean = () => { for (const e of devtools.list()) e.anim.kill() }
@@ -146,4 +146,66 @@ test('registry: own() hides what it creates', stage => {
   tw.restart() // still hidden when replayed outside own()
   eq(devtools.list().length, 0)
   tw.kill()
+})
+
+// ---- frame meter ----
+const lists = () => Object.values(engine._jobs).map(l => l.slice())
+const sameLists = (a, b) => a.length === b.length && a.every((l, i) => l.length === b[i].length && l.every((f, j) => f === b[i][j]))
+
+test('frame: phases are timed', () => {
+  const before = lists(), add = engine.add
+  meter(true)
+  const off = engine.add(() => { const t = performance.now(); while (performance.now() - t < 3); }, 'update')
+  try {
+    run(0.1)
+    const f = devtools.frame()
+    ok(f.phases.update >= 2.5, 'update ' + f.phases.update)
+    ok(f.ms >= f.phases.update, 'ms ' + f.ms)
+    ok(f.fps > 0, 'fps ' + f.fps)
+    eq(f.history.length, 6)
+    eq(f.history[5].forced, false)
+  } finally { off(); meter(false) }
+  ok(sameLists(lists(), before), 'meter(false) leaves the engine lists as they were')
+  eq(engine.add, add)
+})
+
+test('frame: a layout read in update is counted and located', stage => {
+  const el = html(stage, '<div></div>')
+  meter(true); watchLayout(true)
+  const off = engine.add(() => { el.offsetTop }, 'update')
+  try {
+    run(1 / 60)
+    const f = devtools.frame()
+    ok(f.layoutReads.update >= 1, 'update reads ' + f.layoutReads.update)
+    eq(f.lastForced.phase, 'update')
+    eq(f.lastForced.prop, 'offsetTop')
+    ok(/devtools\.test\.js/.test(f.lastForced.where), String(f.lastForced.where))
+    eq(f.history[f.history.length - 1].forced, true)
+  } finally { off(); watchLayout(false); meter(false) }
+})
+
+test('frame: reads in the read phase are not flagged', stage => {
+  const el = html(stage, '<div></div>')
+  meter(true); watchLayout(true)
+  const off = engine.add(() => { el.offsetTop; el.getBoundingClientRect(); getComputedStyle(el) }, 'read')
+  try {
+    run(1 / 60)
+    const f = devtools.frame()
+    eq(f.layoutReads.read, 3)
+    eq(f.layoutReads.update, 0)
+    eq(f.lastForced, null)
+  } finally { off(); watchLayout(false); meter(false) }
+})
+
+test('frame: watchLayout(false) restores the getters', () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop').get
+  const rect = Element.prototype.getBoundingClientRect, cs = window.getComputedStyle
+  const desc = JSON.stringify(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'))
+  watchLayout(true)
+  ok(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop').get !== original, 'wrapped while on')
+  watchLayout(false)
+  eq(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop').get, original)
+  eq(Element.prototype.getBoundingClientRect, rect)
+  eq(window.getComputedStyle, cs)
+  eq(JSON.stringify(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')), desc)
 })

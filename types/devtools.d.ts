@@ -11,11 +11,18 @@ export interface Entry {
 }
 
 export interface Frame {
-  fps?: number
-  ms?: number
-  worst?: number
-  jobs?: number
-  animations?: number
+  /** frames per second, smoothed */
+  fps: number
+  /** the latest frame, ms */
+  ms: number
+  /** ms spent in each phase of the latest frame; animations: between read and update, flush: between update and render */
+  phases: { read: number, animations: number, update: number, flush: number, render: number }
+  /** layout reads in each phase of the latest frame (counted while watchLayout(true)) */
+  layoutReads: { read: number, update: number, render: number }
+  /** the last 120 frames; forced: a layout read outside the read phase */
+  history: { ms: number, forced: boolean }[]
+  /** the latest layout read outside the read phase (the first one of its frame); where: file.js:line */
+  lastForced: { phase: 'update' | 'render', prop: string, where: string | null } | null
 }
 
 export interface Warning {
@@ -33,6 +40,12 @@ export const devtools: {
   frame(): Frame
   warnings(): Warning[]
 }
+
+/** starts or stops the frame meter; off by default, so importing devtools costs nothing per frame */
+export function meter(on: boolean): void
+
+/** counts layout reads (offsetTop/Left/Width/Height, getBoundingClientRect, getComputedStyle) while on; off restores the originals */
+export function watchLayout(on: boolean): void
 
 /** runs fn with the registry looking away: nothing made inside it is listed */
 export function own<T>(fn: () => T): T
