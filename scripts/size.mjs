@@ -9,7 +9,7 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 const BUDGET = { interpolate: 1.2, toArray: 0.3 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 10 }, // 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
+  { name: 'core', code: CORE, budget: 10.01 }, // 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
@@ -52,6 +52,7 @@ const cases = [
   { name: 'core + split + scroll + physics', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'` },
   { name: 'core + split + scroll + physics + auto', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'; export * from '${root}auto.mjs'` },
   { name: '  auto (adds)', minus: 'core + split + scroll + physics', of: 'core + split + scroll + physics + auto', budget: 1.2 },
+  { name: 'core + devtools', code: `${CORE}; import '${root}devtools.mjs'` }, // informational, no budget
   ...UTILS.map(f => ({ name: `utils.${f}`, code: `export { ${f} } from '${root}utils.mjs'`, budget: BUDGET[f] ?? 0.2 }))
 ]
 

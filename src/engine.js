@@ -19,6 +19,7 @@ export const engine = {
   fps: 0,
   lagSmoothing: 0.5,
   manual: false,
+  _jobs: jobs, // read by mugitu/devtools
   add(fn, phase = 'update') {
     const list = jobs[phase]
     list.push(fn)

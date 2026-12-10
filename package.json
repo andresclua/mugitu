@@ -29,7 +29,10 @@
     "./dist/physics.*",
     "./src/physics.js",
     "./dist/auto.*",
-    "./src/auto.js"
+    "./src/auto.js",
+    "./dist/devtools.*",
+    "./src/devtools.js",
+    "./src/devtools-panel.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -136,6 +139,11 @@
       "types": "./types/snap.d.ts",
       "import": "./dist/snap.mjs",
       "require": "./dist/snap.cjs"
+    },
+    "./devtools": {
+      "types": "./types/devtools.d.ts",
+      "import": "./dist/devtools.mjs",
+      "require": "./dist/devtools.cjs"
     },
     "./package.json": "./package.json"
   },
