@@ -1,12 +1,13 @@
 export interface Entry {
-  id: number
-  kind: 'tween' | 'sequence' | 'scroll' | 'pin' | 'snap' | 'physics' | 'job'
-  label: string
-  targets: number
-  progress: number
-  duration: number
-  paused: boolean
-  parent: number | null
+  anim: import('./index.js').Animation
+  kind: 'tween' | 'sequence'
+  /** a tween: its first target's #id, else tag.class1.class2, plus " (n)" for several; a sequence: its first label, else "sequence" */
+  name: string
+  /** file.js:line of the code that made it; null when not known (made before devtools was imported) */
+  where: string | null
+  parent: Entry | null
+  children: Entry[]
+  zone: import('./scroll.js').Zone | null
 }
 
 export interface Frame {
@@ -32,3 +33,6 @@ export const devtools: {
   frame(): Frame
   warnings(): Warning[]
 }
+
+/** runs fn with the registry looking away: nothing made inside it is listed */
+export function own<T>(fn: () => T): T
