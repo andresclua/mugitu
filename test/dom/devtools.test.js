@@ -1,5 +1,5 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { devtools, own, meter, watchLayout } from '/src/devtools.js'
+import { devtools, own, meter, watchLayout, tweensOf } from '/src/devtools.js'
 import { tweenTo, sequence, engine } from '/src/index.js'
 
 // other files leave animations running in this one page: start each registry test from an empty list
@@ -525,4 +525,108 @@ test('panel: the ruler ticks at a round step, and page CSS does not move the hos
     eq(cs.position, 'fixed')
     eq(cs.height, '470px')
   } finally { devtools.close(); s.kill() }
+})
+
+test('inspector: lists the tweens that move an element', stage => {
+  clean()
+  const el = html(stage, '<div id="i1"></div><div id="i2"></div>')
+  const s = sequence()
+  s.tweenTo(el, { x: 10, duration: 1 }).tweenTo('#i2', { y: 10, duration: 1 })
+  const tw = tweenTo(el, { opacity: 0.5, duration: 1 })
+  try {
+    const list = tweensOf(el)
+    eq(list.length, 2)
+    ok(list.some(e => e.anim === tw))
+    const child = list.find(e => e.anim !== tw)
+    eq(child.parent.anim, s)
+    eq(child.name, '#i1')
+  } finally { s.kill(); tw.kill() }
+  eq(tweensOf(el).length, 0, 'killed tweens leave')
+})
+
+test('inspector: picking does not click the page', stage => {
+  clean()
+  const el = html(stage, '<button id="i3">page</button>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  let clicks = 0
+  el.addEventListener('click', () => clicks++)
+  const panel = devtools.open()
+  try {
+    panel.startPicking()
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }))
+    eq(clicks, 0)
+    ok(panel.root.textContent.includes('#i3'), 'the inspector shows the picked element')
+    ok(panel.root.querySelector('.hl:not([hidden])'), 'the picked element is outlined')
+    el.click()
+    eq(clicks, 1, 'the next click is the page’s again')
+    panel.startPicking()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    el.click()
+    eq(clicks, 2, 'Escape cancels picking')
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('inspector: tweak changes duration and copy prints it', stage => {
+  clean()
+  const el = html(stage, '<div id="i4"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 0.5, easing: 'out3' })
+  const panel = devtools.open()
+  try {
+    const e = tweensOf(el)[0]
+    panel.pick(el)
+    panel.tweak(e, { duration: 1.2, delay: 0.1 })
+    eq(tw.duration, 1.2)
+    const code = panel.copy(e)
+    ok(code.includes('duration: 1.2'), code)
+    ok(code.includes('delay: 0.1'), code)
+    ok(code.startsWith("tweenTo('#i4', { x: 10"), code)
+    ok(code.includes('// selector guessed by devtools'), code)
+    ok(panel.root.querySelector('svg path.curve'), 'the easing curve is drawn')
+    ok(panel.root.querySelector('a[href="https://mugitu.js.org/tools/easing"]'), 'links the easing editor')
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('inspector: tweak leaves later children in place', stage => {
+  clean()
+  stage.innerHTML = '<p class="c"></p><p class="c"></p>'
+  const [a, b] = stage.querySelectorAll('p')
+  const s = sequence()
+  s.tweenTo(a, { x: 10, duration: 1 }).label('next').tweenTo(b, { y: 10, duration: 1 })
+  const second = s.children[1], before = second._start
+  const panel = devtools.open()
+  try {
+    const e = tweensOf(a)[0]
+    panel.tweak(e, { duration: 2 })
+    eq(second._start, before)
+    eq(s.duration, 2, 'the sequence grows to hold it')
+    const code = panel.copy(tweensOf(b)[0])
+    ok(code.startsWith(".tweenTo('p.c:nth-child(2)', { y: 10"), code)
+    ok(code.includes("}, 'next')"), code)
+  } finally { devtools.close(); s.kill() }
+})
+
+test('inspector: live values follow the tween with no layout read, and a still inspector writes nothing', stage => {
+  clean()
+  const el = html(stage, '<div id="i5"></div>')
+  const tw = tweenTo(el, { x: 100, duration: 1, easing: 'linear' })
+  const panel = devtools.open()
+  watchLayout(true)
+  try {
+    panel.pick(el)
+    run(0.5)
+    let reads = 0
+    for (let i = 0; i < 10; i++) { run(1 / 60); const r = devtools.frame().layoutReads; reads += r.read + r.update + r.render }
+    eq(reads, 0)
+    const now = panel.root.querySelector('.vals span:not(.k) span')
+    ok(Math.abs(parseFloat(now.textContent) - 100 * tw.progress) < 3, now.textContent + ' at ' + tw.progress)
+    tw.pause()
+    run(0.1)
+    const seen = []
+    const mo = new MutationObserver(m => seen.push(...m))
+    mo.observe(panel.root, { subtree: true, childList: true, attributes: true, characterData: true })
+    run(0.5)
+    seen.push(...mo.takeRecords()); mo.disconnect()
+    const rest = seen.filter(m => !(m.target.closest ? m.target : m.target.parentElement).closest('.fps'))
+    eq(rest.length, 0, rest.map(m => m.type + ' ' + (m.target.className || m.target.nodeName) + ' ' + (m.attributeName || '')).join(', '))
+  } finally { watchLayout(false); devtools.close(); tw.kill() }
 })

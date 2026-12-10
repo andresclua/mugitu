@@ -1,7 +1,7 @@
 // mugitu/devtools: an inspector for the running animations.
 import { Animation } from './animation.js'
 import { Sequence } from './sequence.js'
-import { Tween } from './tween.js'
+import { Tween, REG } from './tween.js'
 import { engine } from './engine.js'
 import { codeFor, modeName } from './devtools-code.js'
 import { mount } from './devtools-panel.js'
@@ -171,6 +171,22 @@ function list() {
   return out.reverse()
 }
 
+
+// the tweens that move an element (the per-target registry tween.js keeps), each as its entry,
+// filled with its parent chain; killed ones and the panel's own are left out
+export function tweensOf(el) {
+  const out = []
+  for (const tw of REG.get(el) || []) {
+    const top = topOf(tw)
+    if (dead.has(tw) || dead.has(top)) continue
+    const te = entry(top, null)
+    if (!te) continue
+    fill(te, null)
+    const e = top === tw ? te : flat(te.children).find(x => x.anim === tw)
+    if (e) out.push(e)
+  }
+  return out
+}
 
 // ---- frame meter: time per phase, and layout reads outside the read phase ----
 // meter(true) puts a sentinel at both ends of each engine list (run() walks a list from its end,
@@ -356,6 +372,7 @@ export const devtools = {
   toggle() { return panel ? devtools.close() : devtools.open() },
   get isOpen() { return !!panel },
   list,
+  tweensOf,
   frame,
   warnings
 }

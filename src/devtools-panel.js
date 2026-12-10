@@ -1,9 +1,11 @@
 // mugitu/devtools: the panel. Plain DOM in a shadow root on one fixed element; it talks to the page
 // only through devtools.js (list, frame, warnings) and the animations' own API. Made inside own(), so
 // its own motion never lists. destroy() puts back every speed and play state it changed.
-import { devtools, own, _dead } from './devtools.js'
+import { devtools, own, _dead, tweensOf } from './devtools.js'
 import { engine } from './engine.js'
-import { tweenFromTo } from './tween.js'
+import { tweenFromTo, GLOBAL } from './tween.js'
+import { codeFor, modeName } from './devtools-code.js'
+import { mix } from './parse.js'
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2]
 const TABS = ['timeline', 'inspector', 'frame', 'scroll', 'warnings']
@@ -13,7 +15,7 @@ const COLORS = ['#fff447', '#f4f1e6', '#e02bd1']
 const CSS = `
 :host{all:initial;position:fixed;left:16px;right:16px;bottom:16px;height:470px;z-index:2147483000;display:block}
 *{box-sizing:border-box}
-.panel{contain:strict;height:100%;background:#12110f;border:1px solid #2b2a24;border-radius:18px;box-shadow:0 -20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;font:13px/1.35 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f1e6;overflow:hidden}
+.panel{position:relative;contain:strict;height:100%;background:#12110f;border:1px solid #2b2a24;border-radius:18px;box-shadow:0 -20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;font:13px/1.35 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f1e6;overflow:hidden}
 .mono,select,.speeds button,.stats,.tl,.all{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 button{font:inherit;cursor:pointer;color:inherit}
 button:disabled{opacity:.35;cursor:default}
@@ -66,6 +68,27 @@ select{background:#1b1a16;color:#f4f1e6;border:1px solid #2b2a24;border-radius:8
 .warn{display:grid;grid-template-columns:16px 1fr auto;gap:12px;align-items:start;background:#171612;border-radius:12px;padding:8px 14px}
 .dot{width:10px;height:10px;border-radius:50%;margin-top:4px}
 .sub{color:#a9a597;margin-top:2px}.where{color:#6f6b5f;font-size:12px}
+.hl{position:fixed;pointer-events:none;border:2px solid #e02bd1;border-radius:4px;background:rgba(224,43,209,.08)}
+.insp{display:grid;grid-template-columns:1.1fr 1fr 1.2fr;gap:16px;min-height:100%}
+.insp .card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ihead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sel{color:#e02bd1;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickb{flex:none;border:1px solid #2b2a24;background:#1b1a16;border-radius:8px;padding:5px 10px;font-weight:600;font-size:12px}
+.pickb[aria-pressed=true]{border-color:#e02bd1;color:#e02bd1}
+.tws{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.tws button{display:flex;justify-content:space-between;gap:10px;text-align:left;background:#1f1d18;border:1px solid transparent;border-radius:8px;padding:8px 10px;color:#a9a597}
+.tws button[aria-pressed=true]{border-color:#fff447;color:#f4f1e6}
+.tws button span:last-child{color:#fff447;flex:none}
+.vals{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12px}
+.vals .k{color:#6f6b5f}
+.curve{width:100%;height:150px;overflow:visible}
+.ename{font-weight:600;font-size:12px;color:#fff447}
+.insp a{color:#a9a597;font-size:12px}
+.tw{display:grid;grid-template-columns:70px 1fr 52px;align-items:center;gap:8px;color:#a9a597}
+.tw input{accent-color:#fff447;min-width:0}
+.tw output{font-size:12px;color:#f4f1e6}
+.code{margin:0;background:#0a0a09;border-radius:8px;padding:10px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:#f4f1e6}
+.copy{align-self:flex-start;background:#fff447;color:#0a0a09;border:0;border-radius:8px;padding:8px 14px;font-weight:800}
 `
 
 const LOGO = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="7" height="7" rx="2" fill="#fff447"/><rect x="10" y="1" width="7" height="7" rx="2" fill="#e02bd1"/><rect x="1" y="10" width="7" height="7" rx="2" fill="#e02bd1"/><rect x="10" y="10" width="7" height="7" rx="2" fill="#fff447"/></svg>'
@@ -100,6 +123,49 @@ const fmt = t => (Math.round(t * 100) / 100).toString()
 const pct = x => +(x * 100).toFixed(4) + '%'
 const clamp = (x, a, b) => Math.min(Math.max(x, a), b)
 const span = a => a.duration || a.totalDuration || 1 // the ruler's length
+const num = v => typeof v === 'number' ? fmt(v) : String(v)
+const R = x => Math.round(x * 1e8) / 1e8
+const topOf = a => { while (a._parent) a = a._parent; return a }
+
+const esc = s => typeof window !== 'undefined' && window.CSS && window.CSS.escape ? window.CSS.escape(s) : s
+// a selector for the elements a tween moves: #id, else tag.classes, with :nth-child(n) when that
+// matches more than the element; several targets: the shared one if it matches exactly them, else a list
+function guess(ts) {
+  const one = t => {
+    if (t.id) return '#' + esc(t.id)
+    const s = t.tagName.toLowerCase() + [...t.classList].map(c => '.' + esc(c)).join('')
+    const p = t.parentElement
+    if (!p || document.querySelectorAll(s).length < 2) return s
+    return s + ':nth-child(' + ([...p.children].indexOf(t) + 1) + ')'
+  }
+  if (ts.length > 1) {
+    const s = ts[0].id ? null : ts[0].tagName.toLowerCase() + [...ts[0].classList].map(c => '.' + esc(c)).join('')
+    const all = s ? [...document.querySelectorAll(s)] : []
+    if (all.length === ts.length && ts.every(t => all.includes(t))) return s
+  }
+  return ts.map(one).join(', ')
+}
+
+// a tween's code as it is now (tweaks included): its props, then its options in the order they were given
+export function codeOf(tw) {
+  const v = tw.vars, out = { ...tw._props }
+  for (const k in v) if (!(k in out) && v[k] !== undefined) out[k] = v[k]
+  out.duration = tw._each != null ? tw._each : tw._dur
+  if (tw._delay) out.delay = tw._delay; else delete out.delay
+  const ts = tw._targets || [], els = ts.length && ts.every(t => t && t.nodeType === 1)
+  let pos = null
+  const p = tw._parent
+  if (p) {
+    const at = R(tw._start - tw._delay)
+    pos = Object.keys(p.labels).find(k => p.labels[k] === at)
+    if (pos == null) pos = at
+  }
+  const code = codeFor({ mode: tw._mode, target: els ? guess(ts) : '@@target', vars: out, pos, inSequence: !!p })
+  return els ? code + ' // selector guessed by devtools' : code.replace("'@@target'", 'target /* not an element */')
+}
+
+// a keyframe track's value at its first (0) or last (1) point
+const mixEnd = (kf, at = 1) => { const x = kf[at ? kf.length - 1 : 0][1]; return mix(x, x, 1) }
 const label = e => e.name + ' · ' + e.kind + (e.zone ? ' · scroll' : ' · ' + fmt(e.anim.duration) + 's')
 const stateOf = a => _dead(a) ? 'killed' : a.paused ? 'paused' : a.isActive() ? 'playing' : 'done'
 const rowProps = c => {
@@ -116,14 +182,18 @@ export function mount() {
 function build() {
   const host = document.createElement('mugitu-devtools')
   host.setAttribute('data-mugitu-devtools', '')
-  // inline and !important: page CSS (div{position:relative}, *{transition:…}) cannot move it
+  // inline and !important: page CSS (div{position:relative}, *{transition:…}) cannot move it. No layout or paint
+  // containment and no transform on the host: the picked element's outline is position:fixed against the viewport
+  // (the panel inside it is contained instead)
   const HOST = { position: 'fixed', left: '16px', right: '16px', bottom: '16px', top: 'auto', width: 'auto', height: '470px',
-    'z-index': '2147483000', display: 'block', margin: '0', padding: '0', transition: 'none', animation: 'none', contain: 'strict' }
+    'z-index': '2147483000', display: 'block', margin: '0', padding: '0', transition: 'none', animation: 'none', contain: 'size style',
+    transform: 'none', filter: 'none', 'will-change': 'auto' }
   for (const k in HOST) host.style.setProperty(k, HOST[k], 'important')
   const root = host.attachShadow({ mode: 'open' })
   const saved = new Map() // animation -> { ts, paused } as before the panel first touched it
   let engineTs = null // engine.timeScale before "All on the page" changed it; null: untouched
   let entries = [], sel = null, inspected = null, current = 'timeline'
+  let picked = null, picking = null, insp = null, hlOn = null, copied = 0 // insp: the live parts of the inspector view
   let range = null // { anim, a, b }
   let allSpeed = 1, allPaused = false, frameN = 0, sig = '', allSig = '', frameSig = '', fpsAt = 0
   let head = null, clock = null, zone = null, ruler = null, allRows = null
@@ -161,7 +231,51 @@ function build() {
   const tabBtns = {}
   const tabs = h('div.tabs', { role: 'tablist' }, TABS.map(t => tabBtns[t] = h('button', { type: 'button', role: 'tab', 'aria-selected': 'false', onclick: () => panel.tab(t) }, TAB_NAME[t])))
   const body = h('div.body', { role: 'tabpanel' })
-  root.append(h('style', null, CSS), h('div.panel', null, top, tabs, body))
+  const shell = h('div.panel', null, top, tabs, body)
+  const hl = h('div.hl', { hidden: true })
+  root.append(h('style', null, CSS), hl, shell) // the outline under the panel
+
+  // ---- the outline on the page: one layout read, at pick time and on scroll or resize (events, never a frame job) ----
+  function outline(el) {
+    hlOn = el && el.isConnected ? el : null
+    prop(hl, 'hidden', !hlOn)
+    if (!hlOn) return
+    const r = hlOn.getBoundingClientRect()
+    css(hl, 'left', r.left - 2 + 'px'); css(hl, 'top', r.top - 2 + 'px')
+    css(hl, 'width', r.width + 4 + 'px'); css(hl, 'height', r.height + 4 + 'px')
+  }
+  const reoutline = () => { if (hlOn) outline(hlOn) }
+  addEventListener('scroll', reoutline, { capture: true, passive: true })
+  addEventListener('resize', reoutline, { passive: true })
+
+  // crosshair: the next click on the page picks what is under the pointer and never reaches the page;
+  // Escape cancels; clicks in the panel are the panel's
+  const inPanel = e => (e.composedPath ? e.composedPath() : []).includes(host)
+  function startPicking() {
+    if (picking) return
+    const block = e => { e.preventDefault(); e.stopImmediatePropagation() }
+    const on = {
+      click: e => { if (inPanel(e)) return; block(e); const t = e.composedPath()[0]; stopPicking(); if (t && t.nodeType === 1) panel.pick(t) },
+      pointermove: e => { if (!inPanel(e)) { const t = e.composedPath()[0]; if (t !== hlOn && t && t.nodeType === 1) outline(t) } },
+      keydown: e => { if (e.key === 'Escape') { block(e); stopPicking() } }
+    }
+    for (const k of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'auxclick', 'dblclick', 'contextmenu']) on[k] = e => { if (!inPanel(e)) block(e) }
+    for (const k in on) addEventListener(k, on[k], true)
+    const cursor = h('style', { 'data-mugitu-devtools': '' }, '*{cursor:crosshair!important}')
+    document.head.append(cursor)
+    picking = { on, cursor }
+    if (insp) { attr(insp.pickb, 'aria-pressed', 'true'); text(insp.pickb, 'Click an element · Esc') }
+  }
+  function stopPicking() {
+    if (!picking) return
+    for (const k in picking.on) removeEventListener(k, picking.on[k], true)
+    picking.cursor.remove()
+    picking = null
+    if (insp) { attr(insp.pickb, 'aria-pressed', 'false'); text(insp.pickb, '⌖ Pick') }
+    outline(current === 'inspector' ? subject() : null)
+  }
+  // the element the inspector is about: the one picked, else the inspected tween's first target
+  const subject = () => picked || (inspected && inspected.anim._targets && inspected.anim._targets.find(t => t && t.nodeType === 1)) || null
 
   function options() {
     select.replaceChildren(
@@ -216,7 +330,7 @@ function build() {
         h('span.name', { title: e ? e.name + (e.where ? ' · ' + e.where : '') : 'call()' }, e ? e.name : 'call()'),
         h('div.lane', null, h('button.bar' + cls, {
           type: 'button', style: 'left:' + pct(left) + ';width:' + pct(w) + (cls ? '' : ';background:' + COLORS[i % 3]),
-          title: rowProps(c), onclick: () => { inspected = e || null; panel.tab('inspector') }
+          title: rowProps(c), onclick: () => { inspected = e || null; picked = null; panel.tab('inspector') }
         }, h('span', null, rowProps(c))))
       ]
     })
@@ -277,11 +391,7 @@ function build() {
   const rows = (items, empty) => items.length ? h('div.rows', null, items) : h('div.empty', null, empty)
   const views = {
     timeline,
-    inspector: () => inspected
-      ? h('div.card', null, h('div.mono', { style: 'color:#e02bd1;font-weight:600' }, inspected.name),
-          h('div.sub', null, inspected.kind + (inspected.where ? ' · ' + inspected.where : '')),
-          h('div.mono', { style: 'margin-top:12px' }, rowProps(inspected.anim)))
-      : h('div.empty', null, h('b', null, 'Nothing picked'), 'Click a bar in the timeline to inspect that tween.'),
+    inspector,
     frame: () => {
       const f = devtools.frame(), p = f.phases
       return h('div.card.mono', null, h('b', null, 'This frame, by phase'),
@@ -296,7 +406,88 @@ function build() {
       h('div', null, h('div', { style: 'font-weight:600' }, w.title), h('div.sub', null, w.hint)),
       h('span.where.mono', null, w.where || ''))), [h('b', null, 'No warnings'), 'Common mistakes in what is running show up here.'])
   }
-  const show = () => body.replaceChildren(...[views[current]()].flat())
+  // same: a rebuild for the same subject (from a frame job) keeps the outline as it is, with no layout read
+  const show = same => { insp = null; body.replaceChildren(...[views[current]()].flat()); if (!same) outline(current === 'inspector' ? subject() : null) }
+
+  // ---- inspector ----
+  function inspector() {
+    const pickb = h('button.pickb', { type: 'button', 'aria-pressed': String(!!picking), onclick: () => picking ? stopPicking() : startPicking() }, picking ? 'Click an element · Esc' : '⌖ Pick')
+    const el = subject()
+    if (!inspected && !el) {
+      insp = { pickb }
+      return h('div.empty', null, h('b', null, 'Nothing picked'), 'Pick an element on the page, or click a bar in the timeline. ', pickb)
+    }
+    const a = inspected && inspected.anim
+    const list = el ? tweensOf(el) : [inspected]
+    const sub = (picked ? 'Picked with the crosshair' : 'From the timeline') + ' · ' + list.length + (list.length === 1 ? ' tween moves it' : ' tweens move it')
+    const first = h('div.card', null,
+      h('div.ihead', null, h('span.sel.mono', { title: el ? guess([el]) : '' }, el ? guess([el]) : inspected.name), pickb),
+      h('div.sub', { style: 'margin-top:-6px' }, sub),
+      h('div.tws.mono', null, list.map(e => h('button', { type: 'button', 'aria-pressed': String(e === inspected || (inspected && e.anim === inspected.anim)), onclick: () => { inspected = e; show() } },
+        h('span', null, (e.parent ? e.parent.name + ' › ' : '') + (e.kind === 'tween' ? modeName(e.anim._mode) : 'sequence') + (e.where ? ' · ' + e.where : '')),
+        h('span', null, fmt(e.anim.duration) + 's')))))
+    insp = { pickb, anim: a, rows: [], inited: !!(a && a._tracks) }
+    if (!a || inspected.kind !== 'tween') {
+      if (a) first.append(h('div.mono.sub', null, rowProps(a)))
+      return h('div.insp', null, first)
+    }
+    // per prop, on the subject: the value now and the end value (read from the tween's own tracks, not the page)
+    const vals = h('div.vals.mono')
+    if (a._tracks) {
+      for (const tr of a._all()) {
+        if (tr.render || (el && tr.t !== el && a._targets.includes(el))) continue
+        const end = !tr.kf ? tr.b : mixEnd(tr.kf)
+        const now = h('span'), row = { tr, now, end: num(end) }
+        insp.rows.push(row)
+        vals.append(h('span.k', null, tr.k), h('span', null, now, ' → ' + row.end))
+      }
+    } else for (const k in a._props) vals.append(h('span.k', null, k), h('span', null, '— → ' + num(a._props[k])))
+    first.append(vals)
+    // the curve, 60 points, and a dot where the tween is
+    const ease = a._ease, P = []
+    for (let i = 0; i < 60; i++) { const p = i / 59; P.push((i ? 'L' : 'M') + (10 + 180 * p).toFixed(1) + ' ' + (120 - 110 * ease(p)).toFixed(1)) }
+    const NS = 'http://www.w3.org/2000/svg', svg = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n }
+    const ename = typeof a.vars.easing === 'string' ? a.vars.easing : typeof a.vars.easing === 'function' ? 'custom' : GLOBAL.easing
+    const dot = svg('circle', { r: 6, fill: '#e02bd1' })
+    const curve = svg('svg', { class: 'curve', viewBox: '0 0 200 130', role: 'img', 'aria-label': ename + ' curve' })
+    curve.append(svg('path', { d: 'M10 120 H190 M10 120 V10', stroke: '#2b2a24', fill: 'none' }), svg('path', { class: 'curve', d: P.join(''), stroke: '#fff447', 'stroke-width': 3, fill: 'none' }), dot)
+    insp.dot = dot
+    const second = h('div.card', null, h('div.ihead', null, h('b', null, 'Easing'), h('span.ename.mono', null, ename)), curve,
+      h('a', { href: 'https://mugitu.js.org/tools/easing', target: '_blank', rel: 'noopener' }, 'Open in the easing editor'))
+    // tweak: duration and delay, live; the code below follows
+    const D = a._each != null ? a._each : a._dur
+    const slider = (name, v, max) => {
+      const out = h('output.mono', null, fmt(v) + 's')
+      const input = h('input', { type: 'range', min: name === 'duration' ? '0.05' : '0', max: String(max), step: '0.05', value: String(v), 'aria-label': name,
+        oninput: () => panel.tweak(inspected, { [name]: +input.value }) })
+      insp[name] = { input, out }
+      return h('label.tw', null, name, input, out)
+    }
+    insp.code = h('pre.code.mono', null, codeOf(a))
+    insp.copyb = h('button.copy', { type: 'button', onclick: () => panel.copy(inspected) }, 'Copy code')
+    const third = h('div.card', null, h('b', null, 'Tweak'),
+      slider('duration', D, Math.max(2, Math.ceil(D * 2))), slider('delay', a._delay, Math.max(1, Math.ceil(a._delay * 2))),
+      insp.code, insp.copyb)
+    live()
+    return h('div.insp', null, first, second, third)
+  }
+
+  // the inspector's moving parts, from the tween's own state (no layout read); each write only on change
+  function live() {
+    const a = insp && insp.anim
+    if (!a || !insp.dot) return
+    if (!!a._tracks !== insp.inited) { show(true); return } // it started: its tracks exist now
+    for (const r of insp.rows) {
+      const tr = r.tr
+      const v = tr.direct ? tr.t[tr.k] : tr.last !== undefined ? tr.last : !tr.kf ? tr.a : mixEnd(tr.kf, 0)
+      text(r.now, num(v))
+    }
+    let p = a.progress
+    if (a._each != null) p = a._each ? clamp((a.time - (a._offsets[0] || 0)) / a._each, 0, 1) : 1
+    p = clamp(p, 0, 1)
+    attr(insp.dot, 'cx', (10 + 180 * p).toFixed(1))
+    attr(insp.dot, 'cy', (120 - 110 * a._ease(p)).toFixed(1))
+  }
 
   function stats() {
     const f = devtools.frame(), n = f.layoutReads.read + f.layoutReads.update + f.layoutReads.render
@@ -327,6 +518,7 @@ function build() {
   }, 'update')
   const offDraw = engine.add(() => {
     paint(); controls()
+    if (current === 'inspector') live()
     if (++frameN % 15 === 0) {
       sync(); stats()
       if (current === 'frame') { const k = JSON.stringify(devtools.frame().phases); if (k !== frameSig) { frameSig = k; show() } }
@@ -390,7 +582,58 @@ function build() {
       const a = one(); if (!a) return
       panel.seek(a.totalTime + 1 / 60)
     },
+    // the inspector on an element: the tweens that move it, the first one open
+    pick(el) {
+      picked = el || null
+      const list = picked ? tweensOf(picked) : []
+      inspected = list[0] || null
+      panel.tab('inspector')
+    },
+    startPicking,
+    // a tween's own duration or delay, live: later children of its sequence stay where they are, the
+    // sequences around it grow or shrink to hold it. Deliberate edits: they stay after close (copy them)
+    tweak(e, { duration, delay } = {}) {
+      const a = e && e.anim
+      if (!a || e.kind !== 'tween') return
+      if (duration != null && duration >= 0) {
+        if (a._each != null) { a._each = duration; a._dur = Math.max(0, ...a._offsets) + duration }
+        else a._dur = duration
+        a.vars.duration = duration
+      }
+      if (delay != null && delay >= 0) {
+        if (a._parent) a._start = R(a._start + delay - a._delay)
+        a._delay = delay
+        a.vars.delay = delay
+      }
+      for (let p = a._parent; p; p = p._parent) {
+        p.children = p.children.slice().sort((x, y) => x._start - y._start)
+        p._dur = p._end()
+      }
+      const top = topOf(a)
+      if (top.paused) top.seek(top.totalTime) // a paused one shows the change now
+      if (insp && insp.anim === a) {
+        const D = a._each != null ? a._each : a._dur
+        text(insp.duration.out, fmt(D) + 's'); prop(insp.duration.input, 'value', String(D))
+        text(insp.delay.out, fmt(a._delay) + 's'); prop(insp.delay.input, 'value', String(a._delay))
+        text(insp.code, codeOf(a))
+      }
+    },
+    // the tween as code (tweaks included), to the clipboard too
+    copy(e) {
+      const a = e && e.anim
+      if (!a || e.kind !== 'tween') return ''
+      const code = codeOf(a)
+      try { const p = navigator.clipboard && navigator.clipboard.writeText(code); if (p) p.catch(() => {}) } catch {}
+      if (insp && insp.anim === a) {
+        text(insp.copyb, 'Copied')
+        clearTimeout(copied); copied = setTimeout(() => insp && text(insp.copyb, 'Copy code'), 1200)
+      }
+      return code
+    },
     destroy() {
+      stopPicking(); clearTimeout(copied)
+      removeEventListener('scroll', reoutline, { capture: true })
+      removeEventListener('resize', reoutline)
       sel = null; range = null // a drag still in progress does nothing now
       offLoop(); offDraw()
       if (inTween) inTween.kill()
@@ -414,6 +657,6 @@ function build() {
   stats(); controls()
   document.body.append(host)
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  const inTween = still ? null : tweenFromTo(host, { y: [24, 0], opacity: [0, 1], duration: 0.25, easing: 'out3' })
+  const inTween = still ? null : tweenFromTo(shell, { y: [24, 0], opacity: [0, 1], duration: 0.25, easing: 'out3' })
   return panel
 }

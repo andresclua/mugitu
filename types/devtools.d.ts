@@ -37,12 +37,37 @@ export interface Warning {
 /** a tween printed as the code that makes it: tweenTo('.card', { x: 10 }), or .tweenTo(..., pos) inside a sequence */
 export function codeFor(t: { mode: 'to' | 'from' | 'fromTo', target: string, vars: object, pos?: string | number, inSequence: boolean }): string
 
+/** the open panel (devtools.open() returns it) */
+export interface Panel {
+  readonly root: ShadowRoot
+  select(e: Entry | 'all' | null): void
+  tab(name: 'timeline' | 'inspector' | 'frame' | 'scroll' | 'warnings'): void
+  seek(t: number): void
+  loop(a: number | null, b?: number): void
+  speed(x: number): void
+  playPause(): void
+  step(): void
+  /** opens the inspector on an element: the tweens that move it, the first one shown */
+  pick(el: Element): void
+  /** crosshair: the next click on the page picks the element under it (the page never sees that click); Escape cancels */
+  startPicking(): void
+  /** changes that tween's own duration or delay, live; later children of its sequence stay in place. Kept after close */
+  tweak(e: Entry, v: { duration?: number, delay?: number }): void
+  /** the tween as mugitu code (tweaks included), also written to the clipboard */
+  copy(e: Entry): string
+  destroy(): void
+}
+
+/** the tweens that move an element, as entries (killed ones left out) */
+export function tweensOf(el: Element): Entry[]
+
 export const devtools: {
-  open(): void
+  open(): Panel | null
   close(): void
   toggle(): void
   readonly isOpen: boolean
   list(): Entry[]
+  tweensOf(el: Element): Entry[]
   frame(): Frame
   /** common mistakes found in what is running now, without repeats */
   warnings(): Warning[]
