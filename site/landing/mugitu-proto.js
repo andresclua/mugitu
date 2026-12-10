@@ -24,7 +24,8 @@ function loop(t) {
   if (dt > engine.lagSmoothing || dt < 0) dt = 1 / 60;
   if (engine.fps) { acc += dt; if (acc < 1 / engine.fps - 0.002) { raf = requestAnimationFrame(loop); return; } dt = acc; acc = 0; }
   tick(dt);
-  if (busy()) raf = requestAnimationFrame(loop);
+  // a job added during the tick already woke the loop: scheduling again would run two loops (and more each time)
+  if (busy() && !raf) raf = requestAnimationFrame(loop);
 }
 const runJobs = (list, dt) => { for (let i = list.length; i--;) if (list[i] && list[i](dt) === false) list.splice(i, 1); };
 function tick(dt) {
