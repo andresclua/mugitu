@@ -13,7 +13,7 @@ const COLORS = ['#fff447', '#f4f1e6', '#e02bd1']
 const CSS = `
 :host{all:initial;position:fixed;left:16px;right:16px;bottom:16px;height:470px;z-index:2147483000;display:block}
 *{box-sizing:border-box}
-.panel{height:100%;background:#12110f;border:1px solid #2b2a24;border-radius:18px;box-shadow:0 -20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;font:13px/1.35 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f1e6;overflow:hidden}
+.panel{contain:strict;height:100%;background:#12110f;border:1px solid #2b2a24;border-radius:18px;box-shadow:0 -20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;font:13px/1.35 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f1e6;overflow:hidden}
 .mono,select,.speeds button,.stats,.tl,.all{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 button{font:inherit;cursor:pointer;color:inherit}
 button:disabled{opacity:.35;cursor:default}
@@ -86,6 +86,16 @@ function h(sel, attrs, ...kids) {
   return el
 }
 
+// writes only on change: a panel that sits still does not dirty the page's style or layout
+const text = (el, v) => { if (el._t !== v) { el._t = v; el.textContent = v } }
+const attr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v) }
+const prop = (el, k, v) => { if (el[k] !== v) el[k] = v }
+const css = (el, k, v) => { const c = el._c || (el._c = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v } }
+
+// ruler steps: the first one that gives at most 8 ticks
+const STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
+const stepFor = D => STEPS.find(s => D / s <= 7) || STEPS[STEPS.length - 1]
+
 const fmt = t => (Math.round(t * 100) / 100).toString()
 const pct = x => +(x * 100).toFixed(4) + '%'
 const clamp = (x, a, b) => Math.min(Math.max(x, a), b)
@@ -104,17 +114,24 @@ export function mount() {
 }
 
 function build() {
-  const host = h('div', { 'data-mugitu-devtools': '' })
+  const host = document.createElement('mugitu-devtools')
+  host.setAttribute('data-mugitu-devtools', '')
+  // inline and !important: page CSS (div{position:relative}, *{transition:…}) cannot move it
+  const HOST = { position: 'fixed', left: '16px', right: '16px', bottom: '16px', top: 'auto', width: 'auto', height: '470px',
+    'z-index': '2147483000', display: 'block', margin: '0', padding: '0', transition: 'none', animation: 'none', contain: 'strict' }
+  for (const k in HOST) host.style.setProperty(k, HOST[k], 'important')
   const root = host.attachShadow({ mode: 'open' })
   const saved = new Map() // animation -> { ts, paused } as before the panel first touched it
-  const engineTs = engine.timeScale
+  let engineTs = null // engine.timeScale before "All on the page" changed it; null: untouched
   let entries = [], sel = null, inspected = null, current = 'timeline'
   let range = null // { anim, a, b }
-  let allSpeed = engineTs, allPaused = false, frameN = 0, sig = ''
+  let allSpeed = 1, allPaused = false, frameN = 0, sig = '', allSig = '', frameSig = '', fpsAt = 0
   let head = null, clock = null, zone = null, ruler = null, allRows = null
 
   const touch = a => { if (!saved.has(a)) saved.set(a, { ts: a.timeScale, paused: a.paused }) }
   const one = () => sel && sel !== 'all' ? sel.anim : null
+  const touchEngine = () => { if (engineTs == null) engineTs = engine.timeScale }
+  const untouchEngine = () => { if (engineTs != null) { engine.timeScale = engineTs; engineTs = null } allPaused = false }
   const refresh = () => { entries = devtools.list() }
 
   // ---- top bar ----
@@ -137,7 +154,7 @@ function build() {
     h('label.pick', null, 'Animation', select),
     h('div.ctl', null, bStart, bPlay, bStep, bLoop),
     h('div.speeds', { role: 'group', 'aria-label': 'Speed' }, speedBtns),
-    h('div.stats', null, fps, lay, wcount, h('button.close', { type: 'button', 'aria-label': 'Close devtools', onclick: () => devtools.close() }, '×'))
+    h('div.stats', null, fps, lay, wcount, h('button.close', { type: 'button', 'aria-label': 'Close devtools', title: 'Close (Alt+Shift+D)', onclick: () => devtools.close() }, '×'))
   )
 
   // ---- tabs ----
@@ -157,20 +174,21 @@ function build() {
 
   function controls() {
     const a = one(), all = sel === 'all'
-    for (const b of [bStart, bStep, bLoop]) b.disabled = !a
-    bPlay.disabled = !a && !all
+    for (const b of [bStart, bStep, bLoop]) prop(b, 'disabled', !a)
+    prop(bPlay, 'disabled', !a && !all)
     const playing = a ? !a.paused && a.isActive() : all ? !allPaused : false
-    bPlay.textContent = playing ? 'II' : '▶'
-    bPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play')
-    bLoop.setAttribute('aria-pressed', range ? 'true' : 'false')
-    bLoop.textContent = range ? 'Loop ' + fmt(range.a) + '–' + fmt(range.b) + 's' : 'Loop'
+    text(bPlay, playing ? 'II' : '▶')
+    attr(bPlay, 'aria-label', playing ? 'Pause' : 'Play')
+    attr(bLoop, 'aria-pressed', range ? 'true' : 'false')
+    text(bLoop, range ? 'Loop ' + fmt(range.a) + '–' + fmt(range.b) + 's' : 'Loop')
     const sp = a ? a.timeScale : all ? allSpeed : null
-    speedBtns.forEach((b, i) => { b.disabled = !a && !all; b.setAttribute('aria-pressed', String(SPEEDS[i] === sp)) })
+    speedBtns.forEach((b, i) => { prop(b, 'disabled', !a && !all); attr(b, 'aria-pressed', String(SPEEDS[i] === sp)) })
   }
 
   // ---- timeline ----
   function timeline() {
     head = clock = zone = ruler = allRows = null
+    allSig = ''
     if (sel === 'all') {
       allRows = h('div.all')
       allList()
@@ -180,7 +198,11 @@ function build() {
     const a = sel.anim, D = span(a)
     const kids = a.children ? a.children : [a]
     ruler = h('div.ruler', { onpointerdown: drag })
-    for (let i = 0; i <= 4; i++) ruler.append(h('span.tick' + (i === 4 ? '.last' : ''), { style: 'left:' + pct(i / 4) }, fmt(D * i / 4) + (i === 0 || i === 4 ? 's' : '')))
+    const step = stepFor(D)
+    for (let i = 0; i * step <= D + 1e-9; i++) {
+      const x = i * step / D
+      ruler.append(h('span.tick' + (x > 0.95 ? '.last' : ''), { style: 'left:' + pct(x) }, fmt(i * step) + (i ? '' : 's')))
+    }
     for (const k in a.labels || {}) ruler.append(h('span.lab', { style: 'left:' + pct(clamp(a.labels[k] / D, 0, 1)) }, '▾ ' + k))
     zone = h('span.zone', { hidden: true })
     ruler.append(zone)
@@ -208,6 +230,9 @@ function build() {
 
   function allList() {
     if (!allRows) return
+    const s = entries.map(e => e.name + stateOf(e.anim) + Math.round(e.anim.progress * 100)).join('|')
+    if (s === allSig) return
+    allSig = s
     allRows.replaceChildren(...(entries.length ? entries.map(e => {
       const st = stateOf(e.anim)
       return h('button', { type: 'button', onclick: () => panel.select(e) },
@@ -223,13 +248,18 @@ function build() {
     ev.preventDefault()
     const r = ruler.getBoundingClientRect(), D = span(a) // an event, not the engine's frame
     const at = x => clamp((x - r.left) / (r.width || 1), 0, 1) * D
-    const t0 = at(ev.clientX), looping = ev.shiftKey && ev.currentTarget === ruler
+    const el = ev.currentTarget, id = ev.pointerId
+    const t0 = at(ev.clientX), looping = ev.shiftKey && el === ruler
     const move = e => looping ? panel.loop(Math.min(t0, at(e.clientX)), Math.max(t0, at(e.clientX))) : panel.seek(at(e.clientX))
-    const up = e => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up)
-      if (looping && Math.abs(at(e.clientX) - t0) < D / 100) panel.loop(null)
+    // the element keeps the pointer; up, cancel or a lost capture all end the drag
+    const end = e => {
+      el.removeEventListener('pointermove', move)
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.removeEventListener(k, end)
+      if (e.type === 'pointerup' && looping && Math.abs(at(e.clientX) - t0) < D / 100) panel.loop(null)
     }
-    addEventListener('pointermove', move); addEventListener('pointerup', up)
+    try { el.setPointerCapture(id) } catch {}
+    el.addEventListener('pointermove', move)
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, end)
     if (!looping) panel.seek(t0)
   }
 
@@ -237,10 +267,10 @@ function build() {
   function paint() {
     const a = one(); if (!a || !head) return
     const D = span(a)
-    head.style.left = pct(clamp(a.time / D, 0, 1))
-    clock.textContent = fmt(a.time) + ' / ' + fmt(D) + 's'
-    zone.hidden = !range
-    if (range) { zone.style.left = pct(range.a / D); zone.style.width = pct((range.b - range.a) / D) }
+    css(head, 'left', pct(clamp(a.time / D, 0, 1)))
+    text(clock, fmt(a.time) + ' / ' + fmt(D) + 's')
+    prop(zone, 'hidden', !range)
+    if (range) { css(zone, 'left', pct(range.a / D)); css(zone, 'width', pct((range.b - range.a) / D)) }
   }
 
   // ---- other tabs (filled in by later versions; each has an empty state) ----
@@ -270,12 +300,13 @@ function build() {
 
   function stats() {
     const f = devtools.frame(), n = f.layoutReads.read + f.layoutReads.update + f.layoutReads.render
-    fps.textContent = (f.fps ? Math.round(f.fps) : '—') + ' fps'
-    lay.textContent = n + (n === 1 ? ' layout' : ' layouts')
+    const now = performance.now()
+    if (now - fpsAt > 500) { fpsAt = now; text(fps, (f.fps ? Math.round(f.fps) : '—') + ' fps') } // a readout, twice a second
+    text(lay, n + (n === 1 ? ' layout' : ' layouts'))
     const w = devtools.warnings().length
-    wcount.textContent = w + (w === 1 ? ' warning' : ' warnings')
-    wcount.classList.toggle('on', w > 0)
-    tabBtns.warnings.textContent = 'Warnings' + (w ? ' ' + w : '')
+    text(wcount, w + (w === 1 ? ' warning' : ' warnings'))
+    attr(wcount, 'class', 'wcount' + (w > 0 ? ' on' : ''))
+    text(tabBtns.warnings, 'Warnings' + (w ? ' ' + w : ''))
   }
 
   // the list changed (an animation started or left): new options, and a pick if there was none
@@ -296,7 +327,10 @@ function build() {
   }, 'update')
   const offDraw = engine.add(() => {
     paint(); controls()
-    if (++frameN % 15 === 0) { sync(); stats(); if (current === 'frame') show() }
+    if (++frameN % 15 === 0) {
+      sync(); stats()
+      if (current === 'frame') { const k = JSON.stringify(devtools.frame().phases); if (k !== frameSig) { frameSig = k; show() } }
+    }
   }, 'render')
 
   const panel = {
@@ -304,6 +338,9 @@ function build() {
     select(e) {
       if (e !== 'all' && e && !entries.some(x => x.anim === e.anim)) refresh()
       if (range && (e === 'all' || !e || e.anim !== range.anim)) range = null
+      // leaving "All on the page" gives the page its engine speed back; entering starts from it
+      if (sel === 'all' && e !== 'all') untouchEngine()
+      if (sel !== 'all' && e === 'all') { allSpeed = engine.timeScale; allPaused = false }
       sel = e === 'all' ? 'all' : e || null
       options(); controls()
       if (current === 'timeline') show()
@@ -311,7 +348,7 @@ function build() {
     tab(name) {
       if (!views[name]) return
       current = name
-      for (const t of TABS) tabBtns[t].setAttribute('aria-selected', String(t === name))
+      for (const t of TABS) attr(tabBtns[t], 'aria-selected', String(t === name))
       show()
     },
     seek(t) {
@@ -332,7 +369,7 @@ function build() {
     speed(x) {
       const a = one()
       if (a) { touch(a); a.timeScale = x }
-      else if (sel === 'all') { allSpeed = x; if (!allPaused) engine.timeScale = x }
+      else if (sel === 'all') { touchEngine(); allSpeed = x; if (!allPaused) engine.timeScale = x }
       controls()
     },
     playPause() {
@@ -343,6 +380,7 @@ function build() {
         else if (a.totalTime >= a.totalDuration && !range) a.restart()
         else a.resume()
       } else if (sel === 'all') {
+        touchEngine()
         allPaused = !allPaused
         engine.timeScale = allPaused ? 0 : allSpeed
       }
@@ -356,7 +394,7 @@ function build() {
       sel = null; range = null // a drag still in progress does nothing now
       offLoop(); offDraw()
       if (inTween) inTween.kill()
-      engine.timeScale = engineTs
+      untouchEngine() // only if the panel changed it
       for (const [a, s] of saved) {
         if (_dead(a)) continue
         a.timeScale = s.ts

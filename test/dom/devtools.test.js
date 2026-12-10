@@ -381,19 +381,70 @@ test('panel: close restores speed and play state', stage => {
   clean()
   const el = html(stage, '<div id="p5"></div>')
   const tw = tweenTo(el, { x: 10, duration: 1 })
+  try {
+    const panel = devtools.open()
+    panel.select(devtools.list()[0])
+    panel.speed(0.1)
+    panel.seek(0.3)
+    ok(tw.paused)
+    panel.select('all')
+    panel.speed(2)
+    panel.playPause()
+    devtools.close()
+    eq(tw.timeScale, 1)
+    eq(tw.paused, false)
+    eq(engine.timeScale, 1)
+  } finally { devtools.close(); tw.kill(); engine.timeScale = 1 }
+})
+
+test('panel: leaving "All on the page" gives the engine its speed back', stage => {
+  clean()
+  const el = html(stage, '<div id="p8"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
   const panel = devtools.open()
-  panel.select(devtools.list()[0])
-  panel.speed(0.1)
-  panel.seek(0.3)
-  ok(tw.paused)
-  panel.select('all')
-  panel.speed(2)
-  panel.playPause()
-  devtools.close()
-  eq(tw.timeScale, 1)
-  eq(tw.paused, false)
-  eq(engine.timeScale, 1)
-  tw.kill()
+  try {
+    panel.select('all')
+    panel.speed(0.5)
+    panel.playPause()
+    eq(engine.timeScale, 0)
+    panel.select(devtools.list()[0])
+    eq(engine.timeScale, 1)
+    run(0.1)
+    ok(tw.time > 0.05, 'moves again: ' + tw.time)
+    run(1 / 60)
+    eq(panel.root.querySelector('.play').getAttribute('aria-label'), 'Pause')
+  } finally { devtools.close(); tw.kill(); engine.timeScale = 1 }
+})
+
+test('panel: close leaves an engine speed the page set itself', () => {
+  clean()
+  devtools.open()
+  try {
+    engine.timeScale = 0.5
+    run(0.1)
+    devtools.close()
+    eq(engine.timeScale, 0.5)
+  } finally { devtools.close(); engine.timeScale = 1 }
+})
+
+test('panel: a still panel does not touch its DOM', stage => {
+  clean()
+  const el = html(stage, '<div id="p9"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.select(devtools.list()[0])
+    panel.seek(0.4)
+    run(0.5) // settle: the intro, the first list sync
+    const seen = []
+    const mo = new MutationObserver(m => seen.push(...m))
+    mo.observe(panel.root, { subtree: true, childList: true, attributes: true, characterData: true })
+    run(0.5) // 30 frames, two list/stat syncs
+    seen.push(...mo.takeRecords()); mo.disconnect()
+    // the fps readout is live by design (at most twice a second); nothing else may change
+    const rest = seen.filter(m => !(m.target.closest ? m.target : m.target.parentElement).closest('.fps'))
+    eq(rest.length, 0, rest.map(m => m.type + ' ' + (m.target.className || m.target.nodeName) + ' ' + (m.attributeName || '')).join(', '))
+  } finally { devtools.close(); tw.kill() }
 })
 
 test('panel: step and play/pause on the picked animation', stage => {
@@ -439,14 +490,39 @@ test('panel: the timeline draws one bar per child, and toggle opens and closes',
   eq(devtools.isOpen, false)
 })
 
-test('panel: Alt+D toggles, but not from a text field', stage => {
+test('panel: Alt+Shift+D toggles, not from a page text field, but from inside the panel', stage => {
   clean()
-  const key = target => target.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', key: 'd', altKey: true, bubbles: true }))
-  key(window)
-  eq(devtools.isOpen, true)
-  const input = html(stage, '<input>')
-  key(input)
-  eq(devtools.isOpen, true)
-  key(document.body)
-  eq(devtools.isOpen, false)
+  const key = (target, o = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', key: 'D', altKey: true, shiftKey: true, bubbles: true, composed: true, ...o }))
+  try {
+    key(window, { shiftKey: false })
+    eq(devtools.isOpen, false, 'Alt+D alone does nothing')
+    key(window)
+    eq(devtools.isOpen, true)
+    key(window, { repeat: true })
+    eq(devtools.isOpen, true, 'a held key does not toggle again')
+    const input = html(stage, '<input>')
+    key(input)
+    eq(devtools.isOpen, true)
+    key(document.querySelector('[data-mugitu-devtools]').shadowRoot.querySelector('select'))
+    eq(devtools.isOpen, false, 'closes from the panel select')
+    key(document.body)
+    eq(devtools.isOpen, true)
+    key(document.body)
+    eq(devtools.isOpen, false)
+  } finally { devtools.close() }
+})
+
+test('panel: the ruler ticks at a round step, and page CSS does not move the host', stage => {
+  clean()
+  const el = html(stage, '<style>div,mugitu-devtools{position:relative;transition:all 1s;height:10px}</style><div id="p10"></div>')
+  const s = sequence()
+  s.tweenTo('#p10', { x: 10, duration: 1 }).tweenTo('#p10', { y: 10, duration: 0.98 })
+  const panel = devtools.open()
+  try {
+    const ticks = [...panel.root.querySelectorAll('.tick')].map(t => t.textContent)
+    eq(ticks.join(' '), '0s 0.5 1 1.5')
+    const host = document.querySelector('[data-mugitu-devtools]'), cs = getComputedStyle(host)
+    eq(cs.position, 'fixed')
+    eq(cs.height, '470px')
+  } finally { devtools.close(); s.kill() }
 })

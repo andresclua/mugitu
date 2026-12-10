@@ -360,15 +360,18 @@ export const devtools = {
   warnings
 }
 
-// Alt+D toggles the panel; keys typed in a field are the page's. One listener even if this file
-// is loaded twice (another URL is another module)
+// Alt+Shift+D toggles the panel (Alt+D is the address bar on Windows and Linux). Keys typed in a
+// field of the page are the page's; inside the panel itself (its select) the shortcut still closes it.
+// One listener even if this file is loaded twice (another URL is another module)
 const KEY = Symbol.for('mugitu.devtools.key')
 if (typeof window !== 'undefined' && !window[KEY]) {
   window[KEY] = true
   window.addEventListener('keydown', e => {
-    if (!e.altKey || e.code !== 'KeyD' || e.ctrlKey || e.metaKey) return
-    const t = e.composedPath ? e.composedPath()[0] : e.target
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    if (!e.altKey || !e.shiftKey || e.code !== 'KeyD' || e.ctrlKey || e.metaKey || e.repeat) return
+    const path = e.composedPath ? e.composedPath() : [e.target]
+    const inPanel = path.some(n => n && n.hasAttribute && n.hasAttribute('data-mugitu-devtools'))
+    const t = path[0]
+    if (!inPanel && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
     e.preventDefault()
     devtools.toggle()
   })
