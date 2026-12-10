@@ -1,4 +1,4 @@
-import { test, ok, eq, html, run } from './assert.js'
+import { test, ok, eq, near, html, run } from './assert.js'
 import { devtools, own, meter, watchLayout } from '/src/devtools.js'
 import { tweenTo, sequence, engine } from '/src/index.js'
 
@@ -306,4 +306,147 @@ test('warnings: detached', stage => {
   const w = devtools.warnings().find(w => w.kind === 'detached')
   ok(w); eq(w.title, '1 tweens animate elements no longer in the page')
   tw.kill()
+})
+
+// ---- panel ----
+// devtools.open() returns the mounted panel (tests drive it through its methods)
+const TABS = ['timeline', 'inspector', 'frame', 'scroll', 'warnings']
+
+test('panel: opens on a page with nothing animated', () => {
+  clean()
+  const panel = devtools.open()
+  try {
+    eq(devtools.isOpen, true)
+    ok(panel.root instanceof ShadowRoot)
+    for (const t of TABS) panel.tab(t)
+    panel.tab('timeline')
+    ok(panel.root.textContent.includes('Nothing is animating'), panel.root.textContent)
+  } finally { devtools.close() }
+  eq(devtools.isOpen, false)
+  ok(!document.querySelector('[data-mugitu-devtools]'), 'the host is removed on close')
+})
+
+test('panel: seek moves the picked animation', stage => {
+  clean()
+  const el = html(stage, '<div id="p1"></div>')
+  const s = sequence()
+  s.tweenTo(el, { x: 10, duration: 1 }).tweenTo(el, { y: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.select(devtools.list()[0])
+    panel.seek(1)
+    near(s.time, 1)
+    ok(s.paused)
+  } finally { devtools.close(); s.kill() }
+})
+
+test('panel: loop keeps time inside the range', stage => {
+  clean()
+  const el = html(stage, '<div id="p2"></div>')
+  const s = sequence()
+  s.tweenTo(el, { x: 10, duration: 1 }).tweenTo(el, { y: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.select(devtools.list()[0])
+    panel.loop(0.5, 1)
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i < 180; i++) { run(1 / 60); lo = Math.min(lo, s.time); hi = Math.max(hi, s.time) }
+    ok(lo >= 0.5 - 1e-6 && hi <= 1 + 1e-6, lo + '..' + hi)
+    ok(!s.paused, 'still playing')
+    panel.loop(null)
+    run(1.5)
+    ok(s.time > 1, 'free again: ' + s.time)
+  } finally { devtools.close(); s.kill() }
+})
+
+test('panel: speed scales the picked animation only', stage => {
+  clean()
+  const el = html(stage, '<div id="p3"></div><div id="p4"></div>')
+  const a = tweenTo('#p3', { x: 10, duration: 1 }), b = tweenTo('#p4', { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.select(devtools.list().find(e => e.anim === a))
+    panel.speed(0.25)
+    eq(a.timeScale, 0.25)
+    eq(b.timeScale, 1)
+    eq(engine.timeScale, 1)
+    panel.select('all')
+    panel.speed(0.5)
+    eq(engine.timeScale, 0.5)
+  } finally { devtools.close(); a.kill(); b.kill() }
+  eq(engine.timeScale, 1)
+})
+
+test('panel: close restores speed and play state', stage => {
+  clean()
+  const el = html(stage, '<div id="p5"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  const panel = devtools.open()
+  panel.select(devtools.list()[0])
+  panel.speed(0.1)
+  panel.seek(0.3)
+  ok(tw.paused)
+  panel.select('all')
+  panel.speed(2)
+  panel.playPause()
+  devtools.close()
+  eq(tw.timeScale, 1)
+  eq(tw.paused, false)
+  eq(engine.timeScale, 1)
+  tw.kill()
+})
+
+test('panel: step and play/pause on the picked animation', stage => {
+  clean()
+  const el = html(stage, '<div id="p6"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.select(devtools.list()[0])
+    panel.playPause()
+    ok(tw.paused)
+    const t = tw.time
+    panel.step()
+    near(tw.time, t + 1 / 60, 1e-6)
+    panel.playPause()
+    ok(!tw.paused)
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('panel: its own animations are not listed', () => {
+  clean()
+  devtools.open()
+  try {
+    run(0.05) // the panel is still animating in
+    eq(devtools.list().length, 0)
+  } finally { devtools.close() }
+})
+
+test('panel: the timeline draws one bar per child, and toggle opens and closes', stage => {
+  clean()
+  const el = html(stage, '<div id="p7"></div>')
+  const s = sequence()
+  s.tweenTo(el, { x: 10, duration: 1 }).tweenTo(el, { y: 10, duration: 1 }).label('end')
+  devtools.toggle()
+  try {
+    eq(devtools.isOpen, true)
+    const root = document.querySelector('[data-mugitu-devtools]').shadowRoot
+    const bars = root.querySelectorAll('.bar')
+    eq(bars.length, 2)
+    eq(bars[1].style.left, '50%')
+    ok(root.textContent.includes('end'))
+  } finally { devtools.toggle(); s.kill() }
+  eq(devtools.isOpen, false)
+})
+
+test('panel: Alt+D toggles, but not from a text field', stage => {
+  clean()
+  const key = target => target.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', key: 'd', altKey: true, bubbles: true }))
+  key(window)
+  eq(devtools.isOpen, true)
+  const input = html(stage, '<input>')
+  key(input)
+  eq(devtools.isOpen, true)
+  key(document.body)
+  eq(devtools.isOpen, false)
 })

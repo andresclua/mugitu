@@ -4,10 +4,11 @@ import { Sequence } from './sequence.js'
 import { Tween } from './tween.js'
 import { engine } from './engine.js'
 import { codeFor, modeName } from './devtools-code.js'
+import { mount } from './devtools-panel.js'
 
 export { codeFor }
 
-let open = false
+let panel = null, meterWas = false
 
 // ---- registry: what is animating, and where it was made ----
 // Core is not touched: importing this file wraps three prototype methods (and a fourth for one frame).
@@ -149,8 +150,11 @@ Sequence.prototype.add = function (child, pos) {
 }
 
 const kill = Animation.prototype.kill
+const dead = new WeakSet()
+export const _dead = a => dead.has(a) // the panel does not resume a killed animation on close
 Animation.prototype.kill = function () {
   roots.delete(this)
+  dead.add(this)
   return kill.apply(this, arguments)
 }
 
@@ -331,12 +335,41 @@ const frame = () => ({
   history: last.history.slice(), lastForced: last.lastForced && { ...last.lastForced }
 })
 
+// open() mounts the panel (and returns it); close() takes it away and puts back what it changed:
+// speeds, play states, and the frame meter if the panel turned it on
 export const devtools = {
-  open() { open = true },
-  close() { open = false },
-  toggle() { open = !open },
-  get isOpen() { return open },
+  open() {
+    if (!panel && typeof document !== 'undefined') {
+      meterWas = metering
+      meter(true)
+      panel = mount()
+    }
+    return panel
+  },
+  close() {
+    if (!panel) return
+    const p = panel
+    panel = null
+    p.destroy()
+    if (!meterWas) meter(false)
+  },
+  toggle() { return panel ? devtools.close() : devtools.open() },
+  get isOpen() { return !!panel },
   list,
   frame,
   warnings
+}
+
+// Alt+D toggles the panel; keys typed in a field are the page's. One listener even if this file
+// is loaded twice (another URL is another module)
+const KEY = Symbol.for('mugitu.devtools.key')
+if (typeof window !== 'undefined' && !window[KEY]) {
+  window[KEY] = true
+  window.addEventListener('keydown', e => {
+    if (!e.altKey || e.code !== 'KeyD' || e.ctrlKey || e.metaKey) return
+    const t = e.composedPath ? e.composedPath()[0] : e.target
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    e.preventDefault()
+    devtools.toggle()
+  })
 }
