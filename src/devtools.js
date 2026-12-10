@@ -372,66 +372,73 @@ function zones() {
 // that devtools controls; while simulating it matches as if the system asked for reduced motion, and its
 // change event fires both ways, so mugitu's responsive() runs again. Other queries are the browser's own.
 // CSS @media cannot be reached from the page.
-let rm = false
-const heard = new Set() // lists with change listeners: the ones to tell
-const mm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia : null
+// One copy does this even if devtools is loaded twice (another URL is another module): the first copy wraps
+// matchMedia and keeps the switch on window; a second copy drives that same switch.
+const MEDIA = Symbol.for('mugitu.devtools.media')
 // the query with each reduced-motion test swapped for one that is always true (reduce) or false (no-preference)
 const simQ = q => q.replace(/\(\s*prefers-reduced-motion\s*(?::\s*([\w-]+)\s*)?\)/gi, (_, v) => v && v.toLowerCase() === 'no-preference' ? '(max-width: -1px)' : '(min-width: 0px)')
-class Media extends EventTarget {
-  constructor(q, real) {
-    super()
-    this.media = real.media
-    this._q = q; this._real = real; this._sim = null; this._fs = new Set(); this._on = null
-    this._last = this.matches
-    this._relay = () => this._fire()
+
+// wraps matchMedia; returns the switch: on → state (undefined: just the state)
+function simulate(mm) {
+  let rm = false
+  const heard = new Set() // lists with change listeners: the ones to tell
+  class Media extends EventTarget {
+    constructor(q, real) {
+      super()
+      this.media = real.media
+      this._q = q; this._real = real; this._sim = null; this._fs = new Set(); this._on = null
+      this._last = this.matches
+      this._relay = () => this._fire()
+    }
+    get matches() { return rm ? (this._sim ||= mm.call(window, simQ(this._q))).matches : this._real.matches }
+    get onchange() { return this._on }
+    set onchange(f) {
+      if (this._on) this.removeEventListener('change', this._on)
+      this._on = typeof f === 'function' ? f : null
+      if (this._on) this.addEventListener('change', this._on)
+    }
+    addEventListener(t, f, o) {
+      super.addEventListener(t, f, o)
+      if (t === 'change' && f && !this._fs.has(f)) { this._fs.add(f); if (this._fs.size === 1) this._watch(true) }
+    }
+    removeEventListener(t, f, o) {
+      super.removeEventListener(t, f, o)
+      if (t === 'change' && this._fs.delete(f) && !this._fs.size) this._watch(false)
+    }
+    addListener(f) { this.addEventListener('change', f) }
+    removeListener(f) { this.removeEventListener('change', f) }
+    // listened to: follow the real query and the simulated one (a resize can change either)
+    _watch(on) {
+      const sim = this._sim ||= mm.call(window, simQ(this._q))
+      for (const l of [this._real, sim]) l[on ? 'addEventListener' : 'removeEventListener']('change', this._relay)
+      if (on) { this._last = this.matches; heard.add(this) } else heard.delete(this)
+    }
+    _fire() {
+      const m = this.matches
+      if (m === this._last) return
+      this._last = m
+      let e
+      try { e = new MediaQueryListEvent('change', { matches: m, media: this.media }) }
+      catch { e = new Event('change'); Object.defineProperties(e, { matches: { value: m }, media: { value: this.media } }) }
+      this.dispatchEvent(e)
+    }
   }
-  get matches() { return rm ? (this._sim ||= mm.call(window, simQ(this._q))).matches : this._real.matches }
-  get onchange() { return this._on }
-  set onchange(f) {
-    if (this._on) this.removeEventListener('change', this._on)
-    this._on = typeof f === 'function' ? f : null
-    if (this._on) this.addEventListener('change', this._on)
+  window.matchMedia = function matchMedia(q) {
+    const real = mm.call(window, q)
+    return /prefers-reduced-motion/i.test(q) ? new Media(String(q), real) : real
   }
-  addEventListener(t, f, o) {
-    super.addEventListener(t, f, o)
-    if (t === 'change' && f && !this._fs.has(f)) { this._fs.add(f); if (this._fs.size === 1) this._watch(true) }
-  }
-  removeEventListener(t, f, o) {
-    super.removeEventListener(t, f, o)
-    if (t === 'change' && this._fs.delete(f) && !this._fs.size) this._watch(false)
-  }
-  addListener(f) { this.addEventListener('change', f) }
-  removeListener(f) { this.removeEventListener('change', f) }
-  // listened to: follow the real query and the simulated one (a resize can change either)
-  _watch(on) {
-    const sim = this._sim ||= mm.call(window, simQ(this._q))
-    for (const l of [this._real, sim]) l[on ? 'addEventListener' : 'removeEventListener']('change', this._relay)
-    if (on) { this._last = this.matches; heard.add(this) } else heard.delete(this)
-  }
-  _fire() {
-    const m = this.matches
-    if (m === this._last) return
-    this._last = m
-    let e
-    try { e = new MediaQueryListEvent('change', { matches: m, media: this.media }) }
-    catch { e = new Event('change'); Object.defineProperties(e, { matches: { value: m }, media: { value: this.media } }) }
-    this.dispatchEvent(e)
+  return on => {
+    if (on === undefined || !!on === rm) return rm
+    rm = !!on
+    for (const l of [...heard]) l._fire()
+    return rm
   }
 }
-if (mm) window.matchMedia = function matchMedia(q) {
-  const real = mm.call(window, q)
-  return /prefers-reduced-motion/i.test(q) ? new Media(String(q), real) : real
-}
+const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window[MEDIA] || (window[MEDIA] = simulate(window.matchMedia)) : null
 
 // reducedMotion(true): (prefers-reduced-motion: reduce) matches; false: the real value again. No argument: whether it is on
-export function reducedMotion(on) {
-  if (on === undefined) return rm
-  on = !!on
-  if (on === rm) return rm
-  rm = on
-  for (const l of [...heard]) l._fire()
-  return rm
-}
+export function reducedMotion(on) { return media ? media(on) : false }
 
 // the panel's frame tab turns layout watching on only if nobody else had
 export const _watching = () => !!saved
@@ -447,7 +454,7 @@ export const devtools = {
   open() {
     if (!panel && typeof document !== 'undefined') {
       meterWas = metering
-      rmWas = rm
+      rmWas = reducedMotion()
       meter(true)
       panel = mount()
     }

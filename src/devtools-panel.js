@@ -292,7 +292,7 @@ function build() {
     range ? panel.loop(null) : panel.loop(0, span(a))
   } }, 'Loop')
   const speedBtns = SPEEDS.map(x => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => panel.speed(x) }, x + '×'))
-  const fps = h('span.fps', null, '— fps'), lay = h('span.lay', null, '0 layouts'), wcount = h('span.wcount', null, '0 warnings')
+  const fps = h('span.fps', null, '— fps'), lay = h('span.lay', { title: 'Layout reads this frame, counted while the Frame tab is shown' }, '— layouts'), wcount = h('span.wcount', null, '0 warnings')
   const top = h('header.top', null,
     h('span.logo', null, Object.assign(h('span'), { innerHTML: LOGO }).firstChild, 'devtools'),
     h('label.pick', null, 'Animation', select),
@@ -486,11 +486,10 @@ function build() {
       css(b, 'background', !x ? 'transparent' : x.forced ? '#e02bd1' : '#fff447')
       css(b, 'minHeight', x ? '2px' : '0')
     })
-    const max = Math.max(...PHASES.map(k => f.phases[k] || 0), 0.1)
     for (const p of fview.ph) {
       const v = Math.max(0, f.phases[p.k] || 0)
       text(p.ms, v.toFixed(1) + ' ms')
-      css(p.bar, 'width', Math.round(v / max * 100) + '%')
+      css(p.bar, 'width', Math.round(clamp(v / BUDGET, 0, 1) * 100) + '%') // against the frame budget
       // reads in the animations gap (a tween's onUpdate) count as update reads
       const hit = f.layoutReads[p.k === 'animations' ? 'update' : p.k] > 0 && p.k !== 'read' && p.k !== 'flush'
       css(p.bar, 'background', hit ? '#e02bd1' : '#fff447')
@@ -675,7 +674,7 @@ function build() {
     const f = devtools.frame(), n = f.layoutReads.read + f.layoutReads.update + f.layoutReads.render
     const now = performance.now()
     if (now - fpsAt > 500) { fpsAt = now; text(fps, (f.fps ? Math.round(f.fps) : '—') + ' fps') } // a readout, twice a second
-    text(lay, n + (n === 1 ? ' layout' : ' layouts'))
+    text(lay, (_watching() ? n : '—') + (n === 1 && _watching() ? ' layout' : ' layouts')) // counted only while watched
     const ws = devtools.warnings(), w = ws.length
     warnPaint(ws)
     text(wcount, w + (w === 1 ? ' warning' : ' warnings'))

@@ -906,3 +906,44 @@ test('reduced motion: responsive() re-runs with reduce', stage => {
     eq(matchMedia('(prefers-reduced-motion: reduce)').matches, real)
   } finally { devtools.close(); devtools.reducedMotion(false); r.revert() }
 })
+
+test('frame tab: phase bars are scaled to the 16.6 ms budget', stage => {
+  clean()
+  const panel = devtools.open()
+  try {
+    panel.tab('frame')
+    run(0.5)
+    const width = k => parseFloat([...panel.root.querySelectorAll('.ph')].find(r => r.firstChild.textContent === k).querySelector('.pbar i').style.width)
+    for (const r of panel.root.querySelectorAll('.ph .pbar i')) ok(parseFloat(r.style.width) < 5, 'a near-empty frame: ' + r.style.width)
+    const off = engine.add(() => { const t = performance.now(); while (performance.now() - t < 8); }, 'update')
+    run(0.25)
+    off()
+    const w = width('update')
+    ok(w > 35 && w < 75, 'an 8 ms update is about half the budget: ' + w)
+  } finally { devtools.close() }
+})
+
+test('panel: the layout counter says — while layout reads are not watched', () => {
+  clean()
+  const panel = devtools.open()
+  try {
+    eq(panel.root.querySelector('.lay').textContent, '— layouts')
+    panel.tab('frame'); run(0.3)
+    ok(/^\d+ layouts?$/.test(panel.root.querySelector('.lay').textContent), panel.root.querySelector('.lay').textContent)
+    panel.tab('timeline'); run(0.3)
+    eq(panel.root.querySelector('.lay').textContent, '— layouts')
+  } finally { devtools.close() }
+})
+
+test('reduced motion: a second copy of devtools does not wrap matchMedia again, and drives the same switch', async () => {
+  const before = window.matchMedia
+  const { reducedMotion: r2 } = await late('media-guard')
+  eq(window.matchMedia, before, 'matchMedia wrapped once')
+  const real = matchMedia('(prefers-reduced-motion: reduce)').matches
+  try {
+    r2(true)
+    eq(matchMedia('(prefers-reduced-motion: reduce)').matches, true)
+    eq(devtools.reducedMotion(), true)
+  } finally { r2(false) }
+  eq(matchMedia('(prefers-reduced-motion: reduce)').matches, real)
+})
