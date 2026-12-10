@@ -5,10 +5,11 @@ import { Tween, REG } from './tween.js'
 import { engine } from './engine.js'
 import { codeFor, modeName } from './devtools-code.js'
 import { mount } from './devtools-panel.js'
+import { Zone } from './scroll.js'
 
 export { codeFor }
 
-let panel = null, meterWas = false
+let panel = null, meterWas = false, rmWas = false
 
 // ---- registry: what is animating, and where it was made ----
 // Core is not touched: importing this file wraps three prototype methods (and a fourth for one frame).
@@ -81,7 +82,7 @@ function prune() {
   }
 }
 
-const elName = t => {
+export const elName = t => {
   if (!t || !t.tagName) return t && t.constructor && t.constructor !== Object ? t.constructor.name : 'object'
   if (t.id) return '#' + t.id
   return t.tagName.toLowerCase() + [...t.classList].map(c => '.' + c).join('')
@@ -102,6 +103,7 @@ function fill(e, parent) {
   const a = e.anim
   e.parent = parent
   e.name = name(a)
+  e.zone = a.zone || null
   if (e._err !== undefined) { e.where = where(e._err && e._err.stack); e._err = undefined }
   e.children = []
   if (a instanceof Sequence) {
@@ -346,6 +348,94 @@ function warnings() {
   return out
 }
 
+// ---- scroll zones: each one is seen when it first draws (new ones as they are made, older ones on their next
+// scroll), and through the registry (an animation's own zone); a killed one leaves ----
+const zoneSet = new Set()
+const zUpdate = Zone.prototype._update
+Zone.prototype._update = function () {
+  if (!this._dead) zoneSet.add(this)
+  return zUpdate.apply(this, arguments)
+}
+const zKill = Zone.prototype.kill
+Zone.prototype.kill = function () {
+  zoneSet.delete(this)
+  return zKill.apply(this, arguments)
+}
+function zones() {
+  for (const e of flat(list())) if (e.zone && !e.zone._dead) zoneSet.add(e.zone)
+  const out = []
+  for (const z of zoneSet) z._dead ? zoneSet.delete(z) : out.push(z)
+  return out
+}
+
+// ---- simulated reduced motion: from import on, matchMedia gives (prefers-reduced-motion…) queries a list
+// that devtools controls; while simulating it matches as if the system asked for reduced motion, and its
+// change event fires both ways, so mugitu's responsive() runs again. Other queries are the browser's own.
+// CSS @media cannot be reached from the page.
+let rm = false
+const heard = new Set() // lists with change listeners: the ones to tell
+const mm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia : null
+// the query with each reduced-motion test swapped for one that is always true (reduce) or false (no-preference)
+const simQ = q => q.replace(/\(\s*prefers-reduced-motion\s*(?::\s*([\w-]+)\s*)?\)/gi, (_, v) => v && v.toLowerCase() === 'no-preference' ? '(max-width: -1px)' : '(min-width: 0px)')
+class Media extends EventTarget {
+  constructor(q, real) {
+    super()
+    this.media = real.media
+    this._q = q; this._real = real; this._sim = null; this._fs = new Set(); this._on = null
+    this._last = this.matches
+    this._relay = () => this._fire()
+  }
+  get matches() { return rm ? (this._sim ||= mm.call(window, simQ(this._q))).matches : this._real.matches }
+  get onchange() { return this._on }
+  set onchange(f) {
+    if (this._on) this.removeEventListener('change', this._on)
+    this._on = typeof f === 'function' ? f : null
+    if (this._on) this.addEventListener('change', this._on)
+  }
+  addEventListener(t, f, o) {
+    super.addEventListener(t, f, o)
+    if (t === 'change' && f && !this._fs.has(f)) { this._fs.add(f); if (this._fs.size === 1) this._watch(true) }
+  }
+  removeEventListener(t, f, o) {
+    super.removeEventListener(t, f, o)
+    if (t === 'change' && this._fs.delete(f) && !this._fs.size) this._watch(false)
+  }
+  addListener(f) { this.addEventListener('change', f) }
+  removeListener(f) { this.removeEventListener('change', f) }
+  // listened to: follow the real query and the simulated one (a resize can change either)
+  _watch(on) {
+    const sim = this._sim ||= mm.call(window, simQ(this._q))
+    for (const l of [this._real, sim]) l[on ? 'addEventListener' : 'removeEventListener']('change', this._relay)
+    if (on) { this._last = this.matches; heard.add(this) } else heard.delete(this)
+  }
+  _fire() {
+    const m = this.matches
+    if (m === this._last) return
+    this._last = m
+    let e
+    try { e = new MediaQueryListEvent('change', { matches: m, media: this.media }) }
+    catch { e = new Event('change'); Object.defineProperties(e, { matches: { value: m }, media: { value: this.media } }) }
+    this.dispatchEvent(e)
+  }
+}
+if (mm) window.matchMedia = function matchMedia(q) {
+  const real = mm.call(window, q)
+  return /prefers-reduced-motion/i.test(q) ? new Media(String(q), real) : real
+}
+
+// reducedMotion(true): (prefers-reduced-motion: reduce) matches; false: the real value again. No argument: whether it is on
+export function reducedMotion(on) {
+  if (on === undefined) return rm
+  on = !!on
+  if (on === rm) return rm
+  rm = on
+  for (const l of [...heard]) l._fire()
+  return rm
+}
+
+// the panel's frame tab turns layout watching on only if nobody else had
+export const _watching = () => !!saved
+
 const frame = () => ({
   fps: last.fps, ms: last.ms, phases: { ...last.phases }, layoutReads: { ...last.layoutReads },
   history: last.history.slice(), lastForced: last.lastForced && { ...last.lastForced }
@@ -357,6 +447,7 @@ export const devtools = {
   open() {
     if (!panel && typeof document !== 'undefined') {
       meterWas = metering
+      rmWas = rm
       meter(true)
       panel = mount()
     }
@@ -368,13 +459,16 @@ export const devtools = {
     panel = null
     p.destroy()
     if (!meterWas) meter(false)
+    reducedMotion(rmWas)
   },
   toggle() { return panel ? devtools.close() : devtools.open() },
   get isOpen() { return !!panel },
   list,
   tweensOf,
   frame,
-  warnings
+  warnings,
+  zones,
+  reducedMotion
 }
 
 // Alt+Shift+D toggles the panel (Alt+D is the address bar on Windows and Linux). Keys typed in a

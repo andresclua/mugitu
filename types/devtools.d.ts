@@ -55,6 +55,10 @@ export interface Panel {
   tweak(e: Entry, v: { duration?: number, delay?: number }): void
   /** the tween as mugitu code (tweaks included), also written to the clipboard */
   copy(e: Entry): string
+  /** scrolls the zone's scroller to where the zone starts (end: false) or ends (end: true) */
+  scrollToZone(z: import('./scroll.js').Zone, end: boolean): void
+  /** shows or hides the zone's markers (needs mugitu/markers); close puts back what the page had */
+  markers(z: import('./scroll.js').Zone, on: boolean): void
   destroy(): void
 }
 
@@ -71,6 +75,11 @@ export const devtools: {
   frame(): Frame
   /** common mistakes found in what is running now, without repeats */
   warnings(): Warning[]
+  /** every live scroll zone: made with scrollZone() or an animation's scroll option; killed ones leave */
+  zones(): import('./scroll.js').Zone[]
+  /** simulates prefers-reduced-motion: reduce for matchMedia queries made after devtools was imported, and runs
+   * responsive() again; false gives the real value back. With no argument: whether it is on. CSS @media is not reached */
+  reducedMotion(on?: boolean): boolean
 }
 
 /** starts or stops the frame meter; off by default, so importing devtools costs nothing per frame */
@@ -81,3 +90,6 @@ export function watchLayout(on: boolean): void
 
 /** runs fn with the registry looking away: nothing made inside it is listed */
 export function own<T>(fn: () => T): T
+
+/** see devtools.reducedMotion */
+export function reducedMotion(on?: boolean): boolean

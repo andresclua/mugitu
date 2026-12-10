@@ -722,3 +722,187 @@ test('inspector: a killed tween leaves the view, a new one joins it', stage => {
     ok(p2.root.textContent.includes('Nothing picked'), 'empty once its sequence is killed')
   } finally { devtools.close(); s.kill() }
 })
+
+// ---- frame, scroll and warnings tabs; reduced motion ----
+import { scrollZone } from '/src/scroll.js'
+import { responsive } from '/src/index.js'
+import { optionHandler } from '/src/plugins.js'
+import { frame as nextFrame } from './ref.js'
+
+const cleanZones = () => { for (const z of devtools.zones()) z.kill() }
+const ZONE_PAGE = '<div style="height:1000px"></div><div id="z1" style="height:400px"></div><div style="height:2000px"></div>'
+// 800×600 viewport: #z1 starts at 1000, so 'top bottom' → 400 and 'bottom top' → 1400
+
+test('scroll tab: lists a zone with its progress', async stage => {
+  clean(); cleanZones()
+  html(stage, ZONE_PAGE)
+  window.scrollTo(0, 0); await nextFrame(); engine.tick(1 / 60)
+  const z = scrollZone({ el: '#z1', from: 'top bottom', to: 'bottom top' })
+  try {
+    eq(devtools.zones().length, 1)
+    eq(devtools.zones()[0], z)
+    window.scrollTo(0, 700); await nextFrame(); engine.tick(1 / 60)
+    near(devtools.zones()[0].progress, 0.3, 0.02)
+    const panel = devtools.open()
+    panel.tab('scroll')
+    const row = panel.root.querySelector('.zrow')
+    ok(row, 'a row per zone')
+    ok(row.textContent.includes('#z1'), row.textContent)
+    ok(row.textContent.includes('top bottom → bottom top'), row.textContent)
+    ok(row.textContent.includes('active · 0.30 · down'), row.textContent)
+    near(parseFloat(row.querySelector('.track i').style.width), 30, 1)
+    window.scrollTo(0, 1600); await nextFrame(); engine.tick(1 / 60); engine.tick(1 / 60)
+    ok(row.textContent.includes('done'), row.textContent)
+    near(parseFloat(row.querySelector('.track i').style.width), 100, 0.5)
+  } finally { devtools.close(); z.kill(); window.scrollTo(0, 0) }
+  eq(devtools.zones().length, 0, 'a killed zone leaves the list')
+})
+
+test('scroll tab: a sequence zone, snap points, and a still tab writes nothing', async stage => {
+  clean(); cleanZones()
+  html(stage, ZONE_PAGE)
+  window.scrollTo(0, 0); await nextFrame(); engine.tick(1 / 60)
+  await import('/src/snap.js')
+  const s = sequence({ scroll: { el: '#z1', attached: true, to: '+=500', snap: 0.25 } })
+  s.tweenTo('#z1', { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    const zs = devtools.zones()
+    eq(zs.length, 1)
+    eq(zs[0], s.zone)
+    eq(devtools.list().find(e => e.anim === s).zone, s.zone)
+    panel.tab('scroll')
+    const row = panel.root.querySelector('.zrow')
+    ok(row.textContent.includes('top bottom → +=500'), row.textContent)
+    ok(row.textContent.includes('waiting'), row.textContent)
+    eq(row.querySelectorAll('.track b').length, 5, 'snap 0.25: five points')
+    run(0.5)
+    for (const t of ['scroll', 'warnings']) {
+      panel.tab(t); run(0.3)
+      const seen = []
+      const mo = new MutationObserver(m => seen.push(...m))
+      mo.observe(panel.root, { subtree: true, childList: true, attributes: true, characterData: true })
+      run(0.5)
+      seen.push(...mo.takeRecords()); mo.disconnect()
+      const rest = seen.filter(m => !(m.target.closest ? m.target : m.target.parentElement).closest('.fps'))
+      eq(rest.length, 0, t + ': ' + rest.map(m => m.type + ' ' + (m.target.className || m.target.nodeName) + ' ' + (m.attributeName || '')).join(', '))
+    }
+  } finally { devtools.close(); s.kill() }
+})
+
+test('scroll tab: to end scrolls to the zone end, to start to its start', async stage => {
+  clean(); cleanZones()
+  html(stage, ZONE_PAGE)
+  window.scrollTo(0, 0); await nextFrame(); engine.tick(1 / 60)
+  const z = scrollZone({ el: '#z1', from: 'top bottom', to: 'bottom top' })
+  const panel = devtools.open()
+  try {
+    panel.tab('scroll')
+    const [start, end] = [...panel.root.querySelectorAll('.zrow button')]
+    eq(end.textContent, 'to end')
+    end.click(); run(1)
+    near(scrollY, z.end, 1)
+    start.click(); run(1)
+    near(scrollY, z.start, 1)
+    ok(!devtools.list().length, 'the panel\'s scroll tween is not listed')
+  } finally { devtools.close(); z.kill(); window.scrollTo(0, 0) }
+})
+
+test('scroll tab: markers need mugitu/markers, and close takes them away', async stage => {
+  clean(); cleanZones()
+  html(stage, ZONE_PAGE)
+  const z = scrollZone({ el: '#z1' })
+  try {
+    if (!optionHandler('markers')) {
+      const panel = devtools.open()
+      panel.tab('scroll')
+      const mk = panel.root.querySelector('.zrow .mk')
+      eq(mk.textContent, "import 'mugitu/markers'")
+      eq(mk.disabled, true)
+      devtools.close()
+    }
+    await import('/src/markers.js')
+    const panel = devtools.open()
+    panel.tab('scroll')
+    const mk = panel.root.querySelector('.zrow .mk')
+    eq(mk.textContent, 'markers')
+    eq(mk.getAttribute('aria-pressed'), 'false')
+    mk.click()
+    eq(mk.getAttribute('aria-pressed'), 'true')
+    eq(document.querySelectorAll('[data-mugitu-marker]').length, 4)
+    devtools.close()
+    eq(document.querySelectorAll('[data-mugitu-marker]').length, 0, 'close removes the markers it drew')
+    ok(!z.vars.markers)
+  } finally { devtools.close(); z.revert() }
+})
+
+test('frame tab: layout getters are wrapped only while shown', stage => {
+  clean()
+  const get = () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop').get
+  const original = get()
+  const panel = devtools.open()
+  try {
+    eq(get(), original, 'not wrapped on the timeline')
+    panel.tab('frame')
+    ok(get() !== original, 'wrapped on the frame tab')
+    panel.tab('timeline')
+    eq(get(), original, 'restored when another tab is shown')
+    panel.tab('frame')
+  } finally { devtools.close() }
+  eq(get(), original, 'restored on close')
+})
+
+test('frame tab: 120 bars, phases, and the last forced read with its place', stage => {
+  clean()
+  const el = html(stage, '<div id="f1"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 2, onUpdate: () => el.offsetTop })
+  const panel = devtools.open()
+  try {
+    panel.tab('frame')
+    run(0.5)
+    eq(panel.root.querySelectorAll('.chart span').length, 120)
+    eq(panel.root.querySelectorAll('.ph').length, 5)
+    const txt = panel.root.textContent
+    ok(txt.includes('budget 16.6 ms'), txt)
+    ok(/Layout forced in update: offsetTop/.test(txt), txt)
+    ok(/devtools\.test\.js:\d+/.test(panel.root.querySelector('.forced').textContent), panel.root.querySelector('.forced').textContent)
+    ok([...panel.root.querySelectorAll('.chart span')].some(s => s.style.background.includes('224, 43, 209') || s.style.background === '#e02bd1'), 'a forced frame is magenta')
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('warnings tab: a row per warning, and the count on the tab and in the top bar', stage => {
+  clean()
+  const tw = tweenTo('.no-such-thing', { x: 10, duration: 1 })
+  const panel = devtools.open()
+  try {
+    panel.tab('warnings')
+    const row = panel.root.querySelector('.warn')
+    ok(row && row.textContent.includes('got no elements'), panel.root.textContent)
+    ok(/devtools\.test\.js:\d+/.test(row.querySelector('.where').textContent))
+    ok(panel.root.querySelector('.wcount').textContent.startsWith('1 warning'))
+    ok(panel.root.querySelector('[role=tab]:last-child').textContent.includes('1'))
+    ok(panel.root.textContent.includes("CSS @media can't be simulated from the page: use your browser's rendering settings."))
+  } finally { devtools.close(); tw.kill() }
+})
+
+test('reduced motion: responsive() re-runs with reduce', stage => {
+  const real = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const seen = []
+  const r = responsive({ conditions: { rm: '(prefers-reduced-motion: reduce)', any: '(min-width: 0px)' } }, c => { seen.push(c.rm) })
+  try {
+    eq(seen[seen.length - 1], real)
+    const panel = devtools.open()
+    panel.tab('warnings')
+    const box = panel.root.querySelector('.rm input')
+    eq(box.checked, false)
+    box.click()
+    eq(devtools.reducedMotion(), true)
+    eq(seen[seen.length - 1], true)
+    eq(matchMedia('(prefers-reduced-motion: reduce)').matches, true)
+    eq(matchMedia('(prefers-reduced-motion: no-preference)').matches, false)
+    devtools.close()
+    eq(seen[seen.length - 1], real, 'close gives the real value back')
+    eq(devtools.reducedMotion(), false)
+    eq(matchMedia('(prefers-reduced-motion: reduce)').matches, real)
+  } finally { devtools.close(); devtools.reducedMotion(false); r.revert() }
+})

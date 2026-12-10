@@ -1,7 +1,9 @@
 // mugitu/devtools: the panel. Plain DOM in a shadow root on one fixed element; it talks to the page
 // only through devtools.js (list, frame, warnings) and the animations' own API. Made inside own(), so
 // its own motion never lists. destroy() puts back every speed and play state it changed.
-import { devtools, own, _dead, tweensOf } from './devtools.js'
+import { devtools, own, _dead, tweensOf, watchLayout, _watching, elName } from './devtools.js'
+import { scrollTo } from './scroll.js'
+import { optionHandler } from './plugins.js'
 import { engine } from './engine.js'
 import { tweenFromTo, GLOBAL } from './tween.js'
 import { codeFor, modeName } from './devtools-code.js'
@@ -89,6 +91,30 @@ select{background:#1b1a16;color:#f4f1e6;border:1px solid #2b2a24;border-radius:8
 .tw output{font-size:12px;color:#f4f1e6}
 .code{margin:0;background:#0a0a09;border-radius:8px;padding:10px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:#f4f1e6}
 .copy{align-self:flex-start;background:#fff447;color:#0a0a09;border:0;border-radius:8px;padding:8px 14px;font-weight:800}
+.frame{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.chead{display:flex;justify-content:space-between;margin-bottom:10px}
+.chead span,.legend{font-size:12px;color:#a9a597}
+.chart{position:relative;display:flex;align-items:flex-end;gap:1px;height:120px;border-bottom:1px solid #2b2a24}
+.chart span{flex:1;min-width:0;border-radius:1px 1px 0 0}
+.chart .budget{position:absolute;left:0;right:0;bottom:50%;border-top:1px dashed #6f6b5f;pointer-events:none}
+.legend{display:flex;gap:16px;margin-top:10px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.phases{display:flex;flex-direction:column;gap:9px;font-size:12px}
+.ph{display:grid;grid-template-columns:90px 1fr 60px;align-items:center;gap:8px}
+.ph .pbar{height:10px;background:#1f1d18;border-radius:5px;overflow:hidden}.ph .pbar i{display:block;height:100%;background:#fff447}
+.ph .ms{text-align:right}
+.forced{margin-top:6px;padding:10px;border-radius:8px;background:rgba(224,43,209,.12)}
+.forced.none{background:#1f1d18;color:#a9a597}
+.zones{display:flex;flex-direction:column;gap:10px;font-size:12px}
+.zrow{display:grid;grid-template-columns:220px 1fr 160px auto;align-items:center;gap:16px;background:#171612;border-radius:12px;padding:12px 14px}
+.zn,.zr{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zn{font-weight:600}.zr{color:#6f6b5f}
+.track{position:relative;height:12px;background:#1f1d18;border-radius:6px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#fff447}
+.track b{position:absolute;top:-3px;width:2px;height:18px;margin-left:-1px;background:#6f6b5f}
+.zb{display:flex;gap:6px}.zb button{background:#1f1d18;border:1px solid #2b2a24;border-radius:7px;padding:5px 9px;white-space:nowrap}
+.zb .mk{background:transparent;color:#a9a597}.zb .mk[aria-pressed=true]{border-color:#e02bd1;color:#e02bd1}
+.rm{display:flex;align-items:center;gap:8px;color:#a9a597;margin-top:12px}.rm input{accent-color:#fff447;margin:0}
+.rm + .hint{margin-top:6px}
 `
 
 const LOGO = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="7" height="7" rx="2" fill="#fff447"/><rect x="10" y="1" width="7" height="7" rx="2" fill="#e02bd1"/><rect x="1" y="10" width="7" height="7" rx="2" fill="#e02bd1"/><rect x="10" y="10" width="7" height="7" rx="2" fill="#fff447"/></svg>'
@@ -198,6 +224,28 @@ const rowProps = c => {
   return Object.keys(c._props).join(', ') + lag
 }
 
+// ---- scroll zones as text ----
+const DEF_FROM = { element: 'top', screen: 'bottom' }, DEF_TO = { element: 'bottom', screen: 'top' }
+const spec = (v, d) => v == null ? d.element + ' ' + d.screen : typeof v === 'function' ? 'function' : typeof v === 'object' ? (v.element ?? d.element) + ' ' + (v.screen ?? d.screen) : String(v)
+const zoneName = z => (z.el ? elName(z.el) : 'scroll zone') + (z.vars.pin ? ' · pinned' : '')
+const zoneRange = z => spec(z.vars.from ?? (z.vars.pin ? 'top top' : undefined), DEF_FROM) + ' → ' + spec(z.vars.to, DEF_TO)
+const STATES = ['waiting', 'active', 'done']
+const STATE_COLOR = { waiting: '#6f6b5f', active: '#fff447', done: '#a9a597', off: '#6f6b5f' }
+function zoneState(z) {
+  const st = z._off ? 'off' : STATES[z._state] || 'waiting'
+  if (st !== 'active') return st
+  const dir = z._x ? (z.direction > 0 ? 'right' : 'left') : (z.direction > 0 ? 'down' : 'up')
+  return st + ' · ' + z.progress.toFixed(2) + ' · ' + dir
+}
+// snap points, 0…1: a step or a list (functions and labels are known only when snapping)
+function snaps(v) {
+  const to = v && typeof v === 'object' && !Array.isArray(v) ? v.to : v
+  if (Array.isArray(to)) return to.filter(x => typeof x === 'number' && x >= 0 && x <= 1)
+  if (typeof to === 'number' && to > 0) { const out = []; for (let i = 0; i * to <= 1 + 1e-9 && i <= 100; i++) out.push(i * to); return out }
+  return []
+}
+const BUDGET = 1000 / 60, PHASES = ['read', 'animations', 'update', 'flush', 'render']
+
 export function mount() {
   return own(() => build())
 }
@@ -218,8 +266,11 @@ function build() {
   let entries = [], sel = null, inspected = null, current = 'timeline'
   let picked = null, picking = null, insp = null, hlOn = null, copied = 0 // insp: the live parts of the inspector view
   let range = null // { anim, a, b }
-  let allSpeed = 1, allPaused = false, frameN = 0, sig = '', allSig = '', frameSig = '', fpsAt = 0
+  let allSpeed = 1, allPaused = false, frameN = 0, sig = '', allSig = '', fpsAt = 0
   let head = null, clock = null, zone = null, ruler = null, allRows = null
+  let fview = null, zview = null, wview = null // the live parts of the frame, scroll and warnings views
+  let watching = false, scrolling = null // layout watched for the frame tab; the panel's scroll tween
+  const marked = new Map() // zone -> its vars.markers before the panel toggled them
 
   const touch = a => { if (!saved.has(a)) saved.set(a, { ts: a.timeScale, paused: a.paused }) }
   const one = () => sel && sel !== 'all' ? sel.anim : null
@@ -410,27 +461,127 @@ function build() {
     if (range) { css(zone, 'left', pct(range.a / D)); css(zone, 'width', pct((range.b - range.a) / D)) }
   }
 
-  // ---- other tabs (filled in by later versions; each has an empty state) ----
-  const rows = (items, empty) => items.length ? h('div.rows', null, items) : h('div.empty', null, empty)
-  const views = {
-    timeline,
-    inspector,
-    frame: () => {
-      const f = devtools.frame(), p = f.phases
-      return h('div.card.mono', null, h('b', null, 'This frame, by phase'),
-        Object.keys(p).map(k => h('div', { style: 'display:flex;justify-content:space-between;margin-top:6px' }, h('span.sub', null, k), h('span', null, p[k].toFixed(1) + ' ms'))))
-    },
-    scroll: () => {
-      const z = entries.filter(e => e.zone)
-      return rows(z.map(e => h('div.card.mono', null, e.name)), [h('b', null, 'No scroll zones'), 'Animations driven by scroll show up here.'])
-    },
-    warnings: () => rows(devtools.warnings().map(w => h('div.warn', null,
+  // ---- frame: the last 120 frames against the budget, this frame by phase, the last forced layout ----
+  function frameView() {
+    const bars = Array.from({ length: 120 }, () => h('span'))
+    const ph = PHASES.map(k => ({ k, ms: h('span.ms'), bar: h('i') }))
+    const forced = h('div.forced')
+    fview = { bars, ph, forced, key: null }
+    framePaint()
+    return h('div.frame', null,
+      h('div.card', null,
+        h('div.chead', null, h('b', null, 'Last 120 frames'), h('span.mono', null, 'budget 16.6 ms')),
+        h('div.chart', { role: 'img', 'aria-label': 'Frame times of the last 120 frames' }, bars, h('i.budget')),
+        h('div.legend.mono', null, h('span', null, h('i', { style: 'background:#fff447' }), 'ok'), h('span', null, h('i', { style: 'background:#e02bd1' }), 'forced layout'))),
+      h('div.card.phases.mono', null, h('b', { style: "font-family:'Schibsted Grotesk',system-ui,sans-serif;font-size:13px" }, 'This frame, by phase'),
+        ph.map(p => h('div.ph', null, h('span.sub', null, p.k), h('span.pbar', null, p.bar), p.ms)), forced))
+  }
+  // a few times a second (from the frame job): heights rounded to 1%, so a steady page writes nothing
+  function framePaint() {
+    if (!fview) return
+    const f = devtools.frame(), H = f.history, skip = 120 - H.length
+    fview.bars.forEach((b, i) => {
+      const x = H[i - skip]
+      css(b, 'height', x ? Math.round(clamp(x.ms / (2 * BUDGET), 0, 1) * 100) + '%' : '0%')
+      css(b, 'background', !x ? 'transparent' : x.forced ? '#e02bd1' : '#fff447')
+      css(b, 'minHeight', x ? '2px' : '0')
+    })
+    const max = Math.max(...PHASES.map(k => f.phases[k] || 0), 0.1)
+    for (const p of fview.ph) {
+      const v = Math.max(0, f.phases[p.k] || 0)
+      text(p.ms, v.toFixed(1) + ' ms')
+      css(p.bar, 'width', Math.round(v / max * 100) + '%')
+      // reads in the animations gap (a tween's onUpdate) count as update reads
+      const hit = f.layoutReads[p.k === 'animations' ? 'update' : p.k] > 0 && p.k !== 'read' && p.k !== 'flush'
+      css(p.bar, 'background', hit ? '#e02bd1' : '#fff447')
+    }
+    const lf = f.lastForced, key = lf ? lf.phase + lf.prop + lf.where : ''
+    if (key === fview.key) return
+    fview.key = key
+    attr(fview.forced, 'class', 'forced' + (lf ? '' : ' none'))
+    fview.forced.replaceChildren(...(lf
+      ? ['Layout forced in ', h('b', null, lf.phase), ': ' + lf.prop + ' read outside the read phase' + (lf.where ? ' · ' + lf.where : '')]
+      : ['No forced layout since the panel opened.']))
+  }
+
+  // ---- scroll: every live zone, its range, progress, state and snap points ----
+  function scrollView() {
+    const zs = devtools.zones(), mk = !!optionHandler('markers')
+    zview = { zs, rows: [] }
+    if (!zs.length) return h('div.empty', null, h('b', null, 'No scroll zones'), 'Zones made with scroll or scrollZone show up here.')
+    const out = h('div.zones.mono', null, zs.map(z => {
+      const fill = h('i'), state = h('span'), mkb = h('button.mk', { type: 'button', 'aria-pressed': String(!!z.vars.markers), disabled: !mk,
+        title: mk ? 'Show where the zone starts and ends' : 'Markers need the markers module', onclick: () => panel.markers(z, !z.vars.markers) }, mk ? 'markers' : "import 'mugitu/markers'")
+      zview.rows.push({ z, fill, state, mkb })
+      return h('div.zrow', null,
+        h('div', { style: 'min-width:0' }, h('div.zn', { title: zoneName(z) }, zoneName(z)), h('div.zr', { title: zoneRange(z) }, zoneRange(z))),
+        h('div.track', null, fill, snaps(z.vars.snap).map(x => h('b', { style: 'left:' + pct(x) }))),
+        state,
+        h('div.zb', null,
+          h('button', { type: 'button', onclick: () => panel.scrollToZone(z, false) }, 'to start'),
+          h('button', { type: 'button', onclick: () => panel.scrollToZone(z, true) }, 'to end'),
+          mkb))
+    }))
+    zonePaint()
+    return out
+  }
+  // each frame on the scroll tab, from the zones' own numbers (no layout read); writes only on change
+  function zonePaint() {
+    if (!zview) return
+    for (const r of zview.rows) {
+      const st = zoneState(r.z)
+      css(r.fill, 'width', (Math.round(r.z.progress * 1000) / 10) + '%')
+      text(r.state, st)
+      css(r.state, 'color', STATE_COLOR[st.split(' ')[0]])
+      attr(r.mkb, 'aria-pressed', String(!!r.z.vars.markers))
+    }
+  }
+  // zones made or killed since the view was built: build it again
+  function rezone() {
+    if (!zview) return
+    const now = devtools.zones(), was = zview.zs
+    if (now.length !== was.length || now.some((z, i) => z !== was[i])) show()
+  }
+  // markers on or off for a zone, drawn by mugitu/markers (an event, never a frame job)
+  function drawMarkers(z, on) {
+    const draw = optionHandler('markers')
+    if (!draw || z._dead) return
+    if (on) {
+      if (!z.vars.markers) z.vars.markers = true
+      const sc = z._sc, win = sc === window
+      draw(z, win ? (z._x ? innerWidth : innerHeight) : (z._x ? sc.clientWidth : sc.clientHeight))
+    } else {
+      z.vars.markers = false
+      if (z._m) { z._m.forEach(e => e.remove()); z._m = null }
+      if (z._mp != null) { z._sc.style.position = z._mp; z._mp = null }
+    }
+  }
+
+  // ---- warnings: a row each, then the reduced-motion switch ----
+  function warningsView() {
+    wview = { list: h('div.rows'), sig: null }
+    warnPaint(devtools.warnings())
+    const box = h('input', { type: 'checkbox', onchange: () => devtools.reducedMotion(box.checked) })
+    box.checked = devtools.reducedMotion()
+    wview.box = box
+    return [wview.list, h('label.rm', null, box, 'Simulate reduced motion'),
+      h('p.hint', null, "CSS @media can't be simulated from the page: use your browser's rendering settings.")]
+  }
+  function warnPaint(ws) {
+    if (!wview) return
+    prop(wview.box || {}, 'checked', devtools.reducedMotion())
+    const sig = ws.map(w => w.level + w.title + w.hint + w.where).join('|')
+    if (sig === wview.sig) return
+    wview.sig = sig
+    wview.list.replaceChildren(...(ws.length ? ws.map(w => h('div.warn', null,
       h('span.dot', { style: 'background:' + (w.level === 'info' ? '#fff447' : '#e02bd1') }),
       h('div', null, h('div', { style: 'font-weight:600' }, w.title), h('div.sub', null, w.hint)),
-      h('span.where.mono', null, w.where || ''))), [h('b', null, 'No warnings'), 'Common mistakes in what is running show up here.'])
+      h('span.where.mono', null, w.where || ''))) : [h('div.empty', null, h('b', null, 'No warnings'), 'Common mistakes in what is running show up here.')]))
   }
+
+  const views = { timeline, inspector, frame: frameView, scroll: scrollView, warnings: warningsView }
   // same: a rebuild for the same subject (from a frame job) keeps the outline as it is, with no layout read
-  const show = same => { clearTimeout(copied); insp = null; body.replaceChildren(...[views[current]()].flat()); if (!same) outline(current === 'inspector' ? subject() : null) }
+  const show = same => { clearTimeout(copied); insp = fview = zview = wview = null; body.replaceChildren(...[views[current]()].flat()); if (!same) outline(current === 'inspector' ? subject() : null) }
 
   // ---- inspector ----
   function inspector() {
@@ -525,7 +676,8 @@ function build() {
     const now = performance.now()
     if (now - fpsAt > 500) { fpsAt = now; text(fps, (f.fps ? Math.round(f.fps) : '—') + ' fps') } // a readout, twice a second
     text(lay, n + (n === 1 ? ' layout' : ' layouts'))
-    const w = devtools.warnings().length
+    const ws = devtools.warnings(), w = ws.length
+    warnPaint(ws)
     text(wcount, w + (w === 1 ? ' warning' : ' warnings'))
     attr(wcount, 'class', 'wcount' + (w > 0 ? ' on' : ''))
     text(tabBtns.warnings, 'Warnings' + (w ? ' ' + w : ''))
@@ -564,9 +716,10 @@ function build() {
   const offDraw = engine.add(() => {
     paint(); controls()
     if (current === 'inspector') live()
+    if (current === 'scroll') zonePaint()
     if (++frameN % 15 === 0) {
       sync(); stats()
-      if (current === 'frame') { const k = JSON.stringify(devtools.frame().phases); if (k !== frameSig) { frameSig = k; show() } }
+      framePaint(); rezone()
     }
   }, 'render')
 
@@ -585,6 +738,9 @@ function build() {
     tab(name) {
       if (!views[name]) return
       current = name
+      // layout reads are counted only while the frame tab shows them (and left alone if someone else turned it on)
+      if (name === 'frame' && !watching && !_watching()) { watchLayout(true); watching = true }
+      else if (name !== 'frame' && watching) { watchLayout(false); watching = false }
       for (const t of TABS) attr(tabBtns[t], 'aria-selected', String(t === name))
       show()
     },
@@ -635,6 +791,20 @@ function build() {
       panel.tab('inspector')
     },
     startPicking,
+    // scrolls the zone's scroller to where the zone starts (or ends), as the panel's own tween
+    scrollToZone(z, end) {
+      if (scrolling) scrolling.kill()
+      const sc = z._sc
+      scrolling = own(() => scrollTo(end ? z.end : z.start, { scroller: sc === window ? undefined : sc, axis: z._x ? 'x' : 'y', duration: 0.6, easing: 'inOut3' }))
+    },
+    // the zone's markers on or off; close puts back what the page had
+    markers(z, on) {
+      if (!optionHandler('markers') || z._dead) return
+      if (!marked.has(z)) marked.set(z, z.vars.markers)
+      if (on && marked.get(z)) z.vars.markers = marked.get(z) // the page's own options (colors, indent)
+      drawMarkers(z, on)
+      zonePaint()
+    },
     // a tween's own duration or delay, live: later children of its sequence stay where they are, the
     // sequences around it grow or shrink to hold it. Deliberate edits: they stay after close (copy them)
     tweak(e, { duration, delay } = {}) {
@@ -685,6 +855,13 @@ function build() {
       sel = null; range = null // a drag still in progress does nothing now
       offLoop(); offDraw()
       if (inTween) inTween.kill()
+      if (scrolling) scrolling.kill()
+      if (watching) { watchLayout(false); watching = false }
+      for (const [z, was] of marked) {
+        if (z._dead || !!z.vars.markers === !!was) continue
+        if (was) { z.vars.markers = was; drawMarkers(z, true) } else { drawMarkers(z, false); z.vars.markers = was }
+      }
+      marked.clear()
       untouchEngine() // only if the panel changed it
       for (const [a, s] of saved) {
         if (_dead(a)) continue
