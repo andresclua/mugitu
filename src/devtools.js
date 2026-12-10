@@ -3,6 +3,9 @@ import { Animation } from './animation.js'
 import { Sequence } from './sequence.js'
 import { Tween } from './tween.js'
 import { engine } from './engine.js'
+import { codeFor, modeName } from './devtools-code.js'
+
+export { codeFor }
 
 let open = false
 
@@ -86,6 +89,7 @@ const elName = t => {
 function name(a) {
   if (a instanceof Tween) {
     const ts = a._targets || [], n = ts.length
+    if (!n) return '(no elements)'
     return elName(ts[0]) + (n > 1 ? ` (${n})` : '')
   }
   const first = Object.keys(a.labels)[0]
@@ -201,7 +205,8 @@ function readStart() {
   t0 = performance.now()
   reads = zeros(); forced = false; phase = 'read'
 }
-function readEnd() { at.readEnd = performance.now(); phase = null }
+// between read and update run the animations (tweens' onUpdate): they sit before flush like update, so reads there count as update
+function readEnd() { at.readEnd = performance.now(); phase = 'update' }
 function updateStart() { at.updateStart = performance.now(); phase = 'update' }
 function updateEnd() { at.updateEnd = performance.now(); phase = null }
 function renderStart() { at.renderStart = performance.now(); phase = 'render' }
@@ -243,8 +248,15 @@ export function meter(on) {
 
 // a layout read: counted for its phase; outside the read phase it forces layout and is located
 // (one stack per frame, the first forced read of it, so a loop of reads stays cheap)
+// a tween reads its start values when it first runs (_init); that read is mugitu's own, not a mistake of the page
+let initing = 0
+const init = Tween.prototype._init
+Tween.prototype._init = function () {
+  initing++
+  try { return init.apply(this, arguments) } finally { initing-- }
+}
 function seen(prop) {
-  if (!phase) return
+  if (!phase || initing) return
   reads[phase]++
   if (phase !== 'read' && !forced) {
     forced = true
@@ -272,6 +284,46 @@ export function watchLayout(on) {
   }
 }
 
+// ---- warnings: common mistakes found in what is running now ----
+const LAYOUT_PROP = /^(width|height|top|left|right|bottom|(margin|padding)([A-Z-].*)?)$/
+const isEl = t => t && t.nodeType === 1
+const flat = (es, out = []) => { for (const e of es) { out.push(e); flat(e.children, out) } return out }
+const topOf = a => { while (a._parent) a = a._parent; return a }
+const live = a => { const r = topOf(a); return !!(r._root || r._paused) }
+
+function warnings() {
+  const out = [], seen = new Set()
+  const add = (level, kind, title, hint, where) => {
+    const key = kind + '|' + where + '|' + title
+    if (!seen.has(key)) { seen.add(key); out.push({ level, kind, title, hint, where }) }
+  }
+  const tweens = flat(list()).filter(e => e.kind === 'tween')
+  const owners = new Map() // target -> prop -> top-level running tweens animating it
+  let detached = 0
+  for (const e of tweens) {
+    const a = e.anim, ts = a._targets || [], mode = modeName(a._mode)
+    if (!ts.length) { add('warn', 'empty', mode + ' got no elements', 'The selector matched nothing, or ran before the elements existed.', e.where); continue }
+    if (!live(a)) continue
+    for (const k in a._props) {
+      if (ts.some(isEl) && LAYOUT_PROP.test(k)) add('info', 'layoutProp', 'Animating ' + k + ' on ' + e.name, 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.', e.where)
+      if (a._root) for (const t of ts) {
+        let m = owners.get(t); if (!m) owners.set(t, m = new Map())
+        let s = m.get(k); if (!s) m.set(k, s = [])
+        s.push(e)
+      }
+    }
+    if (ts.every(t => isEl(t) && !t.isConnected)) detached++
+  }
+  for (const m of owners.values()) for (const [k, s] of m) if (s.length > 1) {
+    const e = s[s.length - 1]
+    add('warn', 'fight', 'Two tweens fight over ' + e.name + ' ' + k, 'Both write ' + k + ' each frame: kill the first one.', e.where)
+  }
+  if (detached) add('warn', 'detached', detached + ' tweens animate elements no longer in the page', 'Kill them when the page changes, or make them inside a scope and revert it.', null)
+  const f = last.lastForced
+  if (f) add('warn', 'layoutRead', f.prop + ' read in the ' + f.phase + ' phase', 'Reading layout after a write forces the browser to lay out early. Read in the read phase.', f.where)
+  return out
+}
+
 const frame = () => ({
   fps: last.fps, ms: last.ms, phases: { ...last.phases }, layoutReads: { ...last.layoutReads },
   history: last.history.slice(), lastForced: last.lastForced && { ...last.lastForced }
@@ -284,5 +336,5 @@ export const devtools = {
   get isOpen() { return open },
   list,
   frame,
-  warnings: () => []
+  warnings
 }

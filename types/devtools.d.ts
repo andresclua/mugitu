@@ -26,10 +26,16 @@ export interface Frame {
 }
 
 export interface Warning {
-  code: string
-  message: string
-  entry?: number
+  level: 'error' | 'warn' | 'info'
+  kind: 'empty' | 'fight' | 'layoutProp' | 'layoutRead' | 'detached'
+  title: string
+  hint: string
+  /** file.js:line of the tween or read that caused it; null when not known */
+  where: string | null
 }
+
+/** a tween printed as the code that makes it: tweenTo('.card', { x: 10 }), or .tweenTo(..., pos) inside a sequence */
+export function codeFor(t: { mode: 'to' | 'from' | 'fromTo', target: string, vars: object, pos?: string | number, inSequence: boolean }): string
 
 export const devtools: {
   open(): void
@@ -38,6 +44,7 @@ export const devtools: {
   readonly isOpen: boolean
   list(): Entry[]
   frame(): Frame
+  /** common mistakes found in what is running now, without repeats */
   warnings(): Warning[]
 }
 

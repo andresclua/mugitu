@@ -209,3 +209,80 @@ test('frame: watchLayout(false) restores the getters', () => {
   eq(window.getComputedStyle, cs)
   eq(JSON.stringify(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')), desc)
 })
+
+// ---- warnings ----
+const has = k => devtools.warnings().some(w => w.kind === k)
+
+test('warnings: a clean page has none', stage => {
+  clean()
+  const el = html(stage, '<div id="w0"></div>')
+  const tw = tweenTo(el, { x: 10, duration: 1 })
+  meter(true); watchLayout(true)
+  try {
+    run(1 / 30)
+    eq(devtools.warnings().length, 0, JSON.stringify(devtools.warnings()))
+  } finally { watchLayout(false); meter(false); tw.kill() }
+})
+
+test('warnings: empty', () => {
+  clean()
+  const tw = tweenTo('.nothing-here-xyz', { x: 10 })
+  ok(has('empty'))
+  eq(devtools.list()[0].name, '(no elements)')
+  eq(devtools.warnings().find(w => w.kind === 'empty').title, 'tweenTo got no elements')
+  tw.kill()
+})
+
+test('warnings: fight', stage => {
+  clean()
+  const el = html(stage, '<div id="w1"></div>')
+  const a = tweenTo(el, { x: 10, duration: 1 }), b = tweenTo(el, { x: 20, duration: 1 })
+  const w = devtools.warnings().find(w => w.kind === 'fight')
+  ok(w); eq(w.title, 'Two tweens fight over #w1 x')
+  a.kill(); b.kill()
+  ok(!has('fight'))
+})
+
+test('warnings: layoutProp', stage => {
+  clean()
+  const el = html(stage, '<div id="w2"></div>')
+  const tw = tweenTo(el, { width: 100, marginTop: 4, duration: 1 })
+  ok(devtools.warnings().some(w => w.kind === 'layoutProp' && w.title === 'Animating width on #w2'))
+  ok(devtools.warnings().some(w => w.title === 'Animating marginTop on #w2'))
+  tw.kill()
+})
+
+test('warnings: layoutRead', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  meter(true); watchLayout(true)
+  const off = engine.add(() => { el.offsetTop }, 'update')
+  try {
+    run(1 / 60)
+    const w = devtools.warnings().find(w => w.kind === 'layoutRead')
+    ok(w); eq(w.title, 'offsetTop read in the update phase')
+  } finally { off(); watchLayout(false); meter(false) }
+})
+
+test('frame: a layout read in a tween onUpdate counts as update and warns', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  meter(true); watchLayout(true)
+  const tw = tweenTo(el, { x: 100, duration: 1, onUpdate() { el.offsetTop } })
+  try {
+    run(1 / 30)
+    ok(devtools.frame().layoutReads.update >= 1, String(devtools.frame().layoutReads.update))
+    ok(has('layoutRead'))
+  } finally { tw.kill(); watchLayout(false); meter(false) }
+})
+
+test('warnings: detached', stage => {
+  clean()
+  const el = html(stage, '<div></div>')
+  const tw = tweenTo(el, { x: 10, duration: 5 })
+  ok(!has('detached'))
+  el.remove()
+  const w = devtools.warnings().find(w => w.kind === 'detached')
+  ok(w); eq(w.title, '1 tweens animate elements no longer in the page')
+  tw.kill()
+})
