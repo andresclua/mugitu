@@ -33,6 +33,8 @@ export interface Warning {
   /** file.js:line of the tween or read that caused it; null when not known, and always null for detached
    * (one warning counts every such tween) */
   where: string | null
+  /** how many tweens made the same mistake at the same place (empty, layoutProp); 1 otherwise */
+  count: number
 }
 
 /** a tween printed as the code that makes it: tweenTo('.card', { x: 10 }), or .tweenTo(..., pos) inside a sequence */

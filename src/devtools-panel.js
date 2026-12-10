@@ -578,12 +578,12 @@ function build() {
   function warnPaint(ws) {
     if (!wview) return
     prop(wview.box || {}, 'checked', devtools.reducedMotion())
-    const sig = ws.map(w => w.level + w.title + w.hint + w.where).join('|')
+    const sig = ws.map(w => w.level + w.title + w.hint + w.where + w.count).join('|')
     if (sig === wview.sig) return
     wview.sig = sig
     wview.list.replaceChildren(...(ws.length ? ws.map(w => h('div.warn', null,
       h('span.dot', { style: 'background:' + (w.level === 'info' ? '#fff447' : '#e02bd1') }),
-      h('div', null, h('div', { style: 'font-weight:600' }, w.title), h('div.sub', null, w.hint)),
+      h('div', null, h('div', { style: 'font-weight:600' }, w.title + (w.count > 1 ? ' ×' + w.count : '')), h('div.sub', null, w.hint)),
       h('span.where.mono', null, w.where || ''))) : [h('div.empty', null, h('b', null, 'No warnings'), 'Common mistakes in what is running show up here.')]))
   }
 

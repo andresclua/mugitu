@@ -1141,3 +1141,32 @@ test('import opens the panel, unless it was closed by hand in this tab session',
     d3.close()
   } finally { sessionStorage.removeItem('mugitu-devtools-closed') }
 })
+
+test('warnings: a mistake repeated on every hover is one warning, and a new one still shows', stage => {
+  clean()
+  const el = html(stage, '<div id="hv"></div>')
+  const hover = () => tweenTo(el, { width: 40 + Math.random(), duration: 0.1 })
+  for (let i = 0; i < 300; i++) hover()
+  run(0.3)
+  const lp = devtools.warnings().filter(w => w.kind === 'layoutProp')
+  eq(lp.length, 1)
+  eq(lp[0].count, 300)
+  const tw = tweenTo('.missing-after-hovers', { x: 1 })
+  ok(has('empty'), 'a new mistake is still recorded')
+  devtools.close()
+  tw.kill()
+})
+
+test('warnings: past 200 different mistakes the oldest goes, so a new one still shows', stage => {
+  clean()
+  stage.innerHTML = Array.from({ length: 250 }, (_, i) => `<i id="m${i}"></i>`).join('')
+  const tws = [...stage.children].map(el => tweenTo(el, { height: 5, duration: 0.1 }))
+  const lp = () => devtools.warnings().filter(w => w.kind === 'layoutProp')
+  eq(lp().length, 200)
+  ok(!lp().some(w => w.title === 'Animating height on #m0'), 'the oldest left')
+  ok(lp().some(w => w.title === 'Animating height on #m249'))
+  const tw = tweenTo('.missing-after-cap', { x: 1 })
+  ok(has('empty'))
+  devtools.close()
+  tw.kill(); for (const t of tws) t.kill()
+})

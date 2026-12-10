@@ -332,27 +332,32 @@ const live = a => { const r = topOf(a); return !!(r._root || r._paused) }
 // mistakes a tween makes as it is made (no elements, a layout prop): noted when devtools first sees it and kept
 // until devtools.close(), so a tween that ran and finished at page load still shows its mistake. Only text and
 // the stack are kept, never the tween
-const records = []
+// One record per kind + title + place, with a count of repeats (a tween made on every hover is one warning);
+// past 200 the oldest goes, so a new mistake always shows
+const records = new Map()
 function record(a, err) {
-  if (records.length >= 200) return
-  const ts = a._targets || [], at = { err, where: undefined }
-  if (!ts.length) { records.push({ level: 'warn', kind: 'empty', title: modeName(a._mode) + ' got no elements', hint: 'The selector matched nothing, or ran before the elements existed.', at }); return }
+  const ts = a._targets || []
+  let at = null
+  const note = (level, kind, title, hint) => {
+    if (at === null) at = where(err && err.stack) // once per tween
+    const key = kind + '|' + title + '|' + at, r = records.get(key)
+    if (r) { r.count++; return }
+    records.set(key, { level, kind, title, hint, where: at, count: 1 })
+    if (records.size > 200) records.delete(records.keys().next().value)
+  }
+  if (!ts.length) return note('warn', 'empty', modeName(a._mode) + ' got no elements', 'The selector matched nothing, or ran before the elements existed.')
   if (!ts.some(isEl)) return
-  for (const k in a._props) if (LAYOUT_PROP.test(k)) records.push({ level: 'info', kind: 'layoutProp', title: 'Animating ' + k + ' on ' + name(a), hint: 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.', at })
+  for (const k in a._props) if (LAYOUT_PROP.test(k)) note('info', 'layoutProp', 'Animating ' + k + ' on ' + name(a), 'It makes the browser lay the page out every frame; x, y, scale or opacity do not.')
 }
 
 function warnings() {
   const out = [], seen = new Set()
-  const add = (level, kind, title, hint, where) => {
+  const add = (level, kind, title, hint, where, count = 1) => {
     const key = kind + '|' + where + '|' + title
-    if (!seen.has(key)) { seen.add(key); out.push({ level, kind, title, hint, where }) }
+    if (!seen.has(key)) { seen.add(key); out.push({ level, kind, title, hint, where, count }) }
   }
   const tweens = flat(list()).filter(e => e.kind === 'tween') // first: it sees (and records) what is new
-  for (const r of records) {
-    const at = r.at
-    if (at.where === undefined) { at.where = where(at.err && at.err.stack); at.err = null }
-    add(r.level, r.kind, r.title, r.hint, at.where)
-  }
+  for (const r of records.values()) add(r.level, r.kind, r.title, r.hint, r.where, r.count)
   const owners = new Map() // target -> prop -> top-level running tweens animating it
   let detached = 0
   for (const e of tweens) {
@@ -536,7 +541,7 @@ export const devtools = {
   },
   close() {
     if (pending) { document.removeEventListener('DOMContentLoaded', pending); pending = null }
-    records.length = 0
+    records.clear()
     if (!panel) return
     const p = panel
     panel = null
