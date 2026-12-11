@@ -224,6 +224,35 @@ engine.add(dt => {
 
 `ease(name)` gives you a curve as a plain function, for the same loops: `ease('out2')(0.5)` is `0.875`. It takes every name and cubic-bezier array of [/docs/easing](/docs/easing).
 
+```html demo
+<canvas width="600" height="150"></canvas>
+<p class="mono" id="e"></p>
+```
+
+```css demo
+canvas { width: 100%; max-width: 600px; height: auto }
+#e { color: #b3ae9f }
+```
+
+```js demo
+import { engine } from 'mugitu'
+import { ease } from 'mugitu/utils'
+
+const cv = document.querySelector('canvas'), ctx = cv.getContext('2d')
+const names = ['linear', 'out2', 'inOut3', 'outBack'], curves = names.map(ease)
+document.getElementById('e').textContent = names.map(n => `ease('${n}')`).join('   ')
+let t = 0
+engine.add(dt => {
+  t = (t + dt / 2) % 1.4                      // 2 s per run, then a short rest
+  ctx.clearRect(0, 0, cv.width, cv.height)
+  curves.forEach((f, i) => {
+    const x = 20 + f(Math.min(1, t)) * 540, y = 20 + i * 36
+    ctx.fillStyle = '#2b2a24'; ctx.fillRect(20, y + 7, 560, 2)
+    ctx.fillStyle = i ? '#fff447' : '#b3ae9f'; ctx.beginPath(); ctx.arc(x + 10, y + 8, 9, 0, Math.PI * 2); ctx.fill()
+  })
+})
+```
+
 `pointer()` keeps one listener and gives you the pointer's state whenever you read it. `vx`, `vy` and `speed` are in px/s, smoothed, and drop to 0 once the pointer has been still for 100 ms. `angle` is the direction of travel in degrees, 0 to the right and 90 down. `kill()` removes the listener.
 
 ```js

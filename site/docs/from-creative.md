@@ -46,7 +46,7 @@ In mugitu the value you work on always goes last, so `clamp(0, 100)` is a functi
 | `easeInExpo`, `easeOutExpo` | `ease('inExpo')`, `ease('outExpo')` |
 | `spring(t, damping, frequency)` | `spring({ stiffness, damping })` from `mugitu` |
 
-`ease(name)` returns the curve as a function of `t`, for your own loops. In a tween, pass the name: `tweenTo('.box', { x: 200, easing: 'out2' })`. The spring in mugitu is set by stiffness and damping, not frequency, and it sets the tween's duration; see [/docs/easing](/docs/easing).
+`ease(name)` returns the curve as a function of `t`, for your own loops. In a tween, pass the name: `tweenTo('.box', { x: 200, easing: 'out2' })`. The spring in mugitu is set by stiffness and damping, not frequency, and it sets the tween's duration; see [/docs/easing](/docs/easing). [Curves by hand](/examples/curves-by-hand/) draws a chart on a canvas with four `ease()` curves.
 
 ## Pointer
 
@@ -57,7 +57,7 @@ In mugitu the value you work on always goes last, so `clamp(0, 100)` is a functi
 | `mouseDistFromElement(e, el)` | `const r = el.getBoundingClientRect(); Math.hypot(p.x - (r.left + r.width / 2), p.y - (r.top + r.height / 2))` |
 | `calcWinsize()` | `innerWidth`, `innerHeight` |
 
-`pointer()` velocity is in px/s and drops to 0 once the pointer stops, so a hover effect can calm down on its own.
+`pointer()` velocity is in px/s and drops to 0 once the pointer stops, so a hover effect can calm down on its own. See it live in [Ink cursor](/examples/ink-cursor/) (`pointer` and `damp`) and [Cards that feel the throw](/examples/throw-tilt/) (`vx` turned into a lean).
 
 ## Color
 
