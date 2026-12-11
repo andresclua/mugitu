@@ -1,3 +1,7 @@
+## Unreleased
+
+- **`damp`, `ease` and `pointer` in `mugitu/utils`.** `damp(current, target, lambda, dt)` eases a number towards a target in your own frame loop, the same at 60 Hz or 144 Hz (0.11 kB). `ease('out2')` gives any easing as a function of `t` (0.80 kB). `pointer()` gives the pointer's position, velocity in px/s, speed and direction whenever you read it (0.37 kB). With them, everything `@andresclua/creative` did has a home here: see [Coming from creative](/docs/from-creative).
+
 ## 0.0.4 · December 10, 2026
 
 - **Snap goes the way you scroll.** When the scroll stops, `snap` now glides to the next point in the direction you were scrolling, not the nearest one, so a short wheel or trackpad flick in a pinned, stepped section moves on instead of pulling you back. It is on for a number and an array, matching the reference; `directional: false` brings back the nearest point. `'labels'` still takes the nearest label, and the new `'labelsDirectional'` takes the next one. `mugitu/snap` goes from 0.50 to 0.65 kB.

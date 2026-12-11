@@ -1,6 +1,6 @@
 ---
 title: Utils
-description: Small pure helpers for motion code - clamp, mapRange, normalize, interpolate, random, snap, wrap, toArray, onScreen and screenPosition.
+description: Small helpers for motion code - clamp, mapRange, normalize, interpolate, random, snap, wrap, damp, ease, toArray, onScreen, screenPosition and pointer.
 group: Core
 order: 4
 import: import { clamp, mapRange, interpolate } from 'mugitu/utils'
@@ -53,6 +53,9 @@ angle(370)                         // 10
 | `toArray(targets)` | `any[]` | A selector, element, NodeList, array or nested arrays as a flat array. `null` gives `[]`. | 0.28 kB |
 | `onScreen(el, ratio?)` | `boolean` | Whether the element is in the viewport. With `ratio`, whether at least that share of its area is. | 0.19 kB |
 | `screenPosition(el)` | `number` | Where the element's top is on screen: 0 at the top edge, 1 at the bottom. | 0.10 kB |
+| `damp(current, target, lambda, dt?)` | `number` | Moves `current` towards `target` in your own frame loop, the same at 60 Hz or 144 Hz. `lambda` is how fast, per second. | 0.11 kB |
+| `ease(easing)` | `(t) => number` | Any easing mugitu takes (`'out2'`, `'inOutExpo'`, a cubic-bezier array) as a function of `t`, for your own loops. | 0.80 kB |
+| `pointer()` | `{ x, y, vx, vy, speed, angle, kill }` | The pointer, read whenever you need it: position, velocity in px/s, speed and direction. | 0.37 kB |
 
 Sizes are each function alone, minified and gzipped.
 
@@ -215,6 +218,55 @@ engine.add(dt => {
 })
 ```
 
+### damp, ease and pointer
+
+`damp` is the frame-rate-safe `lerp` for your own loops: a canvas, a WebGL uniform, a number that is not on an element. `current = lerp(current, target, 0.1)` moves faster on a 144 Hz screen than on a 60 Hz one; `damp` with the frame's `dt` in seconds does not. To ease a property of an element towards each new value, [`follow`](/docs/tween) is shorter.
+
+`ease(name)` gives you a curve as a plain function, for the same loops: `ease('out2')(0.5)` is `0.875`. It takes every name and cubic-bezier array of [/docs/easing](/docs/easing).
+
+`pointer()` keeps one listener and gives you the pointer's state whenever you read it. `vx`, `vy` and `speed` are in px/s, smoothed, and drop to 0 once the pointer has been still for 100 ms. `angle` is the direction of travel in degrees, 0 to the right and 90 down. `kill()` removes the listener.
+
+```js
+import { engine } from 'mugitu'
+import { damp, pointer } from 'mugitu/utils'
+
+const p = pointer(), dot = { x: 0, y: 0, size: 0 }
+engine.add(dt => {
+  dot.x = damp(dot.x, p.x, 8, dt)
+  dot.y = damp(dot.y, p.y, 8, dt)
+  dot.size = damp(dot.size, 16 + p.speed / 40, 6, dt)   // grows with speed
+})
+```
+
+Move the pointer over the demo, slow and then fast:
+
+```html demo
+<canvas width="600" height="200"></canvas>
+<p class="mono" id="v"></p>
+```
+
+```css demo
+canvas { width: 100%; max-width: 600px; height: auto; border: 1px dashed #2b2a24; border-radius: 12px; touch-action: none }
+#v { color: #b3ae9f }
+```
+
+```js demo
+import { engine } from 'mugitu'
+import { damp, pointer } from 'mugitu/utils'
+
+const cv = document.querySelector('canvas'), ctx = cv.getContext('2d'), p = pointer()
+const dot = { x: 300, y: 100, size: 16 }
+engine.add(dt => {
+  const r = cv.getBoundingClientRect(), k = cv.width / r.width
+  dot.x = damp(dot.x, (p.x - r.left) * k, 8, dt)
+  dot.y = damp(dot.y, (p.y - r.top) * k, 8, dt)
+  dot.size = damp(dot.size, 16 + Math.min(p.speed, 3000) / 40, 6, dt)
+  ctx.clearRect(0, 0, cv.width, cv.height)
+  ctx.fillStyle = '#fff447'; ctx.beginPath(); ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2); ctx.fill()
+  document.getElementById('v').textContent = `speed ${p.speed.toFixed(0)} px/s   angle ${p.angle.toFixed(0)}°`
+})
+```
+
 ### toArray, onScreen, screenPosition
 
 ```js
@@ -329,6 +381,11 @@ tweenTo(state, { t: 1, duration: 4, onUpdate: () => { paint(sky(state.t)) } })
 | A `pipe` helper to chain functions | `f(g(x))` is just as short | call the functions inside each other |
 | Wrapping a function so it keeps the unit | a rare case | add the unit yourself: `v => fn(v) + 'px'` |
 | Finding the vendor-prefixed name of a CSS property | current browsers do not need `-webkit-` prefixes | the plain property name |
+| `distance(x1, y1, x2, y2)` | one line in plain JavaScript | `Math.hypot(x2 - x1, y2 - y1)` |
+| `degToRad` / `radToDeg` | one line in plain JavaScript | `deg * Math.PI / 180`, `rad * 180 / Math.PI` |
+| `smoothstep(edge0, edge1, x)` | one line with `normalize` and `clamp` | `const t = clamp(0, 1, normalize(edge0, edge1, x)); t * t * (3 - 2 * t)` |
+| The page offset of an element | the browser has it | `el.getBoundingClientRect().top + scrollY` |
+| The pointer's distance from an element | a few lines with `pointer()` | `const r = el.getBoundingClientRect(); Math.hypot(p.x - (r.left + r.width / 2), p.y - (r.top + r.height / 2))` |
 
 ## See also
 

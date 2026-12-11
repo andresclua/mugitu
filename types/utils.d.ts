@@ -20,3 +20,22 @@ export function wrap<T>(values: T[]): (index: number) => T
 export function toArray(targets: unknown): any[]
 export function onScreen(el: Element, ratio?: number): boolean
 export function screenPosition(el: Element): number
+export function damp(current: number, target: number, lambda: number, dt: number): number
+export function damp(current: number, target: number, lambda: number): (dt: number) => number
+export interface Pointer {
+  /** position in the viewport, px */
+  x: number
+  y: number
+  /** velocity in px/s, smoothed; 0 once the pointer has been still for 100 ms */
+  readonly vx: number
+  readonly vy: number
+  /** px/s */
+  readonly speed: number
+  /** direction of travel in degrees: 0 right, 90 down */
+  readonly angle: number
+  /** removes the listener */
+  kill(): void
+}
+export function pointer(): Pointer
+/** An easing as a function of t (0–1): a name like 'out2' or 'inOutExpo', a cubic-bezier array, or a function. */
+export function ease(easing: string | [number, number, number, number] | ((t: number) => number)): (t: number) => number

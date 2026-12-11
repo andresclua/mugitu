@@ -30,3 +30,35 @@ test('interpolate: named colors, like the reference', () => {
     ['teal', 'olive', 'rgba(64, 128, 64, 1)'], ['yellow', 'purple', 'rgba(192, 128, 64, 1)'], ['green', 'red', 'rgba(128, 64, 0, 1)']]
   for (const [a, b, want] of C) assert.equal(interpolate(a, b, 0.5), want, `${a} → ${b}`)
 })
+
+test('damp: the same result at any frame rate, and leaving out dt gives a function', async () => {
+  const { damp } = await import('../src/utils.js')
+  let a = 0, b = 0
+  for (let i = 0; i < 60; i++) a = damp(a, 100, 5, 1 / 60)
+  for (let i = 0; i < 144; i++) b = damp(b, 100, 5, 1 / 144)
+  assert.ok(Math.abs(a - damp(0, 100, 5, 1)) < 1e-9 && Math.abs(b - a) < 1e-9)
+  assert.equal(damp(0, 100, 5, 0), 0); assert.equal(damp(0, 100, 5)(0), 0)
+})
+
+test('pointer: position, velocity in px/s, speed, angle, 0 once still, kill removes the listener', async () => {
+  const { pointer } = await import('../src/utils.js')
+  const ls = new Set(), g = globalThis, add = g.addEventListener, rm = g.removeEventListener, now = performance.now
+  g.addEventListener = (n, f) => ls.add(f); g.removeEventListener = (n, f) => ls.delete(f)
+  let clock = 1000; performance.now = () => clock
+  try {
+    const p = pointer(), move = (x, y) => { clock += 10; for (const f of ls) f({ clientX: x, clientY: y, timeStamp: clock }) }
+    for (let i = 0; i <= 30; i++) move(i * 10, 0)  // 10 px every 10 ms: 1000 px/s to the right
+    assert.equal(p.x, 300); assert.equal(p.y, 0)
+    assert.ok(Math.abs(p.vx - 1000) < 5, 'vx ' + p.vx); assert.equal(p.vy, 0)
+    assert.ok(Math.abs(p.speed - 1000) < 5); assert.equal(Math.round(p.angle), 0)
+    clock += 200; assert.equal(p.speed, 0)
+    p.kill(); assert.equal(ls.size, 0)
+  } finally { g.addEventListener = add; g.removeEventListener = rm; performance.now = now }
+})
+
+test('ease: a name, a cubic-bezier or a function as a function of t', async () => {
+  const { ease } = await import('../src/utils.js')
+  assert.equal(ease('out2')(0.5), 0.875); assert.equal(ease('in1')(0.5), 0.25); assert.equal(ease('linear')(0.3), 0.3)
+  assert.ok(Math.abs(ease([0.25, 0.1, 0.25, 1])(0.5) - 0.8024) < 1e-3)
+  const f = t => t; assert.equal(ease(f), f)
+})

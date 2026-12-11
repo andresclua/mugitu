@@ -1,6 +1,8 @@
 // Small pure helpers. Leave out the last argument to get a function back.
 import { parse, mix } from './parse.js'
 export { toArray } from './targets.js'
+// any easing mugitu takes (a name, a cubic-bezier array, a function) as a function of t, for your own loops
+export { getEasing as ease } from './easing.js'
 
 // each helper returns a function when its last argument is left out
 export function clamp(min, max, v) {
@@ -61,3 +63,29 @@ export function onScreen(el, ratio = 0) {
 
 // where the element's top is on screen: 0 at the top edge, 1 at the bottom
 export const screenPosition = el => el.getBoundingClientRect().top / innerHeight
+
+// moves current towards target by the same share of the gap in the same time at any frame rate (lambda: per second)
+export function damp(current, target, lambda, dt) {
+  const f = d => target + (current - target) * Math.exp(-lambda * d)
+  return dt === undefined ? f : f(dt)
+}
+
+// the pointer, read whenever you need it: position in the viewport, velocity in px/s (smoothed, 0 once it stops), speed
+// and angle. One listener per call; kill() removes it.
+export function pointer() {
+  let t = 0, vx = 0, vy = 0
+  const still = () => performance.now() - t > 100
+  const p = {
+    x: 0, y: 0,
+    get vx() { return still() ? 0 : vx }, get vy() { return still() ? 0 : vy },
+    get speed() { return Math.hypot(p.vx, p.vy) }, get angle() { return Math.atan2(p.vy, p.vx) * 180 / Math.PI },
+    kill: () => removeEventListener('pointermove', move)
+  }
+  const move = e => {
+    const now = e.timeStamp || performance.now(), dt = (now - t) / 1000
+    if (t && dt > 0 && dt < 0.1) { vx = damp(vx, (e.clientX - p.x) / dt, 20, dt); vy = damp(vy, (e.clientY - p.y) / dt, 20, dt) } else vx = vy = 0
+    p.x = e.clientX; p.y = e.clientY; t = now
+  }
+  addEventListener('pointermove', move, { passive: true })
+  return p
+}

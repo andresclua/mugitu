@@ -4,9 +4,9 @@ import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 
 const root = new URL('../dist/', import.meta.url).pathname
-const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap', 'wrap', 'toArray', 'onScreen', 'screenPosition']
+const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap', 'wrap', 'toArray', 'onScreen', 'screenPosition', 'damp', 'pointer', 'ease']
 // interpolate shares the core's value parser (colors, units): free when the core is imported
-const BUDGET = { interpolate: 1.2, toArray: 0.3 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
+const BUDGET = { interpolate: 1.2, toArray: 0.3, pointer: 0.4, ease: 1 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
   { name: 'core', code: CORE, budget: 10.01 }, // 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
