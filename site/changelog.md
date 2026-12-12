@@ -1,6 +1,6 @@
 ## 0.0.5 · December 11, 2026
 
-- **`damp`, `ease` and `pointer` in `mugitu/utils`.** `damp(current, target, lambda, dt)` eases a number towards a target in your own frame loop, the same at 60 Hz or 144 Hz (0.11 kB). `ease('out2')` gives any easing as a function of `t` (0.80 kB). `pointer()` gives the pointer's position, velocity in px/s, speed and direction whenever you read it (0.37 kB). With them, everything `@andresclua/creative` did has a home here: see [Coming from creative](/docs/from-creative).
+- **`damp`, `ease` and `pointer` in `mugitu/utils`.** `damp(current, target, lambda, dt)` eases a number towards a target in your own frame loop, the same at 60 Hz or 144 Hz (0.11 kB). `ease('out2')` gives any easing as a function of `t` (0.80 kB). `pointer()` gives the pointer's position, velocity in px/s, speed and direction whenever you read it (0.37 kB). See them in [Utils](/docs/utils) and live in [Ink cursor](/examples/ink-cursor/), [Cards that feel the throw](/examples/throw-tilt/) and [Curves by hand](/examples/curves-by-hand/).
 
 ## 0.0.4 · December 10, 2026
 

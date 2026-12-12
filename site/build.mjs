@@ -253,7 +253,7 @@ ${examples.map((e, i) => `    <a class="ex" href="/examples/${e.slug}/" data-no-
   await mkdir(join(out, 'examples'), { recursive: true })
   await writeFile(join(out, 'examples/index.html'), exShell({ title: 'mugitu examples: small code, big moves', description: 'Pieces of real pages built with mugitu: sliders, pricing, checkout, scroll stories and physics, each with its code.', path: '/examples', body, head: '<link rel="stylesheet" href="/examples.css">' }))
   const OLD = ['shake-to-reveal', 'drop-it-in', 'pull-to-reveal', 'knock-down-the-tower', 'clear-the-path', 'slingshot'].filter(o => examples.some(e => e.slug === o)).map(o => [o, o])
-  await writeFile(join(out, '_redirects'), redirects(examples, OLD))
+  await writeFile(join(out, '_redirects'), redirects(examples, OLD) + '/docs/from-creative /docs/utils 301\n/docs/from-creative/ /docs/utils 301\n')
 }
 
 // ---- /cheatsheet: site/cheatsheet.md, every line checked against the docs headings

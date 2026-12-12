@@ -218,11 +218,70 @@ engine.add(dt => {
 })
 ```
 
-### damp, ease and pointer
+### damp
 
-`damp` is the frame-rate-safe `lerp` for your own loops: a canvas, a WebGL uniform, a number that is not on an element. `current = lerp(current, target, 0.1)` moves faster on a 144 Hz screen than on a 60 Hz one; `damp` with the frame's `dt` in seconds does not. To ease a property of an element towards each new value, [`follow`](/docs/tween) is shorter.
+`damp(current, target, lambda, dt)` moves a number towards a target in your own frame loop: a canvas, a WebGL uniform, anything that is not a property of an element. `lambda` is how fast, per second; `dt` is the frame's time in seconds. A plain `current += (target - current) * 0.1` moves faster on a 144 Hz screen than on a 60 Hz one; `damp` gives the same motion on both.
 
-`ease(name)` gives you a curve as a plain function, for the same loops: `ease('out2')(0.5)` is `0.875`. It takes every name and cubic-bezier array of [/docs/easing](/docs/easing).
+```js
+import { engine } from 'mugitu'
+import { damp } from 'mugitu/utils'
+
+const dot = { x: 0 }
+let target = 0
+addEventListener('pointermove', e => { target = e.clientX })
+engine.add(dt => { dot.x = damp(dot.x, target, 8, dt) })
+```
+
+Move the pointer over the demo: three dots chase it with `lambda` 2, 6 and 20.
+
+```html demo
+<canvas width="600" height="170"></canvas>
+<p class="mono" id="d">move the pointer here</p>
+```
+
+```css demo
+canvas { width: 100%; max-width: 600px; height: auto; border: 1px dashed #2b2a24; border-radius: 12px }
+#d { color: #b3ae9f }
+```
+
+```js demo
+import { engine } from 'mugitu'
+import { damp } from 'mugitu/utils'
+
+const cv = document.querySelector('canvas'), ctx = cv.getContext('2d')
+const dots = [2, 6, 20].map((lambda, i) => ({ lambda, x: 300, y: 40 + i * 45 }))
+let target = 300
+addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect()
+  target = (e.clientX - r.left) * cv.width / r.width
+})
+engine.add(dt => {
+  ctx.clearRect(0, 0, cv.width, cv.height)
+  ctx.fillStyle = '#2b2a24'; ctx.fillRect(target - 1, 10, 2, 150)
+  for (const d of dots) {
+    d.x = damp(d.x, target, d.lambda, dt)
+    ctx.fillStyle = '#fff447'; ctx.beginPath(); ctx.arc(d.x, d.y, 12, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#b3ae9f'; ctx.font = '13px ui-monospace, monospace'; ctx.fillText('λ ' + d.lambda, 10, d.y + 4)
+  }
+  document.getElementById('d').textContent = dots.map(d => `λ ${d.lambda}: ${d.x.toFixed(0)}`).join('   ')
+})
+```
+
+To ease a property of an element towards each new value, [`follow`](/docs/tween) is shorter. Leave out `dt` and you get a function of `dt` back.
+
+### ease
+
+`ease(easing)` gives you any easing mugitu takes as a plain function of `t`, from 0 to 1: `ease('out2')(0.5)` is `0.875`. It takes every name and cubic-bezier array of [/docs/easing](/docs/easing). Use it when you draw the frames yourself; in a tween, pass the name.
+
+```js
+import { ease } from 'mugitu/utils'
+
+const out = ease('out2')
+out(0.5)                           // 0.875
+ease([0.25, 0.1, 0.25, 1])(0.5)    // 0.80, the CSS "ease"
+```
+
+Four curves, each as a function of the same time:
 
 ```html demo
 <canvas width="600" height="150"></canvas>
@@ -253,48 +312,50 @@ engine.add(dt => {
 })
 ```
 
-`pointer()` keeps one listener and gives you the pointer's state whenever you read it. `vx`, `vy` and `speed` are in px/s, smoothed, and drop to 0 once the pointer has been still for 100 ms. `angle` is the direction of travel in degrees, 0 to the right and 90 down. `kill()` removes the listener.
+### pointer
+
+`pointer()` keeps one listener and gives you the pointer whenever you read it: `x` and `y` in the viewport, `vx`, `vy` and `speed` in px/s, and `angle`, the direction of travel in degrees (0 to the right, 90 down). The velocity is smoothed and drops to 0 once the pointer has been still for 100 ms. `kill()` removes the listener.
 
 ```js
-import { engine } from 'mugitu'
-import { damp, pointer } from 'mugitu/utils'
+import { pointer } from 'mugitu/utils'
 
-const p = pointer(), dot = { x: 0, y: 0, size: 0 }
-engine.add(dt => {
-  dot.x = damp(dot.x, p.x, 8, dt)
-  dot.y = damp(dot.y, p.y, 8, dt)
-  dot.size = damp(dot.size, 16 + p.speed / 40, 6, dt)   // grows with speed
-})
+const p = pointer()
+// later, in any frame or event:
+p.x, p.y, p.vx, p.vy, p.speed, p.angle
+p.kill()
 ```
 
-Move the pointer over the demo, slow and then fast:
+Move the pointer over the demo, slow and then fast: the arrow points where it goes, as long as its speed.
 
 ```html demo
-<canvas width="600" height="200"></canvas>
+<canvas width="600" height="180"></canvas>
 <p class="mono" id="v"></p>
 ```
 
 ```css demo
-canvas { width: 100%; max-width: 600px; height: auto; border: 1px dashed #2b2a24; border-radius: 12px; touch-action: none }
+canvas { width: 100%; max-width: 600px; height: auto; border: 1px dashed #2b2a24; border-radius: 12px }
 #v { color: #b3ae9f }
 ```
 
 ```js demo
 import { engine } from 'mugitu'
-import { damp, pointer } from 'mugitu/utils'
+import { pointer, clamp } from 'mugitu/utils'
 
 const cv = document.querySelector('canvas'), ctx = cv.getContext('2d'), p = pointer()
-const dot = { x: 300, y: 100, size: 16 }
-engine.add(dt => {
+engine.add(() => {
   const r = cv.getBoundingClientRect(), k = cv.width / r.width
-  dot.x = damp(dot.x, (p.x - r.left) * k, 8, dt)
-  dot.y = damp(dot.y, (p.y - r.top) * k, 8, dt)
-  dot.size = damp(dot.size, 16 + Math.min(p.speed, 3000) / 40, 6, dt)
+  const x = clamp(0, cv.width, (p.x - r.left) * k), y = clamp(0, cv.height, (p.y - r.top) * k)
+  const len = Math.min(p.speed, 3000) / 12, a = p.angle * Math.PI / 180
   ctx.clearRect(0, 0, cv.width, cv.height)
-  ctx.fillStyle = '#fff447'; ctx.beginPath(); ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2); ctx.fill()
-  document.getElementById('v').textContent = `speed ${p.speed.toFixed(0)} px/s   angle ${p.angle.toFixed(0)}°`
+  ctx.strokeStyle = '#e02bd1'; ctx.lineWidth = 4; ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke()
+  ctx.fillStyle = '#fff447'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill()
+  document.getElementById('v').textContent =
+    `vx ${p.vx.toFixed(0)}  vy ${p.vy.toFixed(0)}  speed ${p.speed.toFixed(0)} px/s  angle ${p.angle.toFixed(0)}°`
 })
 ```
+
+The three together, in full pages: [Ink cursor](/examples/ink-cursor/) (a trail that stretches with speed), [Cards that feel the throw](/examples/throw-tilt/) (cards that lean with `vx`) and [Curves by hand](/examples/curves-by-hand/) (a canvas chart with four `ease` curves).
 
 ### toArray, onScreen, screenPosition
 
