@@ -1,3 +1,7 @@
+## 0.0.7 · December 15, 2026
+
+- **A `position: fixed` overlay no longer spams scroll refreshes on iOS.** A full-viewport `fixed` element (a menu or a modal's backdrop hanging off the body) resizes with the dynamic Safari toolbar; that was tripping a refresh on every pixel the bar moved. A pinned zone's refresh also no longer forces a `scrollTo` back to a position that hadn't actually changed — on iOS that was enough to cut a touch gesture's momentum short.
+
 ## 0.0.6 · December 15, 2026
 
 - **Twelve bugs found migrating a real project to mugitu, fixed.** The last tween of a sequence not quite reaching its end; `clearProps: "transform"` doing nothing; going backward after `invalidate()` writing the wrong tween's value; `tweenFrom` losing its `transformOrigin`; `defaults.immediateRender` not reaching children; `x`/`y` as a `"%"` string landing in pixels; `add(undefined)` throwing; `clearProps` on a never-animated transform throwing; a callback's own DOM write getting overwritten by that frame's already-queued value; an inline `%` transform being baked into fixed pixels instead of read back; a scroll `friction` freezing solid through a continuous drag instead of catching up; and `split(el, 'lines')` hardcoding `text-align: start` instead of keeping the element's own. Each has a test that reproduces its exact repro. The core grows from 10.00 to 10.57 kB.
