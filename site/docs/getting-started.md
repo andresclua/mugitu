@@ -70,7 +70,7 @@ const anim = tweenTo('.box', { x: 200, duration: 1 })
 
 `tweenTo` animates from the current value to the one you give. It returns an animation you can control (`pause()`, `reverse()`, `seek()`…) and `await`. The full list is on the [tween page](/docs/tween).
 
-The defaults are `duration: 0.5` (seconds) and `easing: 'out1'`, the same curve as GSAP's own default.
+The defaults are `duration: 0.5` (seconds) and `easing: 'out1'`.
 
 ## The rules every module shares
 

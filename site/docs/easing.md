@@ -9,7 +9,7 @@ size: 10.57 kB gz (core)
 
 ## Overview
 
-An easing curve maps the time of an animation (0 to 1) to its progress (usually 0 to 1, sometimes past it). It decides whether a move starts fast, ends soft, overshoots or bounces. The default is `'out1'`, the same curve as GSAP's own default (`power1.out`).
+An easing curve maps the time of an animation (0 to 1) to its progress (usually 0 to 1, sometimes past it). It decides whether a move starts fast, ends soft, overshoots or bounces. The default is `'out1'`: starts fast, eases softly into place.
 
 Try every curve and build your own in the [easing editor](/tools/easing).
 
