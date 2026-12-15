@@ -7,7 +7,7 @@ const TF = { x: 'px', y: 'px', z: 'px', xPercent: '%', yPercent: '%', rotate: 'd
 const NEUTRAL = { x: 0, y: 0, z: 0, xPercent: 0, yPercent: 0, rotate: 0, rotateX: 0, rotateY: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 }
 const UNITLESS = /^(opacity|zIndex|fontWeight|lineHeight|flex|flexGrow|flexShrink|order|zoom|fillOpacity|strokeOpacity|scrollTop|scrollLeft|autoAlpha)$/
 const DEG = 180 / Math.PI
-const camel = k => k.replace(/-([a-z])/g, (_, x) => x.toUpperCase())
+const camel = k => k.startsWith('--') ? k : k.replace(/-([a-z])/g, (_, x) => x.toUpperCase())
 const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())
 
 // a plain number written as text: '12', '-.5', '1e-05' (not '.' or '1.2.3')
@@ -212,21 +212,33 @@ export const dom = {
     c.styles[snap.k] = null
   },
 
-  clear(el, props) {
+  // orig: optional { key: value before the tween touched it }, so clearing one transform component
+  // can go back to what it was (CSS included) instead of a hardcoded neutral
+  clear(el, props, orig) {
     const c = cache(el)
+    const restoreCss = () => { if (c.o) { const s = el.style; [s.translate, s.rotate, s.scale] = c.o; c.o = null } }
     if (props === 'all' || props === true) {
+      restoreCss()
       el.removeAttribute('style'); c.tf = null; c.tfDirty = false; c.styles = {}
       return
     }
     let tf = false
     for (let k of String(props).split(',').map(s => s.trim())) {
-      if (k in TF) { tf = true; if (c.tf) { if (k === 'scale') c.tf.scaleX = c.tf.scaleY = 1; else c.tf[k] = NEUTRAL[k] } }
+      if (k === 'transform') { tf = true; if (c.tf) for (const tk in NEUTRAL) c.tf[tk] = orig && tk in orig ? orig[tk] : NEUTRAL[tk]; continue }
+      if (k in TF) {
+        tf = true
+        if (c.tf) {
+          if (k === 'scale') { const v = orig && 'scale' in orig ? orig.scale : 1; c.tf.scaleX = c.tf.scaleY = v }
+          else c.tf[k] = orig && k in orig ? orig[k] : NEUTRAL[k]
+        }
+        continue
+      }
       // 'background-color' or backgroundColor; autoAlpha is not a style, so it clears nothing (like the reference)
-      else { k = camel(k); c.styles[k] = null; el.style.removeProperty(kebab(k)) }
+      k = camel(k); c.styles[k] = null; el.style.removeProperty(kebab(k))
     }
-    if (tf) {
-      const all = c.tf && Object.keys(NEUTRAL).every(k => c.tf[k] === NEUTRAL[k])
-      if (all) { el.style.removeProperty('transform'); c.tf = null; c.tfDirty = false } else { c.tfDirty = true; write(c) }
+    if (tf && c.tf) {
+      const all = Object.keys(NEUTRAL).every(k => c.tf[k] === NEUTRAL[k])
+      if (all) { restoreCss(); el.style.removeProperty('transform'); c.tf = null; c.tfDirty = false } else { c.tfDirty = true; write(c) }
     }
   }
 }

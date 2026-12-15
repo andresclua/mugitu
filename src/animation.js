@@ -115,6 +115,9 @@ export class Animation {
     const total = this._repeat ? this.totalDuration : this._dur
     if (!total) return this._setZero(t >= 0 ? 1 : 0, force)
     t = Math.min(Math.max(t, 0), total)
+    // a parent sums float durations (e.g. 1.1 + 0.8): a child's local time can land a hair short of its own end
+    if (total - t < 1e-8) t = total
+    else if (t < 1e-8) t = 0
     const prev = this._tTime
     if (t === prev && !force) return
     let local = t, iter = 0

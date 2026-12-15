@@ -42,7 +42,7 @@ export class Sequence extends Animation {
     const off = x => {
       if (!x) return 0
       const m = /^(\+=|-=)?(-?\d*\.?\d+)$/.exec(x)
-      if (!m) throw new Error(`Bad position: ${pos}`)
+      if (!m) throw new Error(`Bad position: ${pos}${/%$/.test(x) ? ' (percentages are not supported)' : ''}`)
       return m[1] === '-=' ? -m[2] : +m[2]
     }
     if (s[0] === '<' || s[0] === '>') {
@@ -58,6 +58,7 @@ export class Sequence extends Animation {
   }
 
   add(child, pos) {
+    if (child == null || child === false) return this
     if (typeof child === 'function') return this.call(child, pos)
     child._start = R(this._time(pos) + (child._delay || 0))
     child._parent = this

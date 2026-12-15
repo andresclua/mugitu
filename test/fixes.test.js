@@ -143,3 +143,26 @@ test('a completed tween restarted after invalidate overwrites a tween that runs 
   a.invalidate().restart(); engine.tick(0.5)
   assert.equal(b.isActive(), false)
 })
+
+// Diego's bug report (mugitu 0.0.5), confirmed and fixed:
+
+test('a sequence child whose summed start+duration lands a float hair short of its own end still completes (bug #1)', () => {
+  const o = { opacity: 0 }
+  let done = false
+  sequence().tweenTo(o, { opacity: 1, duration: 0.8, onComplete: () => { done = true } }, 1.1)
+  run(1.9)
+  assert.equal(done, true)
+  assert.equal(o.opacity, 1)
+})
+
+test('defaults.immediateRender reaches tweenFrom children of a sequence (bug #7)', () => {
+  const a = { opacity: 1 }
+  sequence({ paused: true, defaults: { immediateRender: false } }).tweenFrom(a, { opacity: 0, duration: 0.2 }, 1)
+  assert.equal(a.opacity, 1) // untouched until its turn, not snapped to its "from" value on creation
+})
+
+test('add(undefined/false/null) is a no-op instead of throwing (bug #10)', () => {
+  const tl = sequence()
+  assert.doesNotThrow(() => tl.add(undefined).add(null).add(false))
+  assert.equal(tl.children.length, 0)
+})

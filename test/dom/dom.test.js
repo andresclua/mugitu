@@ -1,5 +1,5 @@
 import { test, ok, eq, near, html, run } from './assert.js'
-import { tweenTo, set, read, scope, setter, follow, engine } from '/src/index.js'
+import { tweenTo, tweenFrom, tweenFromTo, sequence, set, read, scope, setter, follow, engine } from '/src/index.js'
 import { loadRef } from './ref.js'
 import { dom } from '/src/dom.js'
 
@@ -88,6 +88,55 @@ test('clearProps', stage => {
   const el2 = html(stage, '<div></div>')
   tweenTo(el2, { x: 10, opacity: 0.5, width: '10px', duration: 0.1, clearProps: 'x,opacity' }); run(0.1)
   eq(el2.style.transform, ''); eq(el2.style.opacity, ''); eq(el2.style.width, '10px')
+})
+
+// Diego's bug report (mugitu 0.0.5), confirmed and fixed:
+
+test('clearProps "transform" clears every transform component, not just the literal CSS property (bug #2)', stage => {
+  const el = html(stage, '<div></div>')
+  tweenTo(el, { x: 100, duration: 0.1, clearProps: 'transform' }); run(0.1)
+  eq(el.style.transform, '')
+  tweenTo(el, { y: 50, duration: 0.1 }); run(0.1)
+  near(matrix(el).e, 0); near(matrix(el).f, 50) // the old x does not come back
+})
+
+test('invalidate on a sequence child does not let it overwrite an active sibling when scrubbing backward (bug #3)', stage => {
+  const el = html(stage, '<div></div>')
+  const tl = sequence({ paused: true, defaults: { easing: 'linear' } })
+  tl.tweenFromTo(el, { '--o': [1, 0.8], duration: 1, immediateRender: false }, 0)
+  tl.tweenFromTo(el, { '--o': [0.8, 0.6], duration: 1, immediateRender: false }, 1)
+  tl.tweenFromTo(el, { '--o': [0.6, 0.4], duration: 1, immediateRender: false }, 2)
+  tl.time = 2.5
+  near(parseFloat(getComputedStyle(el).getPropertyValue('--o')), 0.5)
+  tl.children.forEach(c => c.invalidate())
+  tl.time = 1.5
+  near(parseFloat(getComputedStyle(el).getPropertyValue('--o')), 0.7)
+})
+
+test('tweenFrom keeps its own transformOrigin instead of the element\'s current one (bug #4)', stage => {
+  const el = html(stage, '<div style="width:40px;height:40px"></div>')
+  tweenFrom(el, { scale: 0.5, transformOrigin: 'left top', duration: 0.5 })
+  eq(el.style.transformOrigin, 'left top')
+})
+
+test('clearProps of one transform component restores the CSS value it had, not a hardcoded neutral (bug #6)', stage => {
+  if (!document.getElementById('pill-css')) document.head.insertAdjacentHTML('beforeend', '<style id="pill-css">.pill{translate:5px 0;rotate:10deg}</style>')
+  const el = html(stage, '<div class="pill"></div>')
+  tweenTo(el, { x: 10, duration: 0.1, clearProps: 'x' }); run(0.1)
+  near(matrix(el).e, 5)
+  near(Math.atan2(matrix(el).b, matrix(el).a) * 180 / Math.PI, 10)
+})
+
+test('y as a "%" string is a percent of the element\'s own size, like the reference (bug #8)', stage => {
+  const el = html(stage, '<div style="width:40px;height:40px"></div>')
+  set(el, { y: '100%' })
+  near(matrix(el).f, 40)
+})
+
+test('clearing a transform component that was never animated does nothing, no throw (bug #9)', stage => {
+  const el = html(stage, '<div></div>')
+  set(el, { clearProps: 'y' })
+  ok(true, 'did not throw')
 })
 
 test('set writes at once', stage => {

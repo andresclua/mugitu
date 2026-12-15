@@ -4,6 +4,7 @@ import { lagFn } from './lag.js'
 import { parse, mix, relative, r4 } from './parse.js'
 import { toArray } from './targets.js'
 import { adapterFor, objectAdapter } from './adapters.js'
+import { isEl } from './dom.js'
 import { optionHandler, propHandler, requireModule } from './plugins.js'
 
 export const GLOBAL = { duration: 0.5, easing: 'out2' }
@@ -51,6 +52,7 @@ export class Tween extends Animation {
     this._tracks = null
     this._offsets = null
     this._each = null
+    this._prevState = null // invalidate(): the last-written value per track, kept across the rebuild
     const d = o.duration
     if (o.lag) {
       const f = lagFn(o.lag), n = this._targets
@@ -94,11 +96,15 @@ export class Tween extends Animation {
       for (const k in this._props) {
         const h = propHandler(k)
         if (h) { tracks.push(h(t, this._props[k], this, i, ad)); continue }
-        let v = this._props[k]
+        let v = this._props[k], key = k
         if (typeof v === 'function' && !Array.isArray(v)) v = v(i, t, targets)
-        if (Array.isArray(v)) add(k, v.map((x, j) => [j / (v.length - 1 || 1), x]))
-        else if (this._mode === 'from') add(k, [[0, v], [1, null]])
-        else add(k, [[0, null], [1, v]])
+        // GSAP shorthand: x/y as a "%" string is a percent of the element's own size, same as xPercent/yPercent
+        if ((key === 'x' || key === 'y') && typeof v === 'string' && /%\s*$/.test(v) && isEl(t)) { key += 'Percent'; v = parseFloat(v) }
+        if (Array.isArray(v)) add(key, v.map((x, j) => [j / (v.length - 1 || 1), x]))
+        // not animated: fixed to the value given, in every mode, like the reference
+        else if (key === 'transformOrigin' || key === 'svgOrigin') add(key, [[0, v], [1, v]])
+        else if (this._mode === 'from') add(key, [[0, v], [1, null]])
+        else add(key, [[0, null], [1, v]])
       }
       if (kf) {
         const per = {}
@@ -111,6 +117,14 @@ export class Tween extends Animation {
         }
       }
     })
+    // invalidate(): a track that already painted this exact value keeps not re-painting it (same as before the rebuild)
+    if (this._prevState) {
+      for (const tr of tracks) {
+        const p = this._prevState.find(x => x.t === tr.t && x.k === tr.k)
+        if (p) { tr.last = p.last; tr.mid = p.mid }
+      }
+      this._prevState = null
+    }
     if (!this._parent && this.vars.overwrite !== false) this._overwrite()
     this._split()
   }
@@ -189,7 +203,13 @@ export class Tween extends Animation {
 
   _complete() {
     const c = this.vars.clearProps
-    if (c && this._tracks) for (const t of this._targets) { const ad = adapterFor(t); ad.clear && ad.clear(t, c) }
+    if (c && this._tracks) {
+      // what each property was before this tween touched it, so clearing one transform component
+      // (unlike the others) can go back to it instead of a hardcoded neutral
+      const orig = new Map()
+      for (const tr of this._all()) { let o = orig.get(tr.t); if (!o) orig.set(tr.t, o = {}); o[tr.k] = tr.orig }
+      for (const t of this._targets) { const ad = adapterFor(t); ad.clear && ad.clear(t, c, orig.get(t)) }
+    }
     if (!this._parent) for (const t of this._targets) unreg(t, this)
     super._complete()
   }
@@ -213,12 +233,17 @@ export class Tween extends Animation {
 
   revert() { this._undo(); return this.kill() }
 
-  invalidate() { this._tracks = null; return this }
+  invalidate() {
+    this._prevState = this._tracks && this._tracks.map(tr => ({ t: tr.t, k: tr.k, last: tr.last, mid: tr.mid }))
+    this._tracks = null
+    return this
+  }
 }
 
 export function createTween(targets, vars = {}, mode = 'to', ctx = {}) {
   const tw = new Tween(targets, vars, mode, ctx)
-  const ir = vars.immediateRender ?? (mode !== 'to')
+  // tw.vars already has defaults.immediateRender merged in; vars (this call's own) would miss it
+  const ir = tw.vars.immediateRender ?? (mode !== 'to')
   if (ir) { tw._render(0); tw._tTime = 0 }
   // module options (scroll…) run after the first render: a zone measures the element as it is drawn
   const o = tw.vars
