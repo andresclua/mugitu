@@ -1,3 +1,8 @@
+## 0.0.6 · December 15, 2026
+
+- **Twelve bugs found migrating a real project off GSAP, fixed.** The last tween of a sequence not quite reaching its end; `clearProps: "transform"` doing nothing; going backward after `invalidate()` writing the wrong tween's value; `tweenFrom` losing its `transformOrigin`; `defaults.immediateRender` not reaching children; `x`/`y` as a `"%"` string landing in pixels; `add(undefined)` throwing; `clearProps` on a never-animated transform throwing; a callback's own DOM write getting overwritten by that frame's already-queued value; an inline `%` transform being baked into fixed pixels instead of read back; a scroll `friction` freezing solid through a continuous drag instead of catching up; and `split(el, 'lines')` hardcoding `text-align: start` instead of keeping the element's own. Each has a test that reproduces its exact repro. The core grows from 10.00 to 10.57 kB.
+- **Default easing is `out1` (`power1.out`), matching GSAP's own default.** It was `out2`, noticeably stronger — any tween with no explicit `easing` now eases a little differently.
+
 ## 0.0.5 · December 11, 2026
 
 - **`damp`, `ease` and `pointer` in `mugitu/utils`.** `damp(current, target, lambda, dt)` eases a number towards a target in your own frame loop, the same at 60 Hz or 144 Hz (0.11 kB). `ease('out2')` gives any easing as a function of `t` (0.80 kB). `pointer()` gives the pointer's position, velocity in px/s, speed and direction whenever you read it (0.37 kB). See them in [Utils](/docs/utils) and live in [Ink cursor](/examples/ink-cursor/), [Cards that feel the throw](/examples/throw-tilt/) and [Curves by hand](/examples/curves-by-hand/).
