@@ -7,7 +7,7 @@ import { adapterFor, objectAdapter } from './adapters.js'
 import { isEl } from './dom.js'
 import { optionHandler, propHandler, requireModule } from './plugins.js'
 
-export const GLOBAL = { duration: 0.5, easing: 'out2' }
+export const GLOBAL = { duration: 0.5, easing: 'out1' } // power1.out: GSAP's own default
 export const defaults = vars => Object.assign(GLOBAL, vars)
 
 const RESERVED = new Set(['duration', 'delay', 'easing', 'easingEach', 'lag', 'repeat', 'repeatDelay', 'yoyo',

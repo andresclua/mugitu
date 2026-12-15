@@ -9,7 +9,7 @@ size: 10.00 kB gz (core)
 
 ## Overview
 
-An easing curve maps the time of an animation (0 to 1) to its progress (usually 0 to 1, sometimes past it). It decides whether a move starts fast, ends soft, overshoots or bounces. The default is `'out2'`.
+An easing curve maps the time of an animation (0 to 1) to its progress (usually 0 to 1, sometimes past it). It decides whether a move starts fast, ends soft, overshoots or bounces. The default is `'out1'`, the same curve as GSAP's own default (`power1.out`).
 
 Try every curve and build your own in the [easing editor](/tools/easing).
 
@@ -75,8 +75,8 @@ A name is a direction plus a shape: `in`, `out` or `inOut`, then a number or a s
 
 | shape | names | what it does |
 |---|---|---|
-| power 1 | `in1`, `out1`, `inOut1` | gentle (`t²`) |
-| power 2 | `in2`, `out2`, `inOut2` | the default strength (`t³`) |
+| power 1 | `in1`, `out1`, `inOut1` | gentle (`t²`), the default strength |
+| power 2 | `in2`, `out2`, `inOut2` | a little stronger (`t³`) |
 | power 3 | `in3`, `out3`, `inOut3` | stronger (`t⁴`) |
 | power 4 | `in4`, `out4`, `inOut4` | strong (`t⁵`) |
 | power 5 | `in5`, `out5`, `inOut5` | very strong (`t⁶`) |

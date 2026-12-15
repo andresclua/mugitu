@@ -93,7 +93,7 @@ Say it when CSS is enough. Reach for mugitu when the effect needs timing between
 
 ### 5. Curve and duration
 
-mugitu curves are a direction plus a strength: `out3`, `inOut2`, `outExpo`. The default is `out2`.
+mugitu curves are a direction plus a strength: `out3`, `inOut2`, `outExpo`. The default is `out1` (GSAP's own default, `power1.out`); for interface motion, reach for a stronger curve (`out2`/`out3`) rather than leaving the default.
 
 | Situation | Easing |
 |---|---|

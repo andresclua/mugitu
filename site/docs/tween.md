@@ -118,7 +118,7 @@ tweenTo(mesh, {
 |---|---|---|---|
 | `duration` | number | `0.5` | length in seconds |
 | `delay` | number | `0` | seconds to wait before it starts |
-| `easing` | name, function or `[x1, y1, x2, y2]` | `'out2'` | the curve. See [easing](/docs/easing) and the [easing editor](/tools/easing) |
+| `easing` | name, function or `[x1, y1, x2, y2]` | `'out1'` | the curve. See [easing](/docs/easing) and the [easing editor](/tools/easing) |
 | `easingEach` | same as `easing` | none | the curve between two keyframes |
 | `lag` | number, object or function | none | spreads the start of each target. See [lag](#lag) |
 | `repeat` | number | `0` | extra loops. `-1` repeats forever |

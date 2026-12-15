@@ -15,12 +15,12 @@ test('tweenTo linear', () => {
   assert.equal(o.x, 100); assert.equal(done, 1)
 })
 
-test('defaults: 0.5 s out2, and defaults() changes them', () => {
+test('defaults: 0.5 s out1 (power1.out, like the reference), and defaults() changes them', () => {
   const o = { x: 0 }
   const t = tweenTo(o, { x: 100 })
   assert.equal(t.duration, 0.5)
   engine.tick(0.25)
-  near(o.x, 87.5)
+  near(o.x, 75)
   defaults({ duration: 2 })
   try { assert.equal(tweenTo({ x: 0 }, { x: 1 }).duration, 2) } finally { defaults({ duration: 0.5 }) }
 })
