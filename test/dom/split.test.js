@@ -98,6 +98,11 @@ test('split: repeated <br> keep the blank lines, like the reference', async stag
     await sameSplit(stage, h, t, {}, {}, BOX)
 })
 
+test('split: a line keeps the element\'s own text-align, like the reference', async stage => {
+  for (const align of ['center', 'right', 'justify'])
+    for (const t of LINES) await sameSplit(stage, 'uno dos tres cuatro cinco seis', t, {}, {}, BOX + `p{text-align:${align}}`)
+})
+
 test('split: lines read layout in one pass, with no write between reads', stage => {
   stage.innerHTML = `<style>${BOX}</style><p>uno dos tres cuatro cinco seis</p><p>siete ocho nueve diez once doce</p>`
   const mo = new MutationObserver(() => {}); mo.observe(stage, { childList: true, subtree: true, attributes: true, characterData: true })

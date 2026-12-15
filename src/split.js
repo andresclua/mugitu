@@ -16,16 +16,18 @@ const named = (c, i) => c.includes('++') ? c.replace('++', '') + ' ' + c.replace
 // goes to aria-label). kind: char, word or line; o carries the options and the per-element counters. Each piece is a clone of
 // one model per kind (no style parsed per piece); the model holds an empty class first so the attributes keep the reference's order.
 const piece = (text, kind, o) => {
-  const c = o.classes[kind], d = (o.t[kind] ||= model(kind, c, o.aria)).cloneNode()
+  const c = o.classes[kind], d = (o.t[kind] ||= model(kind, c, o.aria, o.ta)).cloneNode()
   if (c) d.className = named(c, o.n[kind] = (o.n[kind] || 0) + 1)
   if (text != null) d.textContent = text
   return d
 }
-const model = (kind, c, aria) => {
+// a line's text-align matches the source element's own (read once per element), like the reference's SplitText,
+// instead of a hardcoded 'start' that fought a centered or right-aligned heading
+const model = (kind, c, aria, ta) => {
   const d = document.createElement('div')
   if (c) d.className = ''
   if (aria !== 'none') d.setAttribute('aria-hidden', 'true')
-  d.style.cssText = kind === 'line' ? 'position:relative;display:block;text-align:start' : 'position:relative;display:inline-block'
+  d.style.cssText = kind === 'line' ? `position:relative;display:block;text-align:${ta}` : 'position:relative;display:inline-block'
   return d
 }
 
@@ -155,7 +157,7 @@ export function split(target, type = 'chars,words', vars = {}) {
       current.set(el, take)
       if (aria === 'auto') el.setAttribute('aria-label', el.textContent.trim())
       else if (aria === 'hidden') el.setAttribute('aria-hidden', 'true')
-      const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {}, c0: self.chars.length }
+      const o = { chars: self.chars, words: [], aria, classes, n: {}, t: {}, c0: self.chars.length, ta: lines ? getComputedStyle(el).textAlign || 'left' : null }
       splitEl(el, chars, words || lines, chars && !words && !lines, o)
       o.c1 = self.chars.length
       if (keep) self.words.push(...o.words)
