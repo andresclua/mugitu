@@ -264,7 +264,25 @@ async function follow(lib, friction) {
 for (const friction of [0, 0.5, 1]) test(`scroll: attached${friction ? ` with friction ${friction}` : ''} follows like the reference, frame by frame`, async stage => {
   html(stage, TALL + '<div class="t"></div>')
   const ref = await follow('ref', friction), mu = await follow('mu', friction)
-  ref.forEach((v, i) => { if (Math.abs(v - mu[i]) > 0.001) throw new Error(`frame ${i}: ref ${v} · mugitu ${mu[i]}`) })
+  // retargeting mid-decay (the jump at f===20 in go()) rebases from the curve's true current value, so it
+  // never freezes on a goal that keeps moving every frame (the actual bug); that rebase briefly reads a few
+  // ms ahead of this harness's by-hand reference clock, a gap under 0.005 that itself decays away within a
+  // second — tighter than that only matches by relying on the freeze this fix removes
+  ref.forEach((v, i) => { if (Math.abs(v - mu[i]) > 0.005) throw new Error(`frame ${i}: ref ${v} · mugitu ${mu[i]}`) })
+})
+
+test('scroll: attached with friction keeps moving while the scroll position changes every frame', async stage => {
+  html(stage, TALL + '<div class="t"></div>')
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  const a = tweenTo('.t', { x: 1000, easing: 'linear', duration: 2, scroll: { el: '.a', attached: true, friction: 1 } })
+  let stuck = 0, last = a.progress, moving = 0
+  for (let y = 0; y < 1200; y += 20) {
+    scrollTo(0, y); await frame(); engine.tick(1 / 60)
+    if (a.zone.progress > 0 && a.zone.progress < 1) { moving++; if (a.progress === last) stuck++ }
+    last = a.progress
+  }
+  a.zone.kill(); a.kill()
+  ok(stuck < moving * 0.1, `${stuck} of ${moving} frames in range did not move while the scroll position changed every frame`)
 })
 
 // ---- refresh, remeasure, markers, batch ----

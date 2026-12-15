@@ -243,18 +243,25 @@ export class Zone {
     if (last === 'leave' && vars.once) this.kill()
   }
 
-  // attached: the animation's progress follows the zone's, at once or catching up in `friction` seconds
+  // attached: the animation's progress follows the zone's, at once or catching up in `friction` seconds.
+  // a new goal rebases from wherever the curve already is right now, not from a fresh 0, so it stays
+  // continuous. A goal arriving on literally every frame (a touch drag) used to reset the clock to
+  // exactly this instant before the job below next ran, so its own elapsed time came out exactly zero
+  // and nothing moved for as long as the drag lasted
   _follow(p, force) {
     const a = this.animation, f = this.vars.friction
     if (!f || force) { this._stop(); return drive(a, p * a.totalDuration, force) }
-    this._f0 = a.totalProgress; this._goal = p; this._t0 = engine.time
+    const now = engine.time
+    this._f0 = this._t0 == null ? a.totalProgress : this._f0 + (this._goal - this._f0) * getEasing('outExpo')((now - this._t0) / f)
+    this._goal = p
+    this._t0 = now
     this._fj ||= engine.add(() => {
       const e = (engine.time - this._t0) / f, done = e >= 1
       drive(a, (done ? this._goal : this._f0 + (this._goal - this._f0) * getEasing('outExpo')(e)) * a.totalDuration)
-      if (done) { this._fj = null; return false }
+      if (done) { this._fj = null; this._t0 = null; return false }
     })
   }
-  _stop() { this._fj && this._fj(); this._fj = null }
+  _stop() { this._fj && this._fj(); this._fj = null; this._t0 = null }
 
   disable() {
     if (this._off) return
