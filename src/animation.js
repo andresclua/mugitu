@@ -1,4 +1,4 @@
-import { addRoot, track, batch } from './engine.js'
+import { addRoot, track, batch, engine } from './engine.js'
 
 // time inside one cycle with repeat / repeatDelay / yoyo → [local time, iteration]
 export function cycle(t, dur, repeat, repeatDelay, yoyo) {
@@ -16,7 +16,16 @@ export function cycle(t, dur, repeat, repeatDelay, yoyo) {
 // while silent (seek, jumps between loops) no callbacks fire
 let silent = 0
 export const isSilent = () => silent > 0
-const call = (a, name) => { if (silent) return; const f = a.vars[name]; f && f(a) }
+// onStart fires before this animation's own first render of the frame: flush after it, so whatever DOM write
+// it makes by hand is visible to what renders next (a child reading layout this same frame). Every other
+// callback fires after this frame's own values are already queued: flush before it, so the callback's own
+// edit is the last word instead of being overwritten by that queued, now-stale value.
+const call = (a, name) => {
+  if (silent) return
+  const f = a.vars[name]
+  if (!f) return
+  if (name === 'onStart') { f(a); engine.flush() } else { engine.flush(); f(a) }
+}
 
 export class Animation {
   constructor(vars = {}) {
@@ -135,7 +144,7 @@ export class Animation {
       try { this._render(fwd ? start(iter) : end(iter), t, force, prev) } finally { silent-- }
     }
     this._render(local, t, force, prev)
-    this._onUpdate && !silent && this._onUpdate(this)
+    if (this._onUpdate && !silent) { engine.flush(); this._onUpdate(this) }
     if (iter !== prevIter && t < total && t > 0) call(this, 'onRepeat')
     if (t >= total && prev < total) this._complete()
     else if (t === 0 && prev > 0) call(this, 'onReverseComplete')

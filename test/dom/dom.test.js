@@ -139,6 +139,21 @@ test('clearing a transform component that was never animated does nothing, no th
   ok(true, 'did not throw')
 })
 
+test('a direct DOM write inside onComplete is not overwritten by this frame\'s own queued value (bug #5a)', stage => {
+  const el = html(stage, '<div></div>')
+  tweenFromTo(el, { '--p': [0, 1], duration: 0.2, onComplete: () => el.style.removeProperty('--p') })
+  run(0.2)
+  eq(el.style.getPropertyValue('--p'), '')
+})
+
+test('a set() inside a sequence\'s onStart is visible to a child tween rendered the same frame (bug #5b)', stage => {
+  stage.innerHTML = '<div style="display:none"><div style="transform:translateY(-40px)"></div></div>'
+  const wrap = stage.firstElementChild, panel = wrap.firstElementChild
+  sequence({ onStart: () => set(wrap, { display: 'block' }) }).tweenTo(panel, { y: 0, duration: 0.6 })
+  engine.tick(0.01)
+  ok(matrix(panel).f < -30, `expected the panel near its -40px start, got ${matrix(panel).f}`)
+})
+
 test('set writes at once', stage => {
   const el = html(stage, '<div></div>')
   set(el, { x: 10 })
