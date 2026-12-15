@@ -337,6 +337,21 @@ test('scroll: remeasure reads function values again on refresh', async stage => 
   tw.zone.kill(); tw.revert()
 })
 
+test('scroll: a position: fixed child resizing does not trigger a refresh', async stage => {
+  const M = '<div class="sc" style="height:300px;overflow:auto;position:relative">' +
+    '<div class="fx" style="position:fixed;top:0;left:0;width:10px;height:10px"></div>' +
+    '<div style="height:600px"></div><div class="p" style="height:100px">x</div><div style="height:2000px"></div></div>'
+  html(stage, M)
+  const sc = document.querySelector('.sc')
+  sc.scrollTop = 0; await frame()
+  let refs = 0
+  const z = scrollZone({ el: '.p', scroller: '.sc', on: { refresh: () => refs++ } })
+  document.querySelector('.fx').style.height = '400px'
+  await frame(); await frame(); engine.tick(1 / 60)
+  eq(refs, 0, 'a fixed child, which never changes the page\'s own size, refreshed anyway')
+  z.kill()
+})
+
 test('scroll: markers show start and end, and go away on revert', async stage => {
   html(stage, TALL)
   scrollTo(0, 0); await frame()

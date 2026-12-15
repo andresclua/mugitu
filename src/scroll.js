@@ -49,9 +49,15 @@ function watch(el) {
   if (!ro) {
     size = [innerWidth, innerHeight]
     ro = typeof ResizeObserver === 'function' && new ResizeObserver(es => {
-      // compared with the last size seen: the first report of an element is not a change
+      // compared with the last size seen: the first report of an element is not a change.
+      // a `position: fixed` element (an overlay or a modal's backdrop hanging off the body) never
+      // changes the page's own scrollable size, but it resizes with the viewport, so on iOS it would
+      // otherwise fire a refresh on every pixel the address bar shows or hides
       let changed = false
-      for (const { target } of es) { const b = box(target); if (b !== sizes.get(target)) { sizes.set(target, b); changed = true } }
+      for (const { target } of es) {
+        if (getComputedStyle(target).position === 'fixed') continue
+        const b = box(target); if (b !== sizes.get(target)) { sizes.set(target, b); changed = true }
+      }
       changed && queueRefresh()
     })
     addEventListener('resize', () => {
@@ -197,7 +203,12 @@ export class Zone {
     this.end = to.distance != null ? this.start + to.sign * edge(to.distance, view) : at(to, this._toEl || this.el, false)
     pin && pin.size()
     ip && (ip.size(), ip.update(ip.z._cur()))
-    if (keep) { jump(sc, keep[0], keep[1]); readPos(this._s) }
+    // only correct the scroll if unpinning/repinning actually clamped it: jumping to where it
+    // already is still fires a scrollTo, and on iOS that cuts a touch gesture's momentum short
+    if (keep) {
+      if (metrics(sc, true)[2] !== keep[0] || metrics(sc, false)[2] !== keep[1]) jump(sc, keep[0], keep[1])
+      readPos(this._s)
+    }
     if (this.vars.markers) optionHandler('markers')(this, view)
     if (this._ready) {
       const a = this.animation

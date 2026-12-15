@@ -102,6 +102,19 @@ test('pin: inPin measures a zone inside the pin as if it were in place', async s
   eq(getComputedStyle(document.querySelector('.p')).position, 'fixed')
   q.kill(); pin.revert()
 })
+test('pin: refresh does not scrollTo when the page did not actually shift', async stage => {
+  html(stage, PAGE); scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  const z = scrollZone({ el: '.p', pin: true, to: '+=1000' })
+  scrollTo(0, 1500); await frame(); engine.tick(1 / 60) // mid-pin: unpinning-and-repinning should land back exactly here
+  let calls = 0
+  const native = window.scrollTo
+  window.scrollTo = (...a) => { calls++; native.apply(window, a) }
+  scrollZone.refresh()
+  window.scrollTo = native
+  eq(calls, 0, 'scrollTo was called on a refresh that did not need to correct the scroll position')
+  z.revert()
+})
+
 test('pin: revert in the middle leaves the page as it was', async stage => {
   html(stage, PAGE); scrollTo(0, 0); await frame(); engine.tick(1 / 60)
   // the same nodes and the same inline style (the attribute text may be written again, normalized)
