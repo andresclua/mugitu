@@ -35,17 +35,17 @@ Read the reference for the module you use. The API is in `reference/docs/<module
 
 | The effect | Module | Import | Cost (gzip) |
 |---|---|---|---|
-| move, fade, scale, color, any CSS or SVG attribute | tween | `mugitu` | core, 10 kB |
+| move, fade, scale, color, any CSS or SVG attribute | tween | `mugitu` | core, 10.6 kB |
 | several steps in order, overlaps, labels | sequence | `mugitu` | in the core |
-| starts, scrubs or pins with the scroll | scroll, pin | `mugitu/scroll`, `mugitu/pin` | +3.4 kB, +0.9 kB |
+| starts, scrubs or pins with the scroll | scroll, pin | `mugitu/scroll`, `mugitu/pin` | +3.4 kB, +1.0 kB |
 | text by lines, words or letters | split | `mugitu/split` | +2 kB |
 | typing or scrambled text | text | `mugitu/text` | +2 kB |
 | draw a stroke, morph a shape | svg | `mugitu/svg` | +6.2 kB |
 | move along a path | path | `mugitu/path` | +3.9 kB |
-| a layout change (reorder, expand, filter, grid to detail) | alter | `mugitu/alter` | +4.2 kB |
+| a layout change (reorder, expand, filter, grid to detail) | alter | `mugitu/alter` | +4.1 kB |
 | drag, throw with inertia | drag | `mugitu/drag` | +5.2 kB |
 | swipe, wheel steps | gesture | `mugitu/gesture` | +1.9 kB |
-| things that fall, collide, stack | physics | `mugitu/physics` | 17.6 kB with the core |
+| things that fall, collide, stack | physics | `mugitu/physics` | 18.2 kB with the core |
 | a designer's page with no JavaScript at all | auto | `data-` attributes, see `reference/docs/auto.md` | one script tag |
 
 Whole examples to start from (read the file, then adapt), in `reference/examples/`: `reveal` (day into night, on scroll), `launch-hero`, `text` (words that light up), `pin` (steps that stay), `horizontal`, `expand` (image to full screen), `gallery-to-detail`, `kanban`, `pricing`, `product-slider`, `swipe-reviews`, `pull-to-reveal`, `magnetic-buttons`, `onboarding-path`, `path` (follow the delivery), `checkout-done`, `drop-it-in`, `slingshot`, `shake-to-reveal`, `clear-the-path`, `knock-down-the-tower`, and any other file in that folder. The live versions are at mugitu.js.org/examples/<name>.

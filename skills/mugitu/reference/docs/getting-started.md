@@ -4,7 +4,7 @@ description: Install mugitu, write your first animation, learn the few rules eve
 group: Start
 order: 1
 import: import { tweenTo, sequence } from 'mugitu'
-size: 10.00 kB gz (core)
+size: 10.57 kB gz (core)
 ---
 
 ## What mugitu is
@@ -287,26 +287,26 @@ Sizes are gzip, measured by the build (1 kB = 1000 B). "Adds" is what the module
 
 | module | import | size |
 |---|---|---|
-| [tween](/docs/tween) | `mugitu` | 10.00 kB (core) |
+| [tween](/docs/tween) | `mugitu` | 10.57 kB (core) |
 | [sequence](/docs/sequence) | `mugitu` | in the core |
-| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.43 kB (snap, `mugitu/snap`, adds 0.65 kB more; markers, `mugitu/markers`, 0.53 kB) |
-| [pin](/docs/pin) | `mugitu/pin` | adds 0.94 kB to core + scroll (14.59 kB together) |
+| [scroll](/docs/scroll) | `mugitu/scroll` | adds 3.43 kB (snap, `mugitu/snap`, adds 0.66 kB more; markers, `mugitu/markers`, 0.53 kB) |
+| [pin](/docs/pin) | `mugitu/pin` | adds 1.02 kB to core + scroll (15.03 kB together) |
 | [split](/docs/split) | `mugitu/split` | adds 1.97 kB |
-| [alter](/docs/alter) | `mugitu/alter` | adds 4.15 kB |
-| [svg](/docs/svg) | `mugitu/svg` | adds 6.19 kB (`mugitu/svg-even` adds 0.40 kB more) |
-| [path](/docs/path) | `mugitu/path` | adds 3.92 kB (1.25 kB over svg) |
-| [text](/docs/text) | `mugitu/text` | adds 1.95 kB |
-| [drag](/docs/drag) | `mugitu/drag` | adds 4.18 kB to core + fling (`mugitu/fling` adds 0.98 kB) |
+| [alter](/docs/alter) | `mugitu/alter` | adds 4.12 kB |
+| [svg](/docs/svg) | `mugitu/svg` | adds 6.20 kB (`mugitu/svg-even` adds 0.40 kB more) |
+| [path](/docs/path) | `mugitu/path` | adds 3.91 kB (1.25 kB over svg) |
+| [text](/docs/text) | `mugitu/text` | adds 1.94 kB |
+| [drag](/docs/drag) | `mugitu/drag` | adds 4.17 kB to core + fling (`mugitu/fling` adds 0.98 kB) |
 | [gesture](/docs/gesture) | `mugitu/gesture` | adds 1.92 kB |
-| [physics](/docs/physics) | `mugitu/physics` | 17.63 kB with the core; `mugitu/physics/launch` adds 0.52 kB |
-| [auto](/docs/auto) | `mugitu/auto` | adds 1.04 kB to core + split + scroll + physics |
+| [physics](/docs/physics) | `mugitu/physics` | 18.23 kB with the core; `mugitu/physics/launch` adds 0.52 kB |
+| [auto](/docs/auto) | `mugitu/auto` | adds 1.03 kB to core + split + scroll + physics |
 | [utils](/docs/utils) | `mugitu/utils` | 0.10 to 1.14 kB per function, no core needed |
 | [easing](/docs/easing) | `mugitu` | in the core |
 | [engine](/docs/engine) | `mugitu` | in the core |
 | [accessibility](/docs/accessibility) | `mugitu` | in the core (`responsive`) |
-| [devtools](/docs/devtools) | `mugitu/devtools` | adds 16.91 kB, for development only |
+| [devtools](/docs/devtools) | `mugitu/devtools` | adds 16.89 kB, for development only |
 
-Everything exported by `mugitu` together is 11.14 kB. `tweenTo` alone is 8.77 kB.
+Everything exported by `mugitu` together is 11.73 kB. `tweenTo` alone is 9.32 kB.
 
 ## See also
 

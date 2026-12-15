@@ -4,14 +4,14 @@ description: Drag elements with the pointer, with bounds, snapping, axis lock an
 group: Interaction
 order: 1
 import: import { drag } from 'mugitu/drag'
-size: +5.16 kB gz over the core
+size: +5.15 kB gz over the core
 ---
 
 ## Drag
 
 `drag()` makes an element follow the pointer. It moves the element with `x`, `y` or `rotate`, the same transforms a tween writes, and adds bounds, snapping and inertia (`fling`) when you ask for them.
 
-The size above includes `mugitu/fling` (0.97 kB), which drag uses for inertia. Drag on its own adds 4.18 kB on top of core + fling.
+The size above includes `mugitu/fling` (0.98 kB), which drag uses for inertia. Drag on its own adds 4.17 kB on top of core + fling.
 
 ```js
 import { drag } from 'mugitu/drag'

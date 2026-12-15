@@ -11,7 +11,7 @@
 
 [Docs](https://mugitu.js.org/docs/) · [Examples](https://mugitu.js.org/examples/) · [Cheatsheet](https://mugitu.js.org/cheatsheet/) · [Easing editor](https://mugitu.js.org/tools/easing/) · [Discord](https://discord.gg/Zjr6KRKGGF)
 
-- **Small core.** Tweens, sequences, colors, CSS, SVG attributes and plain objects in 10 kB gzipped.
+- **Small core.** Tweens, sequences, colors, CSS, SVG attributes and plain objects in 10.6 kB gzipped.
 - **Modules, not a monolith.** Scroll, text, layout, SVG, drag and physics live in their own imports. Your bundle only grows with what you use.
 - **Safe on the server.** Nothing touches `window` or `document` until you create an animation.
 - **Typed.** TypeScript types ship with the package.
@@ -50,20 +50,20 @@ Sizes are minified and gzipped, measured on every build. Each one is what the mo
 
 | Import | What it does | Adds |
 |---|---|---|
-| [`mugitu`](https://mugitu.js.org/docs/tween/) | Tweens, sequences, easing, scope and responsive | 10 kB (core) |
+| [`mugitu`](https://mugitu.js.org/docs/tween/) | Tweens, sequences, easing, scope and responsive | 10.6 kB (core) |
 | [`mugitu/scroll`](https://mugitu.js.org/docs/scroll/) | Tie tweens and sequences to the scroll: scrubbing, actions, batches, smooth scrollTo | 3.4 kB |
 | [`mugitu/pin`](https://mugitu.js.org/docs/pin/) | Hold an element in place while its scroll zone is active | 1.0 kB |
 | [`mugitu/snap`](https://mugitu.js.org/docs/scroll/) | Snap the scroll to points or sections | 0.7 kB |
 | [`mugitu/markers`](https://mugitu.js.org/docs/scroll/) | Show where each scroll zone starts and ends, while you build | 0.5 kB |
 | [`mugitu/split`](https://mugitu.js.org/docs/split/) | Split text into lines, words and characters, with masks | 2.0 kB |
-| [`mugitu/text`](https://mugitu.js.org/docs/text/) | Type text in with `write`, reveal it with `scramble` | 2.0 kB |
-| [`mugitu/alter`](https://mugitu.js.org/docs/alter/) | Animate layout changes from the old layout to the new one | 4.2 kB |
+| [`mugitu/text`](https://mugitu.js.org/docs/text/) | Type text in with `write`, reveal it with `scramble` | 1.9 kB |
+| [`mugitu/alter`](https://mugitu.js.org/docs/alter/) | Animate layout changes from the old layout to the new one | 4.1 kB |
 | [`mugitu/svg`](https://mugitu.js.org/docs/svg/) | Draw strokes with `trace`, turn one shape into another with `morph` | 6.2 kB |
 | [`mugitu/path`](https://mugitu.js.org/docs/path/) | Move elements along a path and turn them with the curve | 3.9 kB |
 | [`mugitu/drag`](https://mugitu.js.org/docs/drag/) | Drag with bounds, snapping, axis lock and inertia | 4.2 kB |
 | [`mugitu/gesture`](https://mugitu.js.org/docs/gesture/) | Wheel, touch, pointer and scroll as one stream of deltas | 1.9 kB |
-| [`mugitu/physics`](https://mugitu.js.org/docs/physics/) | Throw elements, or drop them into a world where they collide | 7.6 kB |
-| [`mugitu/auto`](https://mugitu.js.org/docs/auto/) | Scroll reveals and physics from HTML `data-` attributes, no JavaScript | 1.1 kB |
+| [`mugitu/physics`](https://mugitu.js.org/docs/physics/) | Throw elements, or drop them into a world where they collide | 7.7 kB |
+| [`mugitu/auto`](https://mugitu.js.org/docs/auto/) | Scroll reveals and physics from HTML `data-` attributes, no JavaScript | 1.0 kB |
 | [`mugitu/react`](https://mugitu.js.org/docs/frameworks/) | The `useMugitu` hook, with cleanup on unmount | 0.3 kB |
 | [`mugitu/utils`](https://mugitu.js.org/docs/utils/) | `clamp`, `mapRange`, `interpolate`, `random`, `snap`, `wrap`, `damp`, `ease`, `pointer` and more | from 0.1 kB each |
 | [`mugitu/devtools`](https://mugitu.js.org/docs/devtools/) | A panel to see, scrub and debug animations while you build | 16.9 kB (dev only) |

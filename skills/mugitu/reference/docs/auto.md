@@ -49,7 +49,7 @@ import 'mugitu/auto'
 | bundler | `import 'mugitu/auto'` | the page is scanned when the module loads |
 | bundler, with control | `import { auto } from 'mugitu/auto'` | the same, plus `auto.scan()` and `auto.revert()` |
 
-The page is scanned once on load (on `DOMContentLoaded` if the document is still loading). The whole stack weighs 24.15 kB gz: auto itself adds 1.06 kB over core + split + scroll + physics.
+The page is scanned once on load (on `DOMContentLoaded` if the document is still loading). The whole stack weighs 24.54 kB gz: auto itself adds 1.03 kB over core + split + scroll + physics.
 
 ## Attributes
 

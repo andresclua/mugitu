@@ -4,7 +4,7 @@ description: Chain tweens on one timeline with sequence(): positions, labels, pa
 group: Core
 order: 2
 import: import { sequence } from 'mugitu'
-size: 10.00 kB gz (core)
+size: 10.57 kB gz (core)
 ---
 
 ## Overview

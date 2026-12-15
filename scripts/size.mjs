@@ -9,13 +9,13 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 const BUDGET = { interpolate: 1.2, toArray: 0.3, pointer: 0.4, ease: 1 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 10.01 }, // 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
+  { name: 'core', code: CORE, budget: 10.6 }, // 10.01 → 10.6: ten GSAP-migration fixes (clearProps composition, invalidate() state, callback-vs-flush ordering, inline % transform recovery…) (2026-12-15); 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
   { name: 'core + scroll', code: `${CORE}; export * from '${root}scroll.mjs'` },
   { name: '  scroll (adds)', minus: 'core', of: 'core + scroll', budget: 3.6 },
-  { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15 },
+  { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15.1 }, // 15 → 15.1: carries the core's own bump (2026-12-15)
   { name: '  pin (adds)', minus: 'core + scroll', of: 'core + scroll + pin', budget: 2 },
   { name: 'core + scroll + markers', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}markers.mjs'` },
   { name: '  markers (adds)', minus: 'core + scroll', of: 'core + scroll + markers', budget: 0.6 },

@@ -4,7 +4,7 @@ description: Draw SVG strokes with trace and turn one shape into another with mo
 group: Shapes & motion
 order: 1
 import: import { svg } from 'mugitu/svg'
-size: +6.19 kB gz over the core
+size: +6.20 kB gz over the core
 ---
 
 ## SVG

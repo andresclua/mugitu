@@ -4,7 +4,7 @@ description: Animate layout changes. Capture where elements are, change the DOM 
 group: Shapes & motion
 order: 3
 import: import { alter } from 'mugitu/alter'
-size: +4.15 kB gz over the core
+size: +4.12 kB gz over the core
 ---
 
 ## Alter

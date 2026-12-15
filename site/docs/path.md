@@ -37,7 +37,7 @@ tweenTo('.plane', { along: { path: '#route', alignTo: '#route', face: true }, du
 
 The plane flies over the `#route` path, turning with the curve.
 
-It shares its parser and measuring code with [mugitu/svg](/docs/svg): with both loaded, path adds only 1.19 kB gz on top of svg.
+It shares its parser and measuring code with [mugitu/svg](/docs/svg): with both loaded, path adds only 1.25 kB gz on top of svg.
 
 ## along
 
