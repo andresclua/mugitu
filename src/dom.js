@@ -24,15 +24,39 @@ function cache(el) {
   return c
 }
 
+// getComputedStyle always resolves a transform's percent to a fixed pixel (the used value); an inline
+// "style.transform" is the specified value and keeps the percent literally. When it is pure translate(s)
+// and nothing else touches the matrix (no rotate/scale, inline or via their own CSS properties), reread
+// it from that literal text instead of losing the percent to a number that won't follow a later resize.
+function inlinePercent(el, cs) {
+  const s = el.style.transform
+  if (!s || cs.rotate !== 'none' || cs.scale !== 'none') return null
+  const px = { x: 0, y: 0, z: 0 }, pct = { x: 0, y: 0 }
+  const put = (axis, v, p) => v.endsWith('%') ? p[axis] += parseFloat(v) : px[axis] += parseFloat(v) || 0
+  const rest = s.replace(/(\w+)\(([^)]*)\)/g, (_, fn, raw) => {
+    const a = raw.split(',').map(x => x.trim())
+    if (fn === 'translateX') put('x', a[0], pct)
+    else if (fn === 'translateY') put('y', a[0], pct)
+    else if (fn === 'translateZ') put('z', a[0], px)
+    else if (fn === 'translate' || fn === 'translate3d') { put('x', a[0], pct); if (a[1]) put('y', a[1], pct); if (a[2]) put('z', a[2], px) }
+    else return '?' // some other function: give up, let the matrix below handle the whole thing as before
+    return ''
+  }).trim()
+  return rest ? null : { px, pct }
+}
+
 function readTransform(el) {
   const tf = { ...NEUTRAL, n: 1 }, cs = getComputedStyle(el), s = cs.transform
   if (s && s !== 'none') {
-    const m = new DOMMatrix(s)
-    tf.x = r4(m.m41); tf.y = r4(m.m42); tf.z = r4(m.m43)
-    if (m.is2D) {
-      const { a, b, c, d } = m, r = Math.atan2(b, a)
-      const c2 = c * Math.cos(r) + d * Math.sin(r), d2 = -c * Math.sin(r) + d * Math.cos(r)
-      tf.rotate = r4(r * DEG); tf.scaleX = r4(Math.hypot(a, b)); tf.scaleY = r4(d2); tf.skewX = r4(Math.atan2(c2, d2) * DEG)
+    const ip = inlinePercent(el, cs)
+    if (ip) { tf.x = ip.px.x; tf.y = ip.px.y; tf.z = ip.px.z; tf.xPercent = ip.pct.x; tf.yPercent = ip.pct.y } else {
+      const m = new DOMMatrix(s)
+      tf.x = r4(m.m41); tf.y = r4(m.m42); tf.z = r4(m.m43)
+      if (m.is2D) {
+        const { a, b, c, d } = m, r = Math.atan2(b, a)
+        const c2 = c * Math.cos(r) + d * Math.sin(r), d2 = -c * Math.sin(r) + d * Math.cos(r)
+        tf.rotate = r4(r * DEG); tf.scaleX = r4(Math.hypot(a, b)); tf.scaleY = r4(d2); tf.skewX = r4(Math.atan2(c2, d2) * DEG)
+      }
     }
   }
   // the CSS translate / rotate / scale properties (Tailwind v4…) fold in, like the reference; n = 0: the first write sets them

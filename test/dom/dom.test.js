@@ -154,6 +154,18 @@ test('a set() inside a sequence\'s onStart is visible to a child tween rendered 
   ok(matrix(panel).f < -30, `expected the panel near its -40px start, got ${matrix(panel).f}`)
 })
 
+test('an inline CSS % transform is read as xPercent/yPercent, not baked into fixed px (bug #6, the inline case)', stage => {
+  const el = html(stage, '<div style="transform:translateY(100%);width:40px;height:40px"></div>')
+  set(el, { yPercent: -100 })
+  near(matrix(el).f, -40, 0.5, 'y')
+})
+
+test('an inline CSS % transform mixed with rotate falls back to the old (documented) behaviour, no throw', stage => {
+  const el = html(stage, '<div style="transform:translateY(100%) rotate(10deg);width:40px;height:40px"></div>')
+  set(el, { yPercent: -100 })
+  ok(true, 'did not throw')
+})
+
 test('set writes at once', stage => {
   const el = html(stage, '<div></div>')
   set(el, { x: 10 })
