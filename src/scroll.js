@@ -185,7 +185,15 @@ export class Zone {
     if (this._off) return
     // the zone's own pin, and the pin it sits inside (inPin), go back in place while measuring
     const pin = this._pin, h = this.vars.inPin && optionHandler('pin'), ip = h && h.pins.get(toArray(this.vars.inPin)[0])
-    const sc = this._s.sc, keep = (pin || ip) && [metrics(sc, true)[2], metrics(sc, false)[2]] // unpinning shortens the page: the scroll may clamp
+    const sc = this._s.sc, win = this._s.win, keep = (pin || ip) && [metrics(sc, true)[2], metrics(sc, false)[2]] // unpinning shortens the page: the scroll may clamp
+    // undoing a pin to measure it briefly drops the page by its own pinned distance; close enough to
+    // the bottom, the browser clamps the scroll right there on its own, and restoring it needs a
+    // scrollTo that on iOS cuts a gesture's momentum on its own account. Holding the page at its
+    // current height for that instant avoids the clamp entirely (ponytail: the window scroller only;
+    // a custom scroller's own scrollHeight isn't ours to hold the same way)
+    const de = win && (pin || ip) && document.documentElement
+    const deMinHeight = de && de.style.minHeight
+    if (de) de.style.minHeight = de.scrollHeight + 'px'
     pin && pin.reset()
     ip && ip.reset()
     const x = this._x, [view, max, scroll, base] = metrics(sc, x)
@@ -203,6 +211,7 @@ export class Zone {
     this.end = to.distance != null ? this.start + to.sign * edge(to.distance, view) : at(to, this._toEl || this.el, false)
     pin && pin.size()
     ip && (ip.size(), ip.update(ip.z._cur()))
+    if (de) de.style.minHeight = deMinHeight
     // only correct the scroll if unpinning/repinning actually clamped it: jumping to where it
     // already is still fires a scrollTo, and on iOS that cuts a touch gesture's momentum short
     if (keep) {

@@ -115,6 +115,20 @@ test('pin: refresh does not scrollTo when the page did not actually shift', asyn
   z.revert()
 })
 
+test('pin: refresh holds the page at its height while a pin is briefly undone to remeasure', async stage => {
+  html(stage, '<section id="s" style="height:700px"></section><div style="height:2000px"></div>')
+  const z = scrollZone({ el: '#s', pin: true, to: '+=1000' })
+  scrollTo(0, 1e6); await frame(); engine.tick(1 / 60)
+  const before = document.documentElement.scrollHeight
+  const pin = z._pin, reset = pin.reset.bind(pin)
+  let duringReset = null
+  pin.reset = () => { reset(); duringReset = document.documentElement.scrollHeight }
+  z.refresh()
+  pin.reset = reset
+  ok(duringReset >= before, `the page dropped from ${before} to ${duringReset} while the pin was undone to remeasure`)
+  z.revert()
+})
+
 test('pin: revert in the middle leaves the page as it was', async stage => {
   html(stage, PAGE); scrollTo(0, 0); await frame(); engine.tick(1 / 60)
   // the same nodes and the same inline style (the attribute text may be written again, normalized)
