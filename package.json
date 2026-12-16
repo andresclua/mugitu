@@ -1,6 +1,6 @@
 {
   "name": "mugitu",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Small, tree-shakeable animation library: tweens, sequences, scroll and more.",
   "type": "module",
   "license": "MIT",

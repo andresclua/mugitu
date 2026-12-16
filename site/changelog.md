@@ -1,3 +1,7 @@
+## 0.0.8 · December 16, 2026
+
+- **A pin's refresh no longer briefly shrinks the page.** Undoing a pin to remeasure it dropped the page by the pin's own distance for that instant; close enough to the bottom, some browsers clamp the scroll right there and need a `scrollTo` to undo it, which during a gradual page-height change (an accordion opening, a slider transitioning) fired once per refresh. The page is now held at its already-measured height for that instant instead.
+
 ## 0.0.7 · December 15, 2026
 
 - **A `position: fixed` overlay no longer spams scroll refreshes on iOS.** A full-viewport `fixed` element (a menu or a modal's backdrop hanging off the body) resizes with the dynamic Safari toolbar; that was tripping a refresh on every pixel the bar moved. A pinned zone's refresh also no longer forces a `scrollTo` back to a position that hadn't actually changed — on iOS that was enough to cut a touch gesture's momentum short.
