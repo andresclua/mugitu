@@ -1,7 +1,7 @@
 ---
 title: A panel over your page for every animation
 description: mugitu/devtools lists every animation on the page, scrubs it, shows what it writes and copies it back as code. Dev-only: visitors never download it.
-date: 2026-12-22
+date: 2026-12-19
 ---
 
 "Is it still running?" "What's it actually doing to that element?" "Why does this one feel off by two frames?" Questions like these used to mean a `console.log` in the right callback. `mugitu/devtools` answers them with a panel instead.

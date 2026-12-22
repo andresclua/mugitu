@@ -1,7 +1,7 @@
 ---
 title: Twelve bugs found migrating a real project to mugitu, fixed
 description: A developer moved a real app onto mugitu and sent back twelve places where it didn't behave like the reference. Six of the sharper ones, and what changed.
-date: 2026-12-22
+date: 2026-12-21
 ---
 
 Docs and examples catch the bugs you think to test for. A real codebase catches the rest. For 0.0.6, a developer named Diego migrated a real project onto mugitu and reported twelve things that didn't match what years of animating on the web had taught him to expect — each one small, each the kind of thing that only shows up once actual markup and actual timing are involved. All twelve are fixed, each with a test that reproduces its exact repro. Here are six of them.
