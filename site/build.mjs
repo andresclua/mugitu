@@ -325,7 +325,8 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
     const src = await readFile(join(here, 'blog', f), 'utf8'), m = src.match(/^---\n([\s\S]*?)\n---\n/)
     const meta = Object.fromEntries((m?.[1] || '').split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
     for (const k of ['title', 'description', 'date']) if (!meta[k]) throw new Error(`site/blog/${f}: no ${k}`)
-    return { slug: f.slice(0, -3), ...meta, html: marked.parse(src.slice(m[0].length)) }
+    const slug = f.slice(0, -3)
+    return { slug, ...meta, html: marked.parse(await demos(src.slice(m[0].length), 'blog-' + slug, out)) }
   }))
   posts.sort((a, b) => b.date.localeCompare(a.date))
   // ponytail: "keep reading" is the newer and the older post; tag-based related posts when there are many
