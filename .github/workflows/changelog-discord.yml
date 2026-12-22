@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths: ['site/changelog.md']
   workflow_dispatch:
+    inputs:
+      from_ref:
+        description: 'Git ref to diff from, to (re)announce every entry added since it. Empty: just --check the webhook.'
+        required: false
 jobs:
   announce:
     runs-on: ubuntu-latest
@@ -15,6 +19,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node scripts/announce-changelog.mjs ${{ github.event_name == 'workflow_dispatch' && '--check' || github.event.before }} ${{ github.sha }}
+      - run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ -n "${{ inputs.from_ref }}" ]; then
+              node scripts/announce-changelog.mjs "${{ inputs.from_ref }}" "${{ github.sha }}"
+            else
+              node scripts/announce-changelog.mjs --check
+            fi
+          else
+            node scripts/announce-changelog.mjs "${{ github.event.before }}" "${{ github.sha }}"
+          fi
         env:
           DISCORD_WEBHOOK_CHANGELOG: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG }}
