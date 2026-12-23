@@ -31,7 +31,7 @@ function scrollerState(sc) {
     else for (let i = 0; i < n; i++) zs[i]._update(zs[i]._x ? s.x : s.y)
     return false
   }
-  s.onScroll = () => { if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
+  s.onScroll = () => { lastScroll = now(); if (!s.queued) { s.queued = true; engine.add(s.read, 'read') } }
   sc.addEventListener('scroll', s.onScroll, { passive: true })
   scrollers.set(sc, s)
   // the content too: it can grow while the scroller (or a 100% html/body) keeps its size
@@ -42,7 +42,7 @@ function scrollerState(sc) {
 
 // ---- refresh: on resize (not height-only on touch screens), on size changes of the page or a scroller, or by hand ----
 const refreshFns = []
-let ro = null, size = null, refreshQueued = false, viewH = 0
+let ro = null, size = null, refreshQueued = false, viewH = 0, lastScroll = 0
 // the window's height is a 100vh box's: the URL bar showing or hiding changes innerHeight
 // but never 100vh, so a refresh after it measures every '% of the screen' where it was
 const measureVh = () => { const d = document.createElement('div'); d.style.height = '100vh'; document.body.append(d); viewH = d.offsetHeight; d.remove() } // gone before anything sees it
@@ -77,7 +77,10 @@ function watch(el) {
 function queueRefresh() {
   if (refreshQueued) return
   refreshQueued = true
-  engine.add(() => { refresh(); return false }, 'read')
+  // measuring again under a scroll in motion moves what the finger is dragging, and any scrollTo
+  // it needs cuts the gesture's momentum: wait until the scroll has been still for 200ms
+  // (ponytail: a finger resting on the screen counts as still; track touchstart/touchend if that bites)
+  engine.add(() => now() - lastScroll < 200 || (refresh(), false), 'read')
 }
 function refresh() {
   refreshQueued = false

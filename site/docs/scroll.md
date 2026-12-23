@@ -53,6 +53,7 @@ A **zone** is a stretch of scroll. It starts at `from` and ends at `to`. While y
 
 - Positions are measured when the zone is created, when the page or the scroller changes size, and when you call `scrollZone.refresh()`. Nothing is measured on each frame.
 - The scroll listener is passive. It only queues one read per frame and per scroller.
+- A measure triggered by a change of size waits until the scroll has been still for 200 ms, so nothing moves under a scroll in motion. `scrollZone.refresh()` measures right away.
 - On touch screens, a change of height alone (the URL bar showing or hiding) does not trigger a new measure.
 - The window's height is measured as `100vh`, which the URL bar never changes, so a later measure puts every zone where it was. Write a length that depends on the screen as a percentage (`to: '+=300%'`), not from `innerHeight`, which the bar does change.
 

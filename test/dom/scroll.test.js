@@ -290,6 +290,7 @@ test('scroll: a height change above the zone refreshes it, to where the referenc
   html(stage, '<div class="top" style="height:1500px"></div>' + TALL)
   const { ScrollTrigger } = await loadRef()
   scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  await new Promise(r => setTimeout(r, 220)) // a queued refresh waits for the scroll to be still
   let calls = 0, refs = 0
   const off = scrollZone.onRefresh(() => calls++)
   const z = scrollZone({ el: '.a', on: { refresh: () => refs++ } })
@@ -304,6 +305,7 @@ test('scroll: a height change above the zone refreshes it, to where the referenc
 test('scroll: a resize that only changes the height is ignored on touch screens', async stage => {
   html(stage, TALL)
   scrollTo(0, 0); await frame()
+  await new Promise(r => setTimeout(r, 220)) // a queued refresh waits for the scroll to be still
   let calls = 0
   const off = scrollZone.onRefresh(() => calls++)
   const z = scrollZone({ el: '.a' })
@@ -343,6 +345,20 @@ test('scroll: a refresh after the URL bar moved keeps measuring against the heig
     dispatchEvent(new Event('resize')); engine.tick(1 / 60) // the real size again, for the tests after
     z.kill()
   }
+})
+
+test('scroll: a refresh queued while the page scrolls waits until the scroll is still', async stage => {
+  html(stage, '<div class="top" style="height:1500px"></div>' + TALL)
+  scrollTo(0, 0); await frame(); engine.tick(1 / 60)
+  await new Promise(r => setTimeout(r, 220))
+  const z = scrollZone({ el: '.a' }), s0 = z.start
+  scrollTo(0, 40); await frame() // the scroll moves...
+  document.querySelector('.top').style.height = '1700px' // ...and the page grows under it
+  await frame(); await frame(); engine.tick(1 / 60)
+  eq(z.start, s0)
+  await new Promise(r => setTimeout(r, 220)); engine.tick(1 / 60)
+  eq(z.start, s0 + 200)
+  z.kill()
 })
 
 test('scroll: remeasure reads function values again on refresh', async stage => {

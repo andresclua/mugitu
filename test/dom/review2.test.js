@@ -47,6 +47,7 @@ test('review: a refresh near the end of a pin keeps the scroll position', async 
 test('review: content that grows inside a scroller, or under a 100%-high body, refreshes', async stage => {
   html(stage, '<div class="sc" style="height:300px;overflow:auto"><div class="g" style="height:400px"></div><div class="a" style="height:100px"></div><div style="height:2000px"></div></div>')
   const sc = document.querySelector('.sc'); await go(0, sc)
+  await new Promise(r => setTimeout(r, 220)) // a queued refresh waits for the scroll to be still
   const z = scrollZone({ el: '.a', scroller: sc })
   const s0 = z.start
   document.querySelector('.g').style.height = '700px'
@@ -57,6 +58,7 @@ test('review: content that grows inside a scroller, or under a 100%-high body, r
   de.style.height = b.style.height = '100%'
   try {
     html(stage, '<div class="g" style="height:1000px"></div><div class="a" style="height:100px"></div><div style="height:2000px"></div>'); await go(0)
+    await new Promise(r => setTimeout(r, 220)) // a queued refresh waits for the scroll to be still
     const w = scrollZone({ el: '.a' }), w0 = w.start
     document.querySelector('.g').style.height = '1300px'
     await frame(); await frame(); engine.tick(1 / 60)
