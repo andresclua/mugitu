@@ -1,3 +1,7 @@
+## 0.0.9 · December 23, 2026
+
+- **Three bugs found migrating a GSAP project, fixed.** `"<15%"` and `">-10%"` as a sequence position now work as a percentage of the previous child's own duration, instead of throwing. A tween or nested sequence added to a sequence now keeps its own `timeScale`, and its `isActive()` follows the parent instead of always being `false`. A sequence returned from an `async` function is still thenable on purpose, so the docs now warn that awaiting it hangs if it is paused.
+
 ## 0.0.8 · December 16, 2026
 
 - **A pin's refresh no longer briefly shrinks the page.** Undoing a pin to remeasure it dropped the page by the pin's own distance for that instant; close enough to the bottom, some browsers clamp the scroll right there and need a `scrollTo` to undo it, which during a gradual page-height change (an accordion opening, a slider transitioning) fired once per refresh. The page is now held at its already-measured height for that instant instead.
