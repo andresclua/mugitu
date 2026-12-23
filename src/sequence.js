@@ -153,10 +153,10 @@ export class Sequence extends Animation {
       if (raw < 0 && !c._tTime && !c._zs) continue
       let ct = raw
       if (c._ts !== 1) {
-        const v = V.get(c)
-        ct = v ? v.clock + (raw - v.at) * c._ts : raw * c._ts
-        V.set(c, { at: raw, clock: ct })
-      } else if (V.has(c)) V.set(c, { at: raw, clock: raw }) // stay fresh for a later timeScale change
+        const v = V.get(c) // [at, clock]
+        ct = v ? v[1] + (raw - v[0]) * c._ts : raw * c._ts
+        V.set(c, [raw, ct])
+      } else if (V.has(c)) V.set(c, [raw, raw]) // stay fresh for a later timeScale change
       c._setTotal(ct, force)
     }
   }

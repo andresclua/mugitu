@@ -9,13 +9,13 @@ const UTILS = ['clamp', 'mapRange', 'normalize', 'interpolate', 'random', 'snap'
 const BUDGET = { interpolate: 1.2, toArray: 0.3, pointer: 0.4, ease: 1 } // interpolate 1 → 1.2: the 18 color names (2026-12-07)
 const CORE = `export { tweenTo, tweenFrom, tweenFromTo, set, sequence } from '${root}index.mjs'`
 const cases = [
-  { name: 'core', code: CORE, budget: 10.6 }, // 10.01 → 10.6: ten GSAP-migration fixes (clearProps composition, invalidate() state, callback-vs-flush ordering, inline % transform recovery…) (2026-12-15); 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
+  { name: 'core', code: CORE, budget: 10.8 }, // 10.6 → 10.8: "<15%" positions, a sequence child's own timeScale and isActive() (2026-12-23); 10.01 → 10.6: ten GSAP-migration fixes (clearProps composition, invalidate() state, callback-vs-flush ordering, inline % transform recovery…) (2026-12-15); 10 → 10.01: engine._jobs, the hook mugitu/devtools reads (2026-12-10); 9.8 → 10: the 18 color names the reference knows, so 'red' tweens (2026-12-07)
   { name: 'tweenTo only', code: `export { tweenTo } from '${root}index.mjs'` },
   { name: 'everything in mugitu', code: `export * from '${root}index.mjs'` },
   // modules: what each adds on top of what it needs (minus = the import it is measured against)
   { name: 'core + scroll', code: `${CORE}; export * from '${root}scroll.mjs'` },
   { name: '  scroll (adds)', minus: 'core', of: 'core + scroll', budget: 3.6 },
-  { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15.2 }, // 15.1 → 15.2: carries the #14 pin-refresh fix (2026-12-16)
+  { name: 'core + scroll + pin', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}pin.mjs'`, budget: 15.3 }, // 15.2 → 15.3: carries the core's own bump (2026-12-23); 15.1 → 15.2: carries the #14 pin-refresh fix (2026-12-16)
   { name: '  pin (adds)', minus: 'core + scroll', of: 'core + scroll + pin', budget: 2 },
   { name: 'core + scroll + markers', code: `${CORE}; export * from '${root}scroll.mjs'; import '${root}markers.mjs'` },
   { name: '  markers (adds)', minus: 'core + scroll', of: 'core + scroll + markers', budget: 0.6 },
@@ -48,7 +48,7 @@ const cases = [
   { name: 'core + bridge', code: `${CORE}; export * from '${root}bridge.mjs'` },
   { name: '  bridge (adds)', minus: 'core', of: 'core + bridge', budget: 1 },
   { name: 'core + physics', code: `${CORE}; export * from '${root}physics.mjs'` },
-  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.21 }, // 7 → 7.1: one hidden class per body; → 7.2: geometry with no garbage and kept contacts (2026-12-06); → 7.21: same code, gzip shifts a few bytes when the core grows (2026-12-07)
+  { name: '  world (adds over bridge)', minus: 'core + bridge', of: 'core + physics', budget: 7.25 }, // 7 → 7.1: one hidden class per body; → 7.2: geometry with no garbage and kept contacts (2026-12-06); → 7.21: same code, gzip shifts a few bytes when the core grows (2026-12-07); → 7.25: again, the core's own bump (2026-12-23)
   { name: 'core + split + scroll + physics', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'` },
   { name: 'core + split + scroll + physics + auto', code: `${CORE}; export * from '${root}split.mjs'; export * from '${root}scroll.mjs'; export * from '${root}physics.mjs'; export * from '${root}auto.mjs'` },
   { name: '  auto (adds)', minus: 'core + split + scroll + physics', of: 'core + split + scroll + physics + auto', budget: 1.2 },
