@@ -1,3 +1,7 @@
+## 0.0.10 · December 23, 2026
+
+- **A page no longer jumps on phones after the URL bar moved.** The bar showing or hiding was already not a reason to measure again, but the next measure (an accordion opening, more content loading) read the screen's new height, so every position written against the screen (`'top bottom'`, `'+=100%'`, a pin's length) moved by the height of the bar and the page below jumped. The window's height is now measured as `100vh`, which the bar never changes. A length you compute yourself from `innerHeight` still moves with the bar: write it as a percentage instead (`to: '+=300%'`).
+
 ## 0.0.9 · December 23, 2026
 
 - **Three bugs found migrating a GSAP project, fixed.** `"<15%"` and `">-10%"` as a sequence position now work as a percentage of the previous child's own duration, instead of throwing. A tween or nested sequence added to a sequence now keeps its own `timeScale`, and its `isActive()` follows the parent instead of always being `false`. A sequence returned from an `async` function is still thenable on purpose, so the docs now warn that awaiting it hangs if it is paused.
