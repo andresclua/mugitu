@@ -38,3 +38,21 @@ test('responsive without matchMedia does nothing and does not throw', () => {
   assert.equal(ran, 0)
   r.revert()
 })
+
+test('responsive({ conditions }) runs once when two of its queries flip together (issue #3)', () => {
+  const lists = [], prev = globalThis.matchMedia
+  globalThis.matchMedia = () => { const l = Object.assign(new EventTarget(), { matches: false }); lists.push(l); return l }
+  try {
+    const seen = []
+    const r = responsive({ conditions: { full: 'a', plain: 'b' } }, c => { seen.push(c.full) })
+    assert.deepEqual(seen, []) // nothing matches yet
+    // the browser updates every list first, then fires one change event per list
+    lists[0].matches = true; lists[1].matches = false
+    lists.forEach(l => l.dispatchEvent(new Event('change')))
+    assert.deepEqual(seen, [true])
+    lists[0].matches = false; lists[1].matches = true
+    lists.forEach(l => l.dispatchEvent(new Event('change')))
+    assert.deepEqual(seen, [true, false])
+    r.revert()
+  } finally { globalThis.matchMedia = prev }
+})

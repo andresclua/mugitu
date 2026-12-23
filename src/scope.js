@@ -27,8 +27,12 @@ export function responsive(map, fn) {
   if (typeof matchMedia !== 'function') return self
   if (map.conditions) {
     const mqs = Object.entries(map.conditions).map(([k, q]) => [k, matchMedia(q)])
-    let s = null
+    let s = null, last
     const sync = () => {
+      // queries that flip together each fire their own change, all of them after every list is up to date
+      const now = mqs.map(([, mq]) => +mq.matches).join('')
+      if (now === last) return
+      last = now
       s && s.revert(); s = null
       const c = {}
       for (const [k, mq] of mqs) c[k] = mq.matches
