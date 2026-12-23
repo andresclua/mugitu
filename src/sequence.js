@@ -10,9 +10,6 @@ class Call extends Animation {
 
 const R = x => Math.round(x * 1e8) / 1e8
 const NUM = /^-?\d*\.?\d+$/
-// a sequence child's own timeScale: last (parent local, own elapsed) pair it was rendered at, so a change
-// mid-flight scales what's ahead without jumping what already played. Kept off Animation's own shape.
-const V = new WeakMap()
 
 export class Sequence extends Animation {
   constructor(vars = {}) {
@@ -151,13 +148,7 @@ export class Sequence extends Animation {
       if (raw < 0 && raw > -1e-8) raw = 0 // summed frame times land a hair short of a child's start
       // a child not reached yet and never started stays untouched (its start is read when it begins)
       if (raw < 0 && !c._tTime && !c._zs) continue
-      let ct = raw
-      if (c._ts !== 1) {
-        const v = V.get(c) // [at, clock]
-        ct = v ? v[1] + (raw - v[0]) * c._ts : raw * c._ts
-        V.set(c, [raw, ct])
-      } else if (V.has(c)) V.set(c, [raw, raw]) // stay fresh for a later timeScale change
-      c._setTotal(ct, force)
+      c._setTotal(raw * c._ts, force) // its own timeScale; a change mid-flight moved its start (the setter)
     }
   }
 }

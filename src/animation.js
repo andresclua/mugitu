@@ -86,6 +86,10 @@ export class Animation {
   set iteration(n) { this._seekTotal(n * (this._dur + this._repeatDelay) + this.time) }
   get timeScale() { return this._ts }
   set timeScale(v) {
+    // a sequence child changed mid-flight keeps its place: its start moves so that what it has
+    // played at the old rate is what it would have played at the new one
+    const p = this._parent, raw = p && p._lastLocal - this._start, t = raw * this._ts
+    if (v > 0 && t > 0 && t < this.totalDuration) this._start = p._lastLocal - t / v
     this._ts = v
     // a sequence child: its parents' cached duration depends on how long this now takes
     for (let p = this._parent; p; p = p._parent) p._dur = p._end()

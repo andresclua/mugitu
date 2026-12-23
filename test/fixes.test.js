@@ -196,3 +196,20 @@ test('a sequence child\'s isActive() follows its parent while it plays (issue #1
   run(0.6)
   assert.equal(child.isActive(), false) // finished
 })
+
+test('a sequence child\'s timeScale changed mid-flight keeps its place, both ways (issue #2)', () => {
+  const root = sequence()
+  const child = sequence().tweenTo({ x: 0 }, { x: 1, duration: 2, easing: 'linear' })
+  root.add(child)
+  run(0.48)
+  near(child.progress, 0.24)
+  child.timeScale = 4
+  near(root.duration, 0.48 + 1.52 / 4) // what is left of the child, at 4x
+  run(1 / 60)
+  near(child.progress, (0.48 + 4 / 60) / 2) // one frame at 4x, not a jump to the end
+  child.timeScale = 1
+  run(1 / 60)
+  near(child.progress, (0.48 + 5 / 60) / 2)
+  run(2)
+  assert.equal(child.progress, 1); assert.equal(root.progress, 1)
+})
