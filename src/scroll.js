@@ -42,12 +42,16 @@ function scrollerState(sc) {
 
 // ---- refresh: on resize (not height-only on touch screens), on size changes of the page or a scroller, or by hand ----
 const refreshFns = []
-let ro = null, size = null, refreshQueued = false
+let ro = null, size = null, refreshQueued = false, viewH = 0
+// the window's height is a 100vh box's: the URL bar showing or hiding changes innerHeight
+// but never 100vh, so a refresh after it measures every '% of the screen' where it was
+const measureVh = () => { const d = document.createElement('div'); d.style.height = '100vh'; document.body.append(d); viewH = d.offsetHeight; d.remove() } // gone before anything sees it
 const sizes = new WeakMap()
 const box = el => { const r = el.getBoundingClientRect(); return r.width + ',' + r.height }
 function watch(el) {
   if (!ro) {
     size = [innerWidth, innerHeight]
+    measureVh()
     ro = typeof ResizeObserver === 'function' && new ResizeObserver(es => {
       // compared with the last size seen: the first report of an element is not a change.
       // a `position: fixed` element (an overlay or a modal's backdrop hanging off the body) never
@@ -77,6 +81,7 @@ function queueRefresh() {
 }
 function refresh() {
   refreshQueued = false
+  measureVh()
   for (const s of scrollers.values()) { readPos(s); for (const z of s.zones) z.refresh() }
   for (const f of refreshFns.slice()) f()
 }
@@ -346,8 +351,9 @@ export const jump = (sc, left, top) => sc.scrollTo({ left, top, behavior: 'insta
 // a scroller along one axis → [visible size, max scroll, scroll now, where its content box starts on screen]
 function metrics(sc, x) {
   const win = sc === window, de = document.documentElement, b = !win && sc.getBoundingClientRect()
-  const view = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
-  return [view, (win ? (x ? de.scrollWidth : de.scrollHeight) : (x ? sc.scrollWidth : sc.scrollHeight)) - view,
+  const live = win ? (x ? innerWidth : innerHeight) : (x ? sc.clientWidth : sc.clientHeight)
+  const view = win && !x && viewH || live
+  return [view, (win ? (x ? de.scrollWidth : de.scrollHeight) : (x ? sc.scrollWidth : sc.scrollHeight)) - live,
     win ? (x ? scrollX : scrollY) : (x ? sc.scrollLeft : sc.scrollTop), win ? 0 : x ? b.left + sc.clientLeft : b.top + sc.clientTop]
 }
 

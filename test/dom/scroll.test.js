@@ -321,7 +321,27 @@ test('scroll: a resize that only changes the height is ignored on touch screens'
     fake(w - 100, h - 50, true); engine.tick(1 / 60); eq(calls, 2)
   } finally {
     Object.defineProperty(window, 'innerWidth', dw); Object.defineProperty(window, 'innerHeight', dh); window.matchMedia = mm
+    dispatchEvent(new Event('resize')); engine.tick(1 / 60) // the real size again, for the tests after
     z.kill(); off()
+  }
+})
+
+test('scroll: a refresh after the URL bar moved keeps measuring against the height it ignored', async stage => {
+  html(stage, TALL)
+  scrollTo(0, 0); await frame()
+  const z = scrollZone({ el: '.a', from: 'top bottom', to: '+=100%' })
+  const { start, end } = z, h = innerHeight, mm = window.matchMedia
+  const dh = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  try {
+    Object.defineProperty(window, 'innerHeight', { value: h - 100, configurable: true })
+    window.matchMedia = q => q.includes('coarse') ? { matches: true } : mm.call(window, q)
+    dispatchEvent(new Event('resize')); engine.tick(1 / 60)
+    scrollZone.refresh() // what any later change of the page's height does
+    eq(z.start, start); eq(z.end, end)
+  } finally {
+    Object.defineProperty(window, 'innerHeight', dh); window.matchMedia = mm
+    dispatchEvent(new Event('resize')); engine.tick(1 / 60) // the real size again, for the tests after
+    z.kill()
   }
 })
 
