@@ -1,3 +1,9 @@
+## 0.0.11 · December 23, 2026
+
+- **A new measure waits for the scroll to stop.** When the page or a scroller changes size, the zones are measured again only once the scroll has been still for 200 ms, so nothing moves under a finger that is dragging the page and a touch gesture keeps its momentum. `scrollZone.refresh()` still measures right away. `mugitu/scroll` goes from 3.60 to 3.61 kB.
+- **`timeScale` changed on a nested sequence no longer jumps.** Setting `timeScale` on a tween or a sequence that is playing inside another sequence made it jump ahead, as if the new rate had applied from its start, and its parent ended too early. It now keeps its place and only its rate changes, going faster and going back to `1` ([#2](https://github.com/andresclua/mugitu/issues/2)).
+- **`responsive({ conditions })` runs once per change.** When two of its queries flipped on the same resize, everything inside was built, undone and built again. It is now undone and built once ([#3](https://github.com/andresclua/mugitu/issues/3)).
+
 ## 0.0.10 · December 23, 2026
 
 - **A page no longer jumps on phones after the URL bar moved.** The bar showing or hiding was already not a reason to measure again, but the next measure (an accordion opening, more content loading) read the screen's new height, so every position written against the screen (`'top bottom'`, `'+=100%'`, a pin's length) moved by the height of the bar and the page below jumped. The window's height is now measured as `100vh`, which the bar never changes. A length you compute yourself from `innerHeight` still moves with the bar: write it as a percentage instead (`to: '+=300%'`).
