@@ -397,6 +397,18 @@ Every tween function returns an animation. Sequences have the same methods.
 | `addCleanup(fn)` | runs `fn` when it is killed |
 | `then()` | makes it awaitable: `await tweenTo(…)` waits for the end |
 
+Because it is awaitable, `await` also unwraps it when it comes back from anywhere else, including `return`ed from an `async` function. A paused tween or sequence then never resolves, and `await` hangs with no error:
+
+```js
+async function build() {
+  const tl = sequence({ paused: true }).tweenTo('.a', { x: 100 })
+  return tl               // await on the caller's side adopts this, instead of giving it tl
+}
+const tl = await build()  // hangs: nothing ever plays it
+```
+
+Return or pass it some other way (an object, a second argument) instead of a bare tween or sequence if the caller should receive it rather than await it.
+
 | property | access | what it is |
 |---|---|---|
 | `progress` | read / write | 0 to 1 inside the current loop |

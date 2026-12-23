@@ -166,3 +166,33 @@ test('add(undefined/false/null) is a no-op instead of throwing (bug #10)', () =>
   assert.doesNotThrow(() => tl.add(undefined).add(null).add(false))
   assert.equal(tl.children.length, 0)
 })
+
+// GSAP-migration bug report (mugitu 0.0.8, issue #1), confirmed and fixed:
+
+test('"<15%" starts a tween 15% into the previous one (issue #1.1)', () => {
+  const s = sequence({ paused: true })
+    .tweenTo({ x: 0 }, { x: 1, duration: 2, easing: 'linear' })
+    .tweenTo({ x: 0 }, { x: 1, duration: 1, easing: 'linear' }, '<15%')
+  assert.equal(s.children[1]._start, 0.3)
+})
+
+test('a sequence child\'s own timeScale speeds it up and shrinks its footprint (issue #1.2)', () => {
+  const root = sequence({ paused: true })
+  const child = sequence({ paused: true }).tweenTo({ x: 0 }, { x: 1, duration: 2, easing: 'linear' })
+  root.add(child)
+  child.timeScale = 4
+  assert.equal(root.duration, 0.5) // 2s / 4, not 2s
+  root.seek(0.25)
+  near(child.children[0]._tTime, 1) // halfway through its own 2s at 4x after 0.25 parent-seconds
+})
+
+test('a sequence child\'s isActive() follows its parent while it plays (issue #1.2)', () => {
+  const root = sequence({ paused: true })
+  const child = sequence().tweenTo({ x: 0 }, { x: 1, duration: 1, easing: 'linear' })
+  root.add(child)
+  assert.equal(child.isActive(), false) // not started
+  root.play(); run(0.5)
+  assert.equal(child.isActive(), true)
+  run(0.6)
+  assert.equal(child.isActive(), false) // finished
+})

@@ -85,7 +85,11 @@ export class Animation {
   get iteration() { return this._iter }
   set iteration(n) { this._seekTotal(n * (this._dur + this._repeatDelay) + this.time) }
   get timeScale() { return this._ts }
-  set timeScale(v) { this._ts = v }
+  set timeScale(v) {
+    this._ts = v
+    // a sequence child: its parents' cached duration depends on how long this now takes
+    for (let p = this._parent; p; p = p._parent) p._dur = p._end()
+  }
 
   _seekTotal(t) {
     this._clock = this._delay + t
@@ -189,7 +193,13 @@ export class Animation {
     return this
   }
   seek(t) { this._seekTotal(t); return this }
-  isActive() { return this._root && !this._paused }
+  // a sequence child has no _root of its own, and its own _paused is inert (the parent drives it either way):
+  // active means its parent chain is, and the playhead is currently inside it
+  isActive() {
+    if (!this._parent) return this._root && !this._paused
+    const within = this._dur ? this._tTime > 0 && this._tTime < this.totalDuration : this._zs === 1
+    return within && this._parent.isActive()
+  }
 
   addCleanup(fn) { (this._cleanups ||= []).push(fn) }
   kill() {

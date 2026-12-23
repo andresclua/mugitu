@@ -76,6 +76,7 @@ The last argument of every adding method says where the child starts.
 | `'<'` | when the previous child starts |
 | `'>'` | when the previous child ends |
 | `'<0.2'`, `'>-0.1'` | the same, shifted by seconds |
+| `'<15%'`, `'>-10%'` | the same, shifted by a percentage of the previous child's own duration |
 | `'intro'` | at the label `intro`. A label that does not exist is created at the end |
 | `'intro+=1'`, `'intro-=1'` | shifted from the label |
 
@@ -272,6 +273,8 @@ s.then(() => { document.getElementById('log').textContent = 'all cards in' })
 ```
 
 Children render in the direction of play: forwards first to last, backwards last to first. A child that has not been reached yet reads its start values when it begins, not when it is added (except `tweenFrom` and `tweenFromTo`, which apply their start values at once).
+
+A child added to a sequence (a tween or a nested sequence) keeps its own `timeScale`: setting it, even while the parent plays, speeds that child up or down without touching the rest. Its `isActive()` follows the parent: `true` only while the parent is playing and the child's own turn is current.
 
 ## Recipes
 

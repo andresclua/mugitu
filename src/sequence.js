@@ -10,6 +10,9 @@ class Call extends Animation {
 
 const R = x => Math.round(x * 1e8) / 1e8
 const NUM = /^-?\d*\.?\d+$/
+// a sequence child's own timeScale: last (parent local, own elapsed) pair it was rendered at, so a change
+// mid-flight scales what's ahead without jumping what already played. Kept off Animation's own shape.
+const V = new WeakMap()
 
 export class Sequence extends Animation {
   constructor(vars = {}) {
@@ -28,7 +31,7 @@ export class Sequence extends Animation {
 
   _end() {
     let d = 0
-    for (const c of this.children) d = Math.max(d, c._start + c.totalDuration)
+    for (const c of this.children) d = Math.max(d, c._start + (c._ts > 0 ? c.totalDuration / c._ts : c.totalDuration))
     return R(d)
   }
 
@@ -39,15 +42,18 @@ export class Sequence extends Animation {
     const s = String(pos).trim()
     if (s in labels) return labels[s]
     if (NUM.test(s)) return +s
-    const off = x => {
+    // ref: the previous child's duration, to turn "<25%" into seconds; only '<' / '>' accept a percentage
+    const off = (x, ref) => {
       if (!x) return 0
-      const m = /^(\+=|-=)?(-?\d*\.?\d+)$/.exec(x)
-      if (!m) throw new Error(`Bad position: ${pos}${/%$/.test(x) ? ' (percentages are not supported)' : ''}`)
-      return m[1] === '-=' ? -m[2] : +m[2]
+      const m = /^(\+=|-=)?(-?\d*\.?\d+)(%)?$/.exec(x)
+      if (!m) throw new Error(`Bad position: ${pos}`)
+      if (m[3] && ref == null) throw new Error(`Bad position: ${pos} (percentages need a previous child)`)
+      const n = m[3] ? +m[2] / 100 * ref : +m[2]
+      return m[1] === '-=' ? -n : n
     }
     if (s[0] === '<' || s[0] === '>') {
       const base = !last ? end : s[0] === '<' ? last._start : last._start + last.totalDuration
-      return base + off(s.slice(1))
+      return base + off(s.slice(1), last && last.totalDuration)
     }
     if (s.startsWith('+=') || s.startsWith('-=')) return end + off(s)
     // "label+=1" / "label-=1"; a label that does not exist is created at the end
@@ -141,10 +147,16 @@ export class Sequence extends Animation {
     for (let n = 0; n < kids.length; n++) {
       const c = kids[fwd ? n : kids.length - 1 - n]
       if (c._parent !== this) continue // removed while this frame was rendering
-      let ct = local - c._start
-      if (ct < 0 && ct > -1e-8) ct = 0 // summed frame times land a hair short of a child's start
+      let raw = local - c._start
+      if (raw < 0 && raw > -1e-8) raw = 0 // summed frame times land a hair short of a child's start
       // a child not reached yet and never started stays untouched (its start is read when it begins)
-      if (ct < 0 && !c._tTime && !c._zs) continue
+      if (raw < 0 && !c._tTime && !c._zs) continue
+      let ct = raw
+      if (c._ts !== 1) {
+        const v = V.get(c)
+        ct = v ? v.clock + (raw - v.at) * c._ts : raw * c._ts
+        V.set(c, { at: raw, clock: ct })
+      } else if (V.has(c)) V.set(c, { at: raw, clock: raw }) // stay fresh for a later timeScale change
       c._setTotal(ct, force)
     }
   }
