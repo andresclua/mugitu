@@ -242,7 +242,7 @@ test('split: autoSplit splits again when a font loads', async stage => {
   stage.innerHTML = `<style>${BOX}</style><p style="width:200px">uno dos tres</p>`
   let splits = 0
   const s = split(stage.querySelector('p'), 'lines', { autoSplit: true, on: { split: () => { splits++ } } })
-  const f = new FontFace('mugitu-test-' + Math.random().toString(36).slice(2), "local('Arial')")
+  const f = new FontFace('mugitu-test-' + Math.random().toString(36).slice(2), "local('Arial'), local('Liberation Sans'), local('DejaVu Sans')") // any font the machine has: Linux has no Arial
   document.fonts.add(f); await f.load()
   await frame(); await frame(); ticks(15)
   eq(splits, 2)
