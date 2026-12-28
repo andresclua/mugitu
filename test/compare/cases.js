@@ -1,5 +1,6 @@
 // The same animation written for mugitu (m) and for the reference library (g), on plain objects.
 // Each case: { name, init(): objects, m(api, objs), g(gsap, objs), duration, diff? }
+// A case with no easing on either side compares the two defaults (out1 here).
 // diff names a known difference explained in DIFERENCIAS.md (the case runs as todo). The owner wants none.
 const one = (v = {}) => () => [{ x: 0, y: 0, r: 0, ...v }]
 const many = n => () => Array.from({ length: n }, () => ({ x: 0, y: 0 }))
@@ -38,32 +39,32 @@ export const cases = [
   {
     name: 'delay', init: one(), duration: 1.6,
     m: (api, [o]) => api.tweenTo(o, { x: 100, duration: 1, delay: 0.4 }),
-    g: (gsap, [o]) => gsap.to(o, { x: 100, duration: 1, delay: 0.4, ease: 'power2.out' })
+    g: (gsap, [o]) => gsap.to(o, { x: 100, duration: 1, delay: 0.4 })
   },
   {
     name: 'relative values', init: one({ x: 10, y: 10 }), duration: 1.2,
     m: (api, [o]) => api.tweenTo(o, { x: '+=50', y: '-=30', duration: 1 }),
-    g: (gsap, [o]) => gsap.to(o, { x: '+=50', y: '-=30', duration: 1, ease: 'power2.out' })
+    g: (gsap, [o]) => gsap.to(o, { x: '+=50', y: '-=30', duration: 1 })
   },
   {
     name: 'lag number', init: many(5), duration: 1.8,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: 0.1 }),
-    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: 0.1, ease: 'power2.out' })
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: 0.1 })
   },
   {
     name: 'lag from center', init: many(5), duration: 1.6,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: { each: 0.1, from: 'center' } }),
-    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, from: 'center' }, ease: 'power2.out' })
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, from: 'center' } })
   },
   {
     name: 'lag total', init: many(5), duration: 1.8,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: { total: 0.5 } }),
-    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { amount: 0.5 }, ease: 'power2.out' })
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { amount: 0.5 } })
   },
   {
     name: 'lag grid from center', init: many(9), duration: 1.6,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag: { each: 0.1, grid: [3, 3], from: 'center' } }),
-    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, grid: [3, 3], from: 'center' }, ease: 'power2.out' })
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger: { each: 0.1, grid: [3, 3], from: 'center' } })
   },
   ...[
     ['lag from end', { each: 0.1, from: 'end' }, { each: 0.1, from: 'end' }, 5],
@@ -75,12 +76,12 @@ export const cases = [
   ].map(([name, lag, stagger, n]) => ({
     name, init: many(n), duration: 2,
     m: (api, os) => api.tweenTo(os, { x: 100, duration: 1, lag }),
-    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger, ease: 'power2.out' })
+    g: (gsap, os) => gsap.to(os, { x: 100, duration: 1, stagger })
   })),
   {
     name: 'sequence with repeat: callbacks per loop', init: one(), duration: 3.2,
     m: (api, [o]) => api.sequence({ repeat: 2 }).tweenTo(o, { x: 100, duration: 1 }).call(() => { o.y++ }, 0.5).call(() => { o.r++ }, 1),
-    g: (gsap, [o]) => gsap.timeline({ repeat: 2 }).to(o, { x: 100, duration: 1, ease: 'power2.out' }).call(() => { o.y++ }, null, 0.5).call(() => { o.r++ }, null, 1)
+    g: (gsap, [o]) => gsap.timeline({ repeat: 2 }).to(o, { x: 100, duration: 1 }).call(() => { o.y++ }, null, 0.5).call(() => { o.r++ }, null, 1)
   },
   {
     name: 'lag with repeat + yoyo', init: many(3), duration: 2.5,
@@ -97,7 +98,7 @@ export const cases = [
       .tweenTo(os[3], { x: 100, duration: 1 }, '>-0.1')
       .tweenTo(os[4], { x: 100, duration: 1 }, 'mid+=1')
       .tweenTo(os[5], { x: 100, duration: 0.5 }, 0.3),
-    g: (gsap, os) => gsap.timeline({ defaults: { ease: 'power2.out' } })
+    g: (gsap, os) => gsap.timeline()
       .to(os[0], { x: 100, duration: 1 })
       .to(os[1], { x: 100, duration: 1 }, '-=0.5')
       .to(os[2], { x: 100, duration: 1 }, '<0.2')
@@ -109,6 +110,6 @@ export const cases = [
   {
     name: 'sequence repeat + yoyo with same target twice', init: one(), duration: 4.5,
     m: (api, [o]) => api.sequence({ repeat: 1, yoyo: true }).tweenTo(o, { x: 100, duration: 1, easing: 'linear' }).tweenTo(o, { x: 50, y: 20, duration: 1 }),
-    g: (gsap, [o]) => gsap.timeline({ repeat: 1, yoyo: true }).to(o, { x: 100, duration: 1, ease: 'none' }).to(o, { x: 50, y: 20, duration: 1, ease: 'power2.out' })
+    g: (gsap, [o]) => gsap.timeline({ repeat: 1, yoyo: true }).to(o, { x: 100, duration: 1, ease: 'none' }).to(o, { x: 50, y: 20, duration: 1 })
   }
 ]
