@@ -343,6 +343,7 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
 
   // /showcase: sites made with mugitu. One site/showcase/<slug>.md (title, url, author, description, date) and its
   // <slug>.png|jpg|webp, sent by pull request (site/showcase/README.md). Only those fields are used, escaped.
+  // An optional <slug>.mp4 next to them plays in the card while it is on screen, over the screenshot.
   const sdir = join(here, 'showcase'), sfiles = await readdir(sdir), bad = (f, why) => { throw new Error(`site/showcase/${f}: ${why}`) }
   await mkdir(join(out, 'showcase'), { recursive: true })
   const sites = await Promise.all(sfiles.filter(f => f.endsWith('.md') && f !== 'README.md').map(async f => {
@@ -356,11 +357,15 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
     const img = sfiles.find(g => /^[a-z0-9-]+\.(png|jpe?g|webp)$/.test(g) && g.replace(/\.\w+$/, '') === slug) || bad(f, `no ${slug}.png, .jpg or .webp next to it`)
     if ((await stat(join(sdir, img))).size > 400e3) bad(img, 'over 400 kB')
     await cp(join(sdir, img), join(out, 'showcase', img))
-    return { img, ...meta }
+    const vid = sfiles.includes(slug + '.mp4') && slug + '.mp4'
+    if (vid) { if ((await stat(join(sdir, vid))).size > 1.5e6) bad(vid, 'over 1.5 MB'); await cp(join(sdir, vid), join(out, 'showcase', vid)) }
+    return { img, vid, ...meta }
   }))
   sites.sort((a, b) => b.date.localeCompare(a.date))
   await page('/showcase', 'mugitu showcase: sites made with mugitu', 'Sites in production that animate with mugitu, sent by the people who made them.',
-    `${head('showcase', 'Showcase', 'Sites in production that animate with mugitu. Made one? <a href="https://github.com/andresclua/mugitu/tree/main/site/showcase#readme" rel="noopener">Add it with a pull request</a>.')}${sites.length ? `<ul class="cards shots">${sites.map(p => `<li><a href="${esc(p.url)}" rel="noopener"><img src="/showcase/${p.img}" alt="" loading="lazy" width="1600" height="1000"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>by ${esc(p.author)}</small></a></li>`).join('')}</ul>` : '<p class="lead">No sites yet. Yours can be the first.</p>'}`)
+    `${head('showcase', 'Showcase', 'Sites in production that animate with mugitu. Made one? <a href="https://github.com/andresclua/mugitu/tree/main/site/showcase#readme" rel="noopener">Add it with a pull request</a>.')}${sites.length ? `<ul class="cards shots">${sites.map(p => `<li><a href="${esc(p.url)}" rel="noopener">${p.vid ? `<video src="/showcase/${p.vid}" poster="/showcase/${p.img}" muted loop playsinline preload="none" width="1600" height="1000" aria-hidden="true"></video>` : `<img src="/showcase/${p.img}" alt="" loading="lazy" width="1600" height="1000">`}<b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>by ${esc(p.author)}</small></a></li>`).join('')}</ul>
+<script>/* a card's video plays while the card is on screen; with reduced motion it stays on its screenshot */
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: .5 }); document.querySelectorAll('.shots video').forEach(v => io.observe(v)) }</script>` : '<p class="lead">No sites yet. Yours can be the first.</p>'}`)
   urls.push('/showcase')
 }
 
