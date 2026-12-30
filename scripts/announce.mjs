@@ -4,7 +4,7 @@
 // With `showcase` as the first argument it announces new sites of site/showcase/ instead, to
 // DISCORD_WEBHOOK_SHOWCASE (.github/workflows/showcase-discord.yml).
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const show = process.argv[2] === 'showcase', dir = show ? 'site/showcase/' : 'site/blog/'
 if (show) process.argv.splice(2, 1)
@@ -37,15 +37,20 @@ for (const f of added) {
   if (!live) { console.error(`${url}: not live after 15 minutes`); process.exitCode = 1; continue }
   if (!hook) { console.log(`would announce ${url} (no DISCORD_WEBHOOK)`); continue }
   const img = show && execFileSync('git', ['ls-files', dir], { encoding: 'utf8' }).split('\n').find(g => /\.(png|jpe?g|webp)$/.test(g) && g.replace(/\.\w+$/, '') === dir + slug)
-  // the webhook URL is a secret: an error from this call is logged without it
-  const res = await fetch(hook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+  // a site with a video (site/showcase/<slug>.mp4) gets it attached, playing in the post, instead of the screenshot
+  const vid = show && existsSync(dir + slug + '.mp4') && dir + slug + '.mp4'
+  const payload = JSON.stringify({
     content: show ? 'New in the showcase' : 'New on the blog',
-    embeds: [show ? { title: meta.title, description: `${meta.description}\nby ${meta.author}`, url: meta.url, color: 0xfff447, image: img && { url: `${SITE}/showcase/${img.slice(dir.length)}` } }
+    embeds: [show ? { title: meta.title, description: `${meta.description}\nby ${meta.author}`, url: meta.url, color: 0xfff447, image: !vid && img && { url: `${SITE}/showcase/${img.slice(dir.length)}` } || undefined }
       : { title: meta.title, description: meta.description, url, color: 0xfff447, image: { url: `${SITE}/og/blog-${slug}.png` } }],
     // #showcase is a forum channel: each site opens its own post, named after it
     ...(show && { thread_name: meta.title }),
     allowed_mentions: { parse: [] }
-  }) }).catch(() => ({ ok: false, status: 'no answer' }))
+  })
+  let body = payload, headers = { 'content-type': 'application/json' }
+  if (vid) { body = new FormData(); headers = {}; body.set('payload_json', payload); body.set('files[0]', new Blob([readFileSync(vid)], { type: 'video/mp4' }), slug + '.mp4') }
+  // the webhook URL is a secret: an error from this call is logged without it
+  const res = await fetch(hook, { method: 'POST', headers, body }).catch(() => ({ ok: false, status: 'no answer' }))
   // Discord's reason is logged too: it names the field it refused, never the webhook
   console.log(`${show ? f : url}: ${res.ok ? 'announced' : 'Discord answered ' + res.status + ' ' + (await res.text?.().catch(() => '') || '')}`)
   if (!res.ok) process.exitCode = 1
