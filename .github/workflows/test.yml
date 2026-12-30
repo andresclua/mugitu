@@ -20,6 +20,8 @@ jobs:
       - run: npm run test:compare
       - run: npm run test:types
       - run: npm run size
+      # the site builds: a showcase entry or a blog post with a missing field stops here
+      - run: npm run site
       # the DOM tests run in the Chrome the runner already has
       - run: npm run test:dom
         env:
