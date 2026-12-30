@@ -1,0 +1,20 @@
+name: Announce showcase sites on Discord
+on:
+  push:
+    branches: [main]
+    paths: ['site/showcase/*.md']
+  workflow_dispatch:
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/announce.mjs showcase ${{ github.event_name == 'workflow_dispatch' && '--check' || github.event.before }} ${{ github.sha }}
+        env:
+          DISCORD_WEBHOOK_SHOWCASE: ${{ secrets.DISCORD_WEBHOOK_SHOWCASE }}

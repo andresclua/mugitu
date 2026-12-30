@@ -65,6 +65,9 @@ td code{white-space:nowrap}
 .cards.posts{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:20px}
 .posts a{gap:14px;padding:32px 32px 28px;min-height:280px;border-radius:22px}
 .posts b{font-size:clamp(26px,2.6vw,34px);line-height:1.1}.posts span{font-size:17px;line-height:1.5}.posts small{font-size:13px}
+/* /showcase: a screenshot on top of each card */
+.cards.shots{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.shots img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin-bottom:6px}
 
 @media(max-width:900px){
   .side{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);padding:16px;margin-top:64px}

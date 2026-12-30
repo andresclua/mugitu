@@ -340,6 +340,28 @@ for (const mod of ['compare/pages.mjs']) for (const pg of await (await import(jo
   await page('/blog', 'mugitu blog', 'News, releases and how-tos from mugitu.',
     `${head('blog', 'Blog', 'News, releases and how-tos. For what changed in each version, see the <a href="/changelog">changelog</a>.')}<ul class="cards posts">${posts.map(p => `<li><a href="/blog/${p.slug}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>${day(p.date)}</small></a></li>`).join('')}</ul>`)
   urls.push('/blog')
+
+  // /showcase: sites made with mugitu. One site/showcase/<slug>.md (title, url, author, description, date) and its
+  // <slug>.png|jpg|webp, sent by pull request (site/showcase/README.md). Only those fields are used, escaped.
+  const sdir = join(here, 'showcase'), sfiles = await readdir(sdir), bad = (f, why) => { throw new Error(`site/showcase/${f}: ${why}`) }
+  await mkdir(join(out, 'showcase'), { recursive: true })
+  const sites = await Promise.all(sfiles.filter(f => f.endsWith('.md') && f !== 'README.md').map(async f => {
+    const m = (await readFile(join(sdir, f), 'utf8')).match(/^---\n([\s\S]*?)\n---/), slug = f.slice(0, -3)
+    const meta = Object.fromEntries((m?.[1] || '').split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]))
+    for (const k of ['title', 'url', 'author', 'description', 'date']) if (!meta[k]) bad(f, `no ${k}`)
+    if (!/^[a-z0-9-]+$/.test(slug)) bad(f, 'the file name is lowercase letters, numbers and dashes')
+    if (!/^https:\/\/[^\s"'<>]+$/.test(meta.url)) bad(f, 'url must start with https://')
+    if (!/^\d{4}-\d\d-\d\d$/.test(meta.date)) bad(f, 'date is YYYY-MM-DD')
+    if (meta.title.length > 60 || meta.description.length > 160) bad(f, 'title up to 60 characters, description up to 160')
+    const img = sfiles.find(g => /^[a-z0-9-]+\.(png|jpe?g|webp)$/.test(g) && g.replace(/\.\w+$/, '') === slug) || bad(f, `no ${slug}.png, .jpg or .webp next to it`)
+    if ((await stat(join(sdir, img))).size > 400e3) bad(img, 'over 400 kB')
+    await cp(join(sdir, img), join(out, 'showcase', img))
+    return { img, ...meta }
+  }))
+  sites.sort((a, b) => b.date.localeCompare(a.date))
+  await page('/showcase', 'mugitu showcase: sites made with mugitu', 'Sites in production that animate with mugitu, sent by the people who made them.',
+    `${head('showcase', 'Showcase', 'Sites in production that animate with mugitu. Made one? <a href="https://github.com/andresclua/mugitu/tree/main/site/showcase#readme" rel="noopener">Add it with a pull request</a>.')}${sites.length ? `<ul class="cards shots">${sites.map(p => `<li><a href="${esc(p.url)}" rel="noopener"><img src="/showcase/${p.img}" alt="" loading="lazy" width="1600" height="1000"><b>${esc(p.title)}</b><span>${esc(p.description)}</span><small>by ${esc(p.author)}</small></a></li>`).join('')}</ul>` : '<p class="lead">No sites yet. Yours can be the first.</p>'}`)
+  urls.push('/showcase')
 }
 
 // ---- /brand: la marca y sus recursos; fuera del sitemap y de los buscadores (noindex en la página, Disallow en robots.txt)
