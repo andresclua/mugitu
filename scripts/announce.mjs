@@ -42,8 +42,11 @@ for (const f of added) {
     content: show ? 'New in the showcase' : 'New on the blog',
     embeds: [show ? { title: meta.title, description: `${meta.description}\nby ${meta.author}`, url: meta.url, color: 0xfff447, image: img && { url: `${SITE}/showcase/${img.slice(dir.length)}` } }
       : { title: meta.title, description: meta.description, url, color: 0xfff447, image: { url: `${SITE}/og/blog-${slug}.png` } }],
+    // #showcase is a forum channel: each site opens its own post, named after it
+    ...(show && { thread_name: meta.title }),
     allowed_mentions: { parse: [] }
   }) }).catch(() => ({ ok: false, status: 'no answer' }))
-  console.log(`${show ? f : url}: ${res.ok ? 'announced' : 'Discord answered ' + res.status}`)
+  // Discord's reason is logged too: it names the field it refused, never the webhook
+  console.log(`${show ? f : url}: ${res.ok ? 'announced' : 'Discord answered ' + res.status + ' ' + (await res.text?.().catch(() => '') || '')}`)
   if (!res.ok) process.exitCode = 1
 }
